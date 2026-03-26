@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import type { AppConfig, CalibrationEntry, GaugeConfigEntry, GoProConfig, MqttConfig, SDRConfig } from "../types/config";
+import type { AppConfig, CalibrationEntry, CameraConfig, GaugeConfigEntry, MqttConfig, SDRConfig } from "../types/config";
 
 /**
  * Validate that a parsed JSON value has the shape of an AppConfig.
@@ -15,10 +15,18 @@ function validateImportedConfig(value: unknown): string | null {
   if (typeof mqtt.url !== "string") return "mqtt.url must be a string";
   if (typeof mqtt.topicPrefix !== "string") return "mqtt.topicPrefix must be a string";
 
-  // gopro
-  if (!c.gopro || typeof c.gopro !== "object") return "Missing 'gopro' section";
-  const gopro = c.gopro as Record<string, unknown>;
-  if (typeof gopro.webrtcUrl !== "string") return "gopro.webrtcUrl must be a string";
+  // gopro (optional — kept for backward compat)
+  if (c.gopro) {
+    if (typeof c.gopro !== "object") return "gopro must be an object";
+    const gopro = c.gopro as Record<string, unknown>;
+    if (typeof gopro.webrtcUrl !== "string") return "gopro.webrtcUrl must be a string";
+  }
+
+  // camera
+  if (c.camera) {
+    const cam = c.camera as Record<string, unknown>;
+    if (typeof cam.whepUrl !== "string") return "camera.whepUrl must be a string";
+  }
 
   // sdr (optional for backward compat)
   if (c.sdr !== undefined) {
@@ -103,7 +111,7 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
         const imported = parsed as AppConfig;
         const summary = [
           `MQTT: ${imported.mqtt.url}`,
-          `GoPro WebRTC: ${imported.gopro.webrtcUrl}`,
+          `Camera: ${imported.camera?.whepUrl ?? "not set"}`,
           `Gauges: ${imported.gauges.length} (${imported.gauges.map((g) => g.label).join(", ")})`,
         ].join("\n");
 
@@ -159,8 +167,8 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
     setDraft((d) => ({ ...d, mqtt: { ...d.mqtt, [field]: value } }));
   };
 
-  const updateGoPro = (field: keyof GoProConfig, value: string) => {
-    setDraft((d) => ({ ...d, gopro: { ...d.gopro, [field]: value } }));
+  const updateCamera = (field: keyof CameraConfig, value: string) => {
+    setDraft((d) => ({ ...d, camera: { ...d.camera, [field]: value } }));
   };
 
   const updateSDR = (field: keyof SDRConfig, value: string) => {
@@ -356,14 +364,14 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
                 />
               </label>
 
-              <h3>GoPro</h3>
+              <h3>Camera</h3>
               <label className="settings-field">
-                <span>WebRTC URL</span>
+                <span>WHEP URL</span>
                 <input
                   type="text"
-                  value={draft.gopro.webrtcUrl}
-                  onChange={(e) => updateGoPro("webrtcUrl", e.target.value)}
-                  placeholder="http://host:8889/live/whep"
+                  value={draft.camera.whepUrl}
+                  onChange={(e) => updateCamera("whepUrl", e.target.value)}
+                  placeholder="http://host:8889/cam/whep"
                 />
               </label>
 
