@@ -33,6 +33,14 @@ export interface FinishLine {
   p2: GpsCoord;
 }
 
+export interface CalibrationEntry {
+  topic: string;       // e.g. "lemons/analog/fuel_level"
+  offset: number;      // added after scaling: calibrated = (raw * scale) + offset
+  scale: number;       // multiplied first
+  clampMin?: number;   // optional lower bound
+  clampMax?: number;   // optional upper bound
+}
+
 export interface AppConfig {
   mqtt: { url: string; topicPrefix: string };
   gopro: { apiUrl: string; streamWsUrl: string };
@@ -40,6 +48,7 @@ export interface AppConfig {
   server: { url: string };
   ota?: { serverUrl: string; mqttUrl?: string };
   gauges: GaugeConfigEntry[];
+  calibration?: CalibrationEntry[];
   finishLine?: FinishLine | null;
 }
 
@@ -112,6 +121,7 @@ const DEFAULT_CONFIG: AppConfig = {
       ],
     },
   ],
+  calibration: [],
   finishLine: null,
 };
 
@@ -129,6 +139,7 @@ export async function loadConfig(): Promise<AppConfig> {
       server: { ...defaults.server, ...(parsed.server ?? {}) },
       ota: { ...defaults.ota!, ...(parsed.ota ?? {}) },
       gauges: parsed.gauges, // gauges is an array, take as-is from saved config
+      calibration: parsed.calibration ?? defaults.calibration,
       finishLine: parsed.finishLine ?? defaults.finishLine,
     };
   } catch {
@@ -189,6 +200,31 @@ function validateConfig(config: unknown): asserts config is AppConfig {
       const pt = fl[key] as Record<string, unknown>;
       if (typeof pt.lat !== "number") throw new Error(`finishLine.${key}.lat must be a number`);
       if (typeof pt.lng !== "number") throw new Error(`finishLine.${key}.lng must be a number`);
+    }
+  }
+
+  // Calibration is optional
+  if (c.calibration !== undefined) {
+    if (!Array.isArray(c.calibration)) throw new Error("calibration must be an array");
+    for (const entry of c.calibration as unknown[]) {
+      if (typeof entry !== "object" || entry === null) throw new Error("Each calibration entry must be an object");
+      const cal = entry as Record<string, unknown>;
+      if (typeof cal.topic !== "string") throw new Error("calibration.topic must be a string");
+      if (typeof cal.offset !== "number") throw new Error("calibration.offset must be a number");
+      if (typeof cal.scale !== "number") throw new Error("calibration.scale must be a number");
+      if (cal.clampMin !== undefined && typeof cal.clampMin !== "number") {
+        throw new Error("calibration.clampMin must be a number");
+      }
+      if (cal.clampMax !== undefined && typeof cal.clampMax !== "number") {
+        throw new Error("calibration.clampMax must be a number");
+      }
+      if (
+        typeof cal.clampMin === "number" &&
+        typeof cal.clampMax === "number" &&
+        cal.clampMin >= cal.clampMax
+      ) {
+        throw new Error(`calibration "${cal.topic}": clampMin must be less than clampMax`);
+      }
     }
   }
 

@@ -32,12 +32,21 @@ export interface ServerConfig {
   url: string;
 }
 
+export interface CalibrationEntry {
+  topic: string;       // e.g. "lemons/analog/fuel_level"
+  offset: number;      // added after scaling: calibrated = (raw * scale) + offset
+  scale: number;       // multiplied first
+  clampMin?: number;   // optional lower bound
+  clampMax?: number;   // optional upper bound
+}
+
 export interface AppConfig {
   mqtt: MqttConfig;
   gopro: GoProConfig;
   sdr: SDRConfig;
   server: ServerConfig;
   gauges: GaugeConfigEntry[];
+  calibration?: CalibrationEntry[];
   /** Optional finish-line for GPS lap timing */
   finishLine?: FinishLine | null;
 }
