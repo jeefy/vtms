@@ -63,6 +63,7 @@ function App() {
               status: sdr.status,
               signal_power: sdr.signal_power,
               ppm: sdr.ppm,
+              recording: sdr.recording,
             }}
             transcriptions={sdr.transcriptions}
             connectionStatus={sdr.connectionStatus}
