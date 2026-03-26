@@ -43,7 +43,6 @@ export interface CalibrationEntry {
 
 export interface AppConfig {
   mqtt: { url: string; topicPrefix: string };
-  gopro: { webrtcUrl: string };
   camera: { whepUrl: string };
   sdr: { audioWsUrl: string };
   server: { url: string };
@@ -57,9 +56,6 @@ const DEFAULT_CONFIG: AppConfig = {
   mqtt: {
     url: "ws://192.168.50.24:9090",
     topicPrefix: "lemons/",
-  },
-  gopro: {
-    webrtcUrl: "http://localhost:8889/live/whep",
   },
   camera: {
     whepUrl: process.env.CAMERA_WHEP_URL ?? "http://localhost:8889/cam/whep",
@@ -137,7 +133,6 @@ export async function loadConfig(): Promise<AppConfig> {
     // Deep merge: per-section spread preserves nested objects
     return {
       mqtt: { ...defaults.mqtt, ...parsed.mqtt },
-      gopro: { ...defaults.gopro, ...parsed.gopro },
       camera: { ...defaults.camera, ...(parsed.camera ?? {}) },
       sdr: { ...defaults.sdr, ...(parsed.sdr ?? {}) },
       server: { ...defaults.server, ...(parsed.server ?? {}) },
@@ -170,7 +165,6 @@ function validateConfig(config: unknown): asserts config is AppConfig {
   }
   const c = config as Record<string, unknown>;
   if (!c.mqtt || typeof c.mqtt !== "object") throw new Error("Missing mqtt config");
-  if (!c.gopro || typeof c.gopro !== "object") throw new Error("Missing gopro config");
   if (!Array.isArray(c.gauges)) throw new Error("gauges must be an array");
 
   // SDR config is optional for backward compatibility with saved configs
@@ -242,9 +236,6 @@ function validateConfig(config: unknown): asserts config is AppConfig {
   const mqtt = c.mqtt as Record<string, unknown>;
   if (typeof mqtt.url !== "string") throw new Error("mqtt.url must be a string");
   if (typeof mqtt.topicPrefix !== "string") throw new Error("mqtt.topicPrefix must be a string");
-
-  const gopro = c.gopro as Record<string, unknown>;
-  if (typeof gopro.webrtcUrl !== "string") throw new Error("gopro.webrtcUrl must be a string");
 
   for (const g of c.gauges as unknown[]) {
     if (typeof g !== "object" || g === null) throw new Error("Each gauge must be an object");

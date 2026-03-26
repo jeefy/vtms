@@ -15,13 +15,6 @@ function validateImportedConfig(value: unknown): string | null {
   if (typeof mqtt.url !== "string") return "mqtt.url must be a string";
   if (typeof mqtt.topicPrefix !== "string") return "mqtt.topicPrefix must be a string";
 
-  // gopro (optional — kept for backward compat)
-  if (c.gopro) {
-    if (typeof c.gopro !== "object") return "gopro must be an object";
-    const gopro = c.gopro as Record<string, unknown>;
-    if (typeof gopro.webrtcUrl !== "string") return "gopro.webrtcUrl must be a string";
-  }
-
   // camera
   if (c.camera) {
     const cam = c.camera as Record<string, unknown>;

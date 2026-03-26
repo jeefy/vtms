@@ -13,7 +13,7 @@ import type { AppConfig } from "../src/types/config";
 /** Default config returned by the mocked API */
 const mockConfig: AppConfig = {
   mqtt: { url: "ws://localhost:9090", topicPrefix: "lemons/" },
-  gopro: { webrtcUrl: "http://localhost:8889/live/whep" },
+  camera: { whepUrl: "http://localhost:8889/cam/whep" },
   sdr: { audioWsUrl: "ws://localhost:9003" },
   gauges: [
     { id: "rpm", topic: "lemons/RPM", label: "RPM", min: 0, max: 8000, unit: "rpm" },
@@ -84,8 +84,8 @@ test.describe("Settings Panel", () => {
     await expect(dashboardPage.locator(".settings-backdrop")).toHaveCount(0);
   });
 
-  // ---------- Test: Connection tab shows MQTT and GoPro fields ----------
-  test("connection tab shows MQTT and GoPro fields with current values", async ({ dashboardPage }) => {
+  // ---------- Test: Connection tab shows MQTT and Camera fields ----------
+  test("connection tab shows MQTT and Camera fields with current values", async ({ dashboardPage }) => {
     await mockConfigApi(dashboardPage);
     await dashboardPage.reload();
     await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
@@ -102,9 +102,9 @@ test.describe("Settings Panel", () => {
     const topicPrefixInput = dashboardPage.getByRole("textbox", { name: "Topic Prefix" });
     await expect(topicPrefixInput).toHaveValue("lemons/");
 
-    // GoPro fields
-    const webrtcUrlInput = dashboardPage.getByRole("textbox", { name: "WebRTC URL" });
-    await expect(webrtcUrlInput).toHaveValue("http://localhost:8889/live/whep");
+    // Camera fields
+    const whepUrlInput = dashboardPage.getByRole("textbox", { name: "WHEP URL" });
+    await expect(whepUrlInput).toHaveValue("http://localhost:8889/cam/whep");
   });
 
   // ---------- Test: Switch to gauges tab and see gauge cards ----------

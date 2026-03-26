@@ -39,7 +39,7 @@ services:
       - MTX_WEBRTCADDRESS=:8889
       - MTX_SRT=no
       - MTX_RTMP=no
-      - MTX_PATHS_LIVE_SOURCE=rtmp://{{ car_pi_tailscale_ip }}:1935/live
+      - MTX_PATHS_CAM_SOURCE=rtmp://{{ car_pi_tailscale_ip }}:1935/cam
       - MTX_WRITEQUEUESIZE=1024
 
 volumes:

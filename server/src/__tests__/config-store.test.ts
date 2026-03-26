@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { getDefaultConfig } from "../config-store.js";
 
-describe("config-store gopro.webrtcUrl", () => {
-  it("default config includes gopro.webrtcUrl as a string", () => {
+describe("config-store camera.whepUrl", () => {
+  it("default config includes camera.whepUrl as a string", () => {
     const cfg = getDefaultConfig();
-    expect(cfg.gopro).toHaveProperty("webrtcUrl");
-    expect(typeof cfg.gopro.webrtcUrl).toBe("string");
+    expect(cfg.camera).toHaveProperty("whepUrl");
+    expect(typeof cfg.camera.whepUrl).toBe("string");
   });
 });

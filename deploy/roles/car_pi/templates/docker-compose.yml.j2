@@ -55,27 +55,5 @@ services:
       -f flv
       rtmp://127.0.0.1:1935/cam
 
-  gopro-ble:
-    image: {{ registry }}/vtms-gopro-ble:latest
-    container_name: gopro-ble
-    restart: always
-    privileged: true
-    network_mode: host
-    volumes:
-      - /var/run/dbus:/var/run/dbus
-    environment:
-      - MQTT_SERVER={{ mqtt_server }}
-      - MQTT_PORT={{ mqtt_port }}
-      - HOTSPOT_SSID={{ hotspot_ssid }}
-      - HOTSPOT_PASSWORD={{ hotspot_password }}
-      - RTMP_URL=rtmp://10.42.0.1:1935/live
-      - LANG=en_US.UTF-8
-{% if gopro_target is defined %}
-      - GOPRO_TARGET={{ gopro_target }}
-{% endif %}
-{% if gopro_address is defined %}
-      - GOPRO_ADDRESS={{ gopro_address }}
-{% endif %}
-
 volumes:
   vtms-data:

@@ -1,4 +1,4 @@
-import type { AppConfig, GaugeConfigEntry, MqttConfig, GoProConfig, CameraConfig, SDRConfig, ServerConfig } from "../types/config";
+import type { AppConfig, GaugeConfigEntry, MqttConfig, CameraConfig, SDRConfig, ServerConfig } from "../types/config";
 
 export const defaultGaugeConfig: GaugeConfigEntry[] = [
   {
@@ -80,10 +80,6 @@ export const defaultMqttConfig: MqttConfig = {
   topicPrefix: "lemons/",
 };
 
-export const defaultGoProConfig: GoProConfig = {
-  webrtcUrl: import.meta.env.VITE_GOPRO_WEBRTC_URL ?? "http://localhost:8889/live/whep",
-};
-
 export const defaultCameraConfig: CameraConfig = {
   whepUrl: import.meta.env.VITE_CAMERA_WHEP_URL ?? "http://localhost:8889/cam/whep",
 };
@@ -98,7 +94,6 @@ export const defaultServerConfig: ServerConfig = {
 
 export const defaultAppConfig: AppConfig = {
   mqtt: defaultMqttConfig,
-  gopro: defaultGoProConfig,
   camera: defaultCameraConfig,
   sdr: defaultSDRConfig,
   server: defaultServerConfig,
