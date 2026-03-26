@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import logging
 import queue as _queue
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .errors import SDRStreamError
 from .utils import format_frequency, iq_power_db
 
 if TYPE_CHECKING:
@@ -105,6 +107,8 @@ class RecordConfig:
     dcs_code: int | None = None
     state_manager: StateManager | None = None
     audio_ws: AudioWSServer | None = None
+    reconnect_interval_s: float = 5.0
+    max_reconnects: int = 0  # 0 = unlimited
 
 
 class RecordingSession:
@@ -135,79 +139,105 @@ class RecordingSession:
         if sm is not None:
             sm.on_control(lambda action, value: cmd_queue.put((action, value)))
 
+        reconnect_count = 0
+
         try:
-            with SDRDevice(device_index=cfg.device) as sdr:
-                sdr.configure(center_freq=cfg.freq, gain=cfg.gain, ppm=cfg.ppm)
+            while True:
+                try:
+                    with SDRDevice(device_index=cfg.device) as sdr:
+                        sdr.configure(center_freq=cfg.freq, gain=cfg.gain, ppm=cfg.ppm)
 
-                # Publish initial state through StateManager
-                if sm is not None:
-                    sm.update("freq", cfg.freq)
-                    sm.update("mod", cfg.mod)
-                    sm.update("gain", cfg.gain)
-                    sm.update("squelch_db", cfg.squelch_db)
-                    sm.update("ppm", cfg.ppm)
-                    sm.update("recording", True)
-                    sm.update("status", "recording")
+                        # Publish initial state through StateManager
+                        if sm is not None:
+                            sm.update("freq", cfg.freq)
+                            sm.update("mod", cfg.mod)
+                            sm.update("gain", cfg.gain)
+                            sm.update("squelch_db", cfg.squelch_db)
+                            sm.update("ppm", cfg.ppm)
+                            sm.update("recording", True)
+                            sm.update("status", "recording")
 
-                demod = Demodulator.create(cfg.mod, sample_rate=sdr.sample_rate)
-                # Mutable holder so auto-tune can swap the demodulator
-                # mid-session from the audio_stream generator.
-                demod_holder = [demod]
+                        demod = Demodulator.create(cfg.mod, sample_rate=sdr.sample_rate)
+                        # Mutable holder so auto-tune can swap the demodulator
+                        # mid-session from the audio_stream generator.
+                        demod_holder = [demod]
 
-                if cfg.transcriber:
-                    cfg.transcriber.write_log_header(
-                        format_frequency(cfg.freq), cfg.mod
-                    )
-
-                def audio_stream():
-                    for iq_block in sdr.stream():
-                        # Drain pending control commands
-                        while True:
-                            try:
-                                action, value = cmd_queue.get_nowait()
-                            except _queue.Empty:
-                                break
-                            _apply_control(
-                                action,
-                                value,
-                                sdr,
-                                recorder_holder[0],
-                                demod_holder,
-                                sm,
-                                cfg,
+                        if cfg.transcriber:
+                            cfg.transcriber.write_log_header(
+                                format_frequency(cfg.freq), cfg.mod
                             )
 
-                        iq_pwr = iq_power_db(iq_block)
-                        # Publish signal power to StateManager
-                        if sm is not None:
-                            sm.update("signal_power", float(iq_pwr))
-                        audio = demod_holder[0].demodulate(iq_block)
-                        # Broadcast audio via WebSocket
-                        if cfg.audio_ws is not None:
-                            cfg.audio_ws.broadcast(audio.tobytes())
-                        # Include pre-HP audio if the demodulator provides it
-                        pre_hp = getattr(demod_holder[0], "pre_hp_audio", None)
-                        if pre_hp is not None:
-                            yield (iq_pwr, audio, pre_hp)
+                        def audio_stream():
+                            for iq_block in sdr.stream():
+                                # Drain pending control commands
+                                while True:
+                                    try:
+                                        action, value = cmd_queue.get_nowait()
+                                    except _queue.Empty:
+                                        break
+                                    _apply_control(
+                                        action,
+                                        value,
+                                        sdr,
+                                        recorder_holder[0],
+                                        demod_holder,
+                                        sm,
+                                        cfg,
+                                    )
+
+                                iq_pwr = iq_power_db(iq_block)
+                                # Publish signal power to StateManager
+                                if sm is not None:
+                                    sm.update("signal_power", float(iq_pwr))
+                                audio = demod_holder[0].demodulate(iq_block)
+                                # Broadcast audio via WebSocket
+                                if cfg.audio_ws is not None:
+                                    cfg.audio_ws.broadcast(audio.tobytes())
+                                # Include pre-HP audio if the demodulator provides it
+                                pre_hp = getattr(demod_holder[0], "pre_hp_audio", None)
+                                if pre_hp is not None:
+                                    yield (iq_pwr, audio, pre_hp)
+                                else:
+                                    yield (iq_pwr, audio)
+
+                        if cfg.monitor:
+                            stats = self._run_with_monitor(
+                                cfg,
+                                audio_stream,
+                                sdr,
+                                demod_holder,
+                                recorder_holder=recorder_holder,
+                            )
                         else:
-                            yield (iq_pwr, audio)
+                            stats = self._run_headless(
+                                cfg,
+                                audio_stream,
+                                recorder_holder=recorder_holder,
+                            )
 
-                if cfg.monitor:
-                    stats = self._run_with_monitor(
-                        cfg,
-                        audio_stream,
-                        sdr,
-                        demod_holder,
-                        recorder_holder=recorder_holder,
-                    )
-                else:
-                    stats = self._run_headless(
-                        cfg,
-                        audio_stream,
-                        recorder_holder=recorder_holder,
-                    )
+                    return stats
 
-            return stats
+                except (SDRStreamError, RuntimeError) as exc:
+                    reconnect_count += 1
+                    if cfg.max_reconnects > 0 and reconnect_count > cfg.max_reconnects:
+                        logger.error(
+                            "Max reconnect attempts (%d) exceeded, stopping",
+                            cfg.max_reconnects,
+                        )
+                        break
+
+                    logger.warning(
+                        "SDR stream failed (attempt %d): %s — reconnecting in %.1fs",
+                        reconnect_count,
+                        exc,
+                        cfg.reconnect_interval_s,
+                    )
+                    if sm is not None:
+                        sm.update("status", "reconnecting")
+                    time.sleep(cfg.reconnect_interval_s)
+
+        except KeyboardInterrupt:
+            logger.info("Recording interrupted by user")
 
         finally:
             # Publish stopped status before cleanup
@@ -215,6 +245,8 @@ class RecordingSession:
                 sm.update("status", "stopped")
             if cfg.transcriber:
                 cfg.transcriber.close()
+
+        return {}
 
     def _run_headless(
         self, cfg: RecordConfig, audio_stream, recorder_holder=None
