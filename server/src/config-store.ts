@@ -38,6 +38,7 @@ export interface AppConfig {
   gopro: { apiUrl: string; streamWsUrl: string };
   sdr: { audioWsUrl: string };
   server: { url: string };
+  ota?: { serverUrl: string; mqttUrl?: string };
   gauges: GaugeConfigEntry[];
   finishLine?: FinishLine | null;
 }
@@ -56,6 +57,10 @@ const DEFAULT_CONFIG: AppConfig = {
   },
   server: {
     url: "http://localhost:3001",
+  },
+  ota: {
+    serverUrl: "http://localhost:8266",
+    mqttUrl: "mqtt://localhost:1883",
   },
   gauges: [
     {
@@ -122,6 +127,7 @@ export async function loadConfig(): Promise<AppConfig> {
       gopro: { ...defaults.gopro, ...parsed.gopro },
       sdr: { ...defaults.sdr, ...(parsed.sdr ?? {}) },
       server: { ...defaults.server, ...(parsed.server ?? {}) },
+      ota: { ...defaults.ota!, ...(parsed.ota ?? {}) },
       gauges: parsed.gauges, // gauges is an array, take as-is from saved config
       finishLine: parsed.finishLine ?? defaults.finishLine,
     };
@@ -164,6 +170,14 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.server !== "object" || c.server === null) throw new Error("server must be an object");
     const server = c.server as Record<string, unknown>;
     if (typeof server.url !== "string") throw new Error("server.url must be a string");
+  }
+
+  // OTA config is optional for backward compatibility
+  if (c.ota !== undefined) {
+    if (typeof c.ota !== "object" || c.ota === null) throw new Error("ota must be an object");
+    const ota = c.ota as Record<string, unknown>;
+    if (typeof ota.serverUrl !== "string") throw new Error("ota.serverUrl must be a string");
+    if (ota.mqttUrl !== undefined && typeof ota.mqttUrl !== "string") throw new Error("ota.mqttUrl must be a string");
   }
 
   // finishLine is optional

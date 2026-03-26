@@ -2,6 +2,7 @@ import { existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import express from "express";
+import mqtt from "mqtt";
 import { goProRouter, GOPRO_IP } from "./gopro-proxy.js";
 import { StreamManager } from "./stream-manager.js";
 import { KeepAliveService } from "./keep-alive.js";
@@ -100,6 +101,75 @@ app.get("/api/config/defaults", (_req, res) => {
 });
 
 app.use("/api/telemetry", telemetryRouter);
+
+// ── OTA proxy routes ─────────────────────────────────
+
+const OTA_DEVICE_TYPES = [
+  "analog_sensors",
+  "temp_sensor",
+  "thermoprobe",
+  "led_controller",
+] as const;
+
+interface OtaManifestEntry {
+  device_type: string;
+  hash: string;
+  files: string[];
+}
+
+app.get("/api/ota/manifests", async (_req, res) => {
+  try {
+    const config = await loadConfig();
+    const baseUrl = config.ota?.serverUrl ?? "http://localhost:8266";
+    const manifests: OtaManifestEntry[] = [];
+
+    const results = await Promise.allSettled(
+      OTA_DEVICE_TYPES.map(async (dt) => {
+        const resp = await fetch(`${baseUrl}/manifest/${dt}`);
+        if (!resp.ok) return null;
+        return (await resp.json()) as OtaManifestEntry;
+      }),
+    );
+
+    for (const r of results) {
+      if (r.status === "fulfilled" && r.value !== null) {
+        manifests.push(r.value);
+      }
+    }
+
+    res.json({ manifests });
+  } catch (err) {
+    res.status(502).json({ error: "Failed to fetch OTA manifests", detail: String(err) });
+  }
+});
+
+app.post("/api/ota/trigger/:deviceType", async (req, res) => {
+  const { deviceType } = req.params;
+  const { hash } = req.body as { hash?: string };
+
+  if (!hash || typeof hash !== "string") {
+    res.status(400).json({ error: "Missing or invalid 'hash' in request body" });
+    return;
+  }
+
+  try {
+    const config = await loadConfig();
+    const mqttUrl = config.ota?.mqttUrl ?? "mqtt://localhost:1883";
+    const topic = `vtms/ota/${deviceType}/notify`;
+    const payload = JSON.stringify({ hash });
+
+    const client = await mqtt.connectAsync(mqttUrl, { connectTimeout: 5000 });
+    try {
+      await client.publishAsync(topic, payload, { retain: true });
+    } finally {
+      await client.endAsync();
+    }
+
+    res.json({ status: "triggered", topic, hash });
+  } catch (err) {
+    res.status(502).json({ error: "Failed to trigger OTA update", detail: String(err) });
+  }
+});
 
 // ── Static frontend (production) ─────────────────────
 // In Docker, web/dist is copied to ../public relative to server dist.
