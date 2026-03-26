@@ -37,6 +37,7 @@ services:
       - MTX_WEBRTC=no
       - MTX_SRT=no
       - MTX_RTMPADDRESS=:1935
+      - MTX_WRITEQUEUESIZE=1024
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
 
