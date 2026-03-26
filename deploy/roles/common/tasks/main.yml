@@ -82,8 +82,8 @@
   register: tailscale_up
   changed_when: tailscale_up.rc == 0
   when: >
-    tailscale_status.rc != 0 or
-    (tailscale_status.stdout | from_json).BackendState != 'Running'
+    tailscale_status.rc | default(1) != 0 or
+    (tailscale_status.stdout | default('{}') | from_json).get('BackendState', '') != 'Running'
 
 - name: Set Tailscale exit node to Archives
   ansible.builtin.command: >

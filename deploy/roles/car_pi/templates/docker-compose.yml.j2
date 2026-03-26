@@ -50,6 +50,7 @@ services:
       - HOTSPOT_SSID={{ hotspot_ssid }}
       - HOTSPOT_PASSWORD={{ hotspot_password }}
       - RTMP_URL=rtmp://10.42.0.1:1935/live
+      - LANG=en_US.UTF-8
 {% if gopro_target is defined %}
       - GOPRO_TARGET={{ gopro_target }}
 {% endif %}
