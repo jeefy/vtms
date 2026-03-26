@@ -8,6 +8,7 @@ from typing import Generator
 
 import numpy as np
 
+from .errors import SDRStreamError
 from .utils import format_frequency, validate_frequency
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,7 @@ __all__ = [
     "DEFAULT_BLOCK_SIZE",
     "DEFAULT_SAMPLE_RATE",
     "SDRDevice",
+    "SDRStreamError",
 ]
 
 # Default sample rate suitable for wideband FM and general use
@@ -258,6 +260,7 @@ class SDRDevice:
 
         Raises:
             RuntimeError: If device is not open.
+            SDRStreamError: If an unrecoverable USB read error occurs.
         """
         if self._sdr is None:
             raise RuntimeError("SDR device is not open")
@@ -276,7 +279,7 @@ class SDRDevice:
                     yield np.array(samples, dtype=np.complex64)
                 except Exception:
                     logger.error("Recovery failed. Stopping.")
-                    break
+                    raise SDRStreamError("Recovery failed after USB read error") from e
 
     def read_samples(self, num_samples: int = DEFAULT_BLOCK_SIZE) -> np.ndarray:
         """Read a single block of IQ samples (non-streaming).

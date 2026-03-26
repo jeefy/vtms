@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from unittest.mock import patch, MagicMock
 
+from vtms_sdr.errors import SDRStreamError
 from vtms_sdr.sdr import SDRDevice, DEFAULT_SAMPLE_RATE, DEFAULT_BLOCK_SIZE
 
 
@@ -219,6 +220,32 @@ class TestSDRDeviceErrorHandling:
 
             # Should have gotten blocks despite the IOError
             assert len(blocks) >= 2
+
+    def test_stream_raises_on_unrecoverable(self, mock_rtlsdr):
+        """stream() raises SDRStreamError when recovery also fails (double IOError)."""
+        with SDRDevice() as sdr:
+            sdr.configure(center_freq=146_520_000)
+
+            call_count = 0
+            original_read = sdr._sdr.read_samples
+
+            def always_fail_read(n):
+                nonlocal call_count
+                call_count += 1
+                if call_count == 1:
+                    return original_read(n)  # first block succeeds
+                # Both the initial read and the recovery attempt fail
+                raise IOError("USB device disconnected")
+
+            sdr._sdr.read_samples = always_fail_read
+
+            blocks = []
+            with pytest.raises(SDRStreamError, match="Recovery failed"):
+                for block in sdr.stream():
+                    blocks.append(block)
+
+            # Should have yielded the first successful block
+            assert len(blocks) == 1
 
 
 class TestSDRDeviceSetGain:
