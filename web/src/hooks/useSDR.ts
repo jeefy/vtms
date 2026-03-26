@@ -14,6 +14,7 @@ const initialState: SDRState = {
   status: "offline",
   signal_power: null,
   ppm: null,
+  recording: false,
 };
 
 /**
@@ -89,6 +90,12 @@ export function useSDR(mqttConfig: MqttConfig) {
         }));
         break;
       }
+      case "recording":
+        setState((prev) => ({
+          ...prev,
+          recording: payload === "True" || payload === "true" || payload === "1",
+        }));
+        break;
       case "last_transcription":
         if (payload) {
           setTranscriptions((prev) => {
