@@ -55,6 +55,7 @@ export function SDRPanel({
         gain={state.gain}
         ppm={state.ppm}
         isActive={isActive}
+        recording={state.recording}
         onPublish={onPublish}
       />
 
