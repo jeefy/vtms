@@ -30,10 +30,29 @@ services:
     environment:
       - MTX_RTSP=no
       - MTX_HLS=no
-      - MTX_WEBRTC=no
+      - MTX_WEBRTC=yes
+      - MTX_WEBRTCADDRESS=:8889
       - MTX_SRT=no
       - MTX_RTMPADDRESS=:1935
       - MTX_WRITEQUEUESIZE=1024
+
+  gopro-ble:
+    image: {{ registry }}/vtms-gopro-ble:latest
+    container_name: gopro-ble
+    restart: always
+    privileged: true
+    network_mode: host
+    volumes:
+      - /var/run/dbus:/var/run/dbus
+    environment:
+      - MQTT_SERVER={{ mqtt_server }}
+      - MQTT_PORT={{ mqtt_port }}
+      - HOTSPOT_SSID={{ hotspot_ssid }}
+      - HOTSPOT_PASSWORD={{ hotspot_password }}
+      - RTMP_URL=rtmp://10.42.0.1:1935/live
+{% if gopro_target is defined %}
+      - GOPRO_TARGET={{ gopro_target }}
+{% endif %}
 
 volumes:
   vtms-data:
