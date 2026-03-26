@@ -21,6 +21,11 @@ export interface GoProConfig {
   webrtcUrl: string;
 }
 
+export interface CameraConfig {
+  /** WHEP endpoint URL for the webcam stream served by MediaMTX */
+  whepUrl: string;
+}
+
 export interface SDRConfig {
   /** WebSocket URL for live PCM audio streaming */
   audioWsUrl: string;
@@ -42,6 +47,7 @@ export interface CalibrationEntry {
 export interface AppConfig {
   mqtt: MqttConfig;
   gopro: GoProConfig;
+  camera: CameraConfig;
   sdr: SDRConfig;
   server: ServerConfig;
   gauges: GaugeConfigEntry[];
