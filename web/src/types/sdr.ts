@@ -17,6 +17,8 @@ export interface SDRState {
   signal_power: number | null;
   /** PPM correction */
   ppm: number | null;
+  /** Whether the SDR is currently recording */
+  recording: boolean;
 }
 
 /** A single transcription line from the SDR session */
@@ -33,5 +35,7 @@ export type SDRControlAction =
   | "set_squelch"
   | "set_gain"
   | "set_ppm"
+  | "set_mod"
+  | "set_recording"
   | "set_config"
   | "autotune";
