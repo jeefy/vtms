@@ -6,19 +6,20 @@ import { GaugePanel } from "./components/GaugePanel";
 import { GoProView } from "./components/GoProView";
 import { SDRPanel } from "./components/SDRPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useGoPro } from "./hooks/useGoPro";
 import { useSDR } from "./hooks/useSDR";
 import { useConfig } from "./hooks/useConfig";
 import "./App.css";
 
-function App() {
+function AppContent() {
   const { config, saveConfig, resetToDefaults } = useConfig();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const { metrics, gps, trail, dtcs, connectionStatus } = useTelemetry(config.mqtt);
+  const { metrics, gps, trail, dtcs, connectionStatus } = useTelemetry(config.mqtt.topicPrefix);
   const gopro = useGoPro(config.gopro.apiUrl);
-  const sdr = useSDR(config.mqtt);
+  const sdr = useSDR(config.mqtt.topicPrefix);
 
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
 
@@ -81,6 +82,19 @@ function App() {
         />
       )}
     </>
+  );
+}
+
+function App() {
+  const { config } = useConfig();
+
+  return (
+    <MqttProvider
+      brokerUrl={config.mqtt.url}
+      topicPrefix={config.mqtt.topicPrefix}
+    >
+      <AppContent />
+    </MqttProvider>
   );
 }
 

@@ -1,7 +1,6 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import type { SDRState, SDRStatus, TranscriptionLine, SDRControlAction } from "../types/sdr";
-import type { MqttConfig } from "../types/config";
-import { useMqtt } from "./useMqtt";
+import { useMqttContext } from "../contexts/MqttContext";
 
 /** Maximum transcription lines to keep in memory */
 const MAX_TRANSCRIPTION_LINES = 200;
@@ -20,18 +19,20 @@ const initialState: SDRState = {
 /**
  * SDR state hook.
  *
- * Subscribes to `{prefix}sdr/state/#` MQTT topics and exposes the latest
- * SDR state, transcription lines, and a `publish` function for sending
- * control commands back to `{prefix}sdr/control/{action}`.
+ * Subscribes to `{prefix}sdr/state/#` MQTT topics via the shared context
+ * and exposes the latest SDR state, transcription lines, and a `publish`
+ * function for sending control commands back to `{prefix}sdr/control/{action}`.
  *
- * Mirrors the pattern of `useTelemetry` but scoped to SDR topics.
+ * Must be used inside an `<MqttProvider>`.
  */
-export function useSDR(mqttConfig: MqttConfig) {
+export function useSDR(topicPrefix: string) {
   const [state, setState] = useState<SDRState>(initialState);
   const [transcriptions, setTranscriptions] = useState<TranscriptionLine[]>([]);
 
-  const prefixRef = useRef(mqttConfig.topicPrefix);
-  prefixRef.current = mqttConfig.topicPrefix;
+  const prefixRef = useRef(topicPrefix);
+  prefixRef.current = topicPrefix;
+
+  const { status: connectionStatus, subscribe, publish: mqttPublish } = useMqttContext();
 
   const handleMessage = useCallback((topic: string, payload: string) => {
     const prefix = prefixRef.current;
@@ -113,11 +114,10 @@ export function useSDR(mqttConfig: MqttConfig) {
     }
   }, []);
 
-  const { status: connectionStatus, publish: mqttPublish } = useMqtt(
-    mqttConfig.url,
-    mqttConfig.topicPrefix,
-    handleMessage,
-  );
+  useEffect(() => {
+    const unsubscribe = subscribe(handleMessage);
+    return unsubscribe;
+  }, [subscribe, handleMessage]);
 
   /**
    * Publish a control command to `{prefix}sdr/control/{action}`.

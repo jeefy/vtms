@@ -1,23 +1,42 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import type {
   TelemetryValue,
   GpsData,
   DtcEntry,
 } from "../types/telemetry";
-import type { MqttConfig } from "../types/config";
-import { useMqtt } from "./useMqtt";
+import { useMqttContext } from "../contexts/MqttContext";
 
 const TRAIL_MAX_LENGTH = 500;
 
+/** Batching interval for metric state updates (ms) */
+const METRICS_BATCH_MS = 100;
+
 /**
- * Parse a numeric value from an OBD string payload.
+ * Parse a telemetry payload that may be JSON or legacy OBD text.
  *
- * python-obd sends values like "3500 revolutions_per_minute" or "85 degC".
- * We extract the leading number.
+ * JSON format:  `{"value": 3500, "ts": 1234567890}`
+ * Legacy format: `"3500 revolutions_per_minute"`
  */
-function parseOBDValue(raw: string): number {
+export function parsePayload(raw: string): { value: number; ts: number | null } {
+  // Try JSON format first: {"value": X, "ts": T}
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "object" && parsed !== null && "value" in parsed) {
+      const obj = parsed as Record<string, unknown>;
+      return {
+        value:
+          typeof obj.value === "number"
+            ? obj.value
+            : parseFloat(String(obj.value)),
+        ts: typeof obj.ts === "number" ? obj.ts : null,
+      };
+    }
+  } catch {
+    // Not JSON, fall through to legacy parsing
+  }
+  // Legacy: "3500 revolutions_per_minute"
   const match = raw.match(/^-?[\d.]+/);
-  return match ? parseFloat(match[0]) : NaN;
+  return { value: match ? parseFloat(match[0]) : NaN, ts: null };
 }
 
 const emptyGps: GpsData = {
@@ -33,15 +52,14 @@ const emptyGps: GpsData = {
 /**
  * Central telemetry state hook.
  *
- * Subscribes to MQTT via `useMqtt`, parses incoming messages, and
+ * Subscribes to the shared MQTT context, parses incoming messages, and
  * exposes the latest values for metrics, GPS, and DTCs.
  *
- * This hook is the single source of truth. In the future, a `usePlayback`
- * hook can feed the same state shape from historical data.
+ * Must be used inside an `<MqttProvider>`.
  */
-export function useTelemetry(mqttConfig: MqttConfig) {
+export function useTelemetry(topicPrefix: string) {
   const [metrics, setMetrics] = useState<Map<string, TelemetryValue>>(
-    () => new Map()
+    () => new Map(),
   );
   const [gps, setGps] = useState<GpsData>(emptyGps);
   const [trail, setTrail] = useState<[number, number][]>([]);
@@ -50,109 +68,149 @@ export function useTelemetry(mqttConfig: MqttConfig) {
   // Use a ref for the trail so we can append without causing re-renders on every GPS update
   const trailRef = useRef<[number, number][]>([]);
   const trailCountRef = useRef(0);
-  const prefixRef = useRef(mqttConfig.topicPrefix);
-  prefixRef.current = mqttConfig.topicPrefix;
+  const prefixRef = useRef(topicPrefix);
+  prefixRef.current = topicPrefix;
 
-  const handleMessage = useCallback((topic: string, payload: string) => {
-    const now = Date.now();
-    const prefix = prefixRef.current;
+  // -- Batched metrics accumulation --
+  const pendingMetricsRef = useRef<Map<string, TelemetryValue>>(new Map());
+  const batchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    // GPS topics
-    if (topic.startsWith(`${prefix}gps/`)) {
-      const field = topic.replace(`${prefix}gps/`, "");
-      setGps((prev) => {
-        const next = { ...prev, timestamp: now };
-        switch (field) {
-          case "latitude": {
-            const v = parseFloat(payload);
-            if (!isNaN(v)) next.latitude = v;
-            break;
-          }
-          case "longitude": {
-            const v = parseFloat(payload);
-            if (!isNaN(v)) next.longitude = v;
-            break;
-          }
-          case "altitude": {
-            const v = parseFloat(payload);
-            if (!isNaN(v)) next.altitude = v;
-            break;
-          }
-          case "speed": {
-            const v = parseFloat(payload);
-            if (!isNaN(v)) next.speed = v;
-            break;
-          }
-          case "track": {
-            const v = parseFloat(payload);
-            if (!isNaN(v)) next.track = v;
-            break;
-          }
-          case "geohash":
-            next.geohash = payload;
-            break;
-          case "pos": {
-            const [lat, lon] = payload.split(",").map(Number);
-            if (!isNaN(lat) && !isNaN(lon)) {
-              next.latitude = lat;
-              next.longitude = lon;
-              // Update trail
-              const newTrail = [...trailRef.current, [lat, lon] as [number, number]];
-              if (newTrail.length > TRAIL_MAX_LENGTH) {
-                newTrail.splice(0, newTrail.length - TRAIL_MAX_LENGTH);
-              }
-              trailRef.current = newTrail;
-              trailCountRef.current++;
-              if (trailCountRef.current % 5 === 0) {
-                setTrail([...trailRef.current]);
-              }
-            }
-            break;
-          }
-        }
-        return next;
-      });
-      return;
-    }
-
-    // DTC topics
-    if (topic.startsWith(`${prefix}DTC/`)) {
-      const code = topic.replace(`${prefix}DTC/`, "");
-      setDtcs((prev) => {
-        // Replace existing DTC with same code, or add new
-        const filtered = prev.filter((d) => d.code !== code);
-        return [...filtered, { code, description: payload, timestamp: now }];
-      });
-      return;
-    }
-
-    // Skip SDR topics — handled by useSDR hook
-    if (topic.startsWith(`${prefix}sdr/`)) {
-      return;
-    }
-
-    // Skip status request/response topics
-    if (topic.startsWith(`${prefix}status/`)) {
-      return;
-    }
-
-    // All other lemons/* topics are metrics
-    if (topic.startsWith(prefix)) {
-      const key = topic.replace(prefix, "");
-      const value: TelemetryValue = {
-        raw: payload,
-        value: parseOBDValue(payload),
-        timestamp: now,
-      };
-      setMetrics((prev) => {
-        const next = new Map(prev);
-        next.set(key, value);
-        return next;
-      });
-    }
+  const flushMetrics = useCallback(() => {
+    batchTimerRef.current = null;
+    const pending = pendingMetricsRef.current;
+    if (pending.size === 0) return;
+    // Swap to a fresh map before the setState closure reads it
+    const batch = pending;
+    pendingMetricsRef.current = new Map();
+    setMetrics((prev) => {
+      const next = new Map(prev);
+      for (const [k, v] of batch) {
+        next.set(k, v);
+      }
+      return next;
+    });
   }, []);
 
-  const { status: connectionStatus } = useMqtt(mqttConfig.url, mqttConfig.topicPrefix, handleMessage);
+  // Cleanup the batch timer on unmount
+  useEffect(() => {
+    return () => {
+      if (batchTimerRef.current !== null) {
+        clearTimeout(batchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const { status: connectionStatus, subscribe, publish } = useMqttContext();
+
+  const handleMessage = useCallback(
+    (topic: string, payload: string) => {
+      const now = Date.now();
+      const prefix = prefixRef.current;
+
+      // GPS topics
+      if (topic.startsWith(`${prefix}gps/`)) {
+        const field = topic.replace(`${prefix}gps/`, "");
+        setGps((prev) => {
+          const next = { ...prev, timestamp: now };
+          switch (field) {
+            case "latitude": {
+              const v = parseFloat(payload);
+              if (!isNaN(v)) next.latitude = v;
+              break;
+            }
+            case "longitude": {
+              const v = parseFloat(payload);
+              if (!isNaN(v)) next.longitude = v;
+              break;
+            }
+            case "altitude": {
+              const v = parseFloat(payload);
+              if (!isNaN(v)) next.altitude = v;
+              break;
+            }
+            case "speed": {
+              const v = parseFloat(payload);
+              if (!isNaN(v)) next.speed = v;
+              break;
+            }
+            case "track": {
+              const v = parseFloat(payload);
+              if (!isNaN(v)) next.track = v;
+              break;
+            }
+            case "geohash":
+              next.geohash = payload;
+              break;
+            case "pos": {
+              const [lat, lon] = payload.split(",").map(Number);
+              if (!isNaN(lat) && !isNaN(lon)) {
+                next.latitude = lat;
+                next.longitude = lon;
+                // Update trail
+                const newTrail = [
+                  ...trailRef.current,
+                  [lat, lon] as [number, number],
+                ];
+                if (newTrail.length > TRAIL_MAX_LENGTH) {
+                  newTrail.splice(0, newTrail.length - TRAIL_MAX_LENGTH);
+                }
+                trailRef.current = newTrail;
+                trailCountRef.current++;
+                if (trailCountRef.current % 5 === 0) {
+                  setTrail([...trailRef.current]);
+                }
+              }
+              break;
+            }
+          }
+          return next;
+        });
+        return;
+      }
+
+      // DTC topics
+      if (topic.startsWith(`${prefix}DTC/`)) {
+        const code = topic.replace(`${prefix}DTC/`, "");
+        setDtcs((prev) => {
+          // Replace existing DTC with same code, or add new
+          const filtered = prev.filter((d) => d.code !== code);
+          return [...filtered, { code, description: payload, timestamp: now }];
+        });
+        return;
+      }
+
+      // Skip SDR topics — handled by useSDR hook
+      if (topic.startsWith(`${prefix}sdr/`)) {
+        return;
+      }
+
+      // Skip status request/response topics
+      if (topic.startsWith(`${prefix}status/`)) {
+        return;
+      }
+
+      // All other {prefix}* topics are metrics
+      if (topic.startsWith(prefix)) {
+        const key = topic.replace(prefix, "");
+        const { value } = parsePayload(payload);
+        const tv: TelemetryValue = {
+          raw: payload,
+          value,
+          timestamp: now,
+        };
+        pendingMetricsRef.current.set(key, tv);
+        if (batchTimerRef.current === null) {
+          batchTimerRef.current = setTimeout(flushMetrics, METRICS_BATCH_MS);
+        }
+      }
+    },
+    [flushMetrics],
+  );
+
+  useEffect(() => {
+    const unsubscribe = subscribe(handleMessage);
+    return unsubscribe;
+  }, [subscribe, handleMessage]);
 
   return {
     metrics,
@@ -160,5 +218,6 @@ export function useTelemetry(mqttConfig: MqttConfig) {
     trail,
     dtcs,
     connectionStatus,
+    publish,
   };
 }
