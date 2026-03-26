@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 import psycopg2
 
-from vtms_ingest.config import Config, config
+from vtms_ingest.config import CalibrationEntry, Config, config, load_calibration
 
 logger = logging.getLogger("vtms_ingest")
 
@@ -98,6 +98,11 @@ class IngestPipeline:
         self.cur: psycopg2.extensions.cursor | None = None
         self.mqttc: mqtt.Client | None = None
 
+        # Load calibration entries (topic → CalibrationEntry)
+        self._calibration: dict[str, CalibrationEntry] = load_calibration(
+            self.cfg.calibration_config_path
+        )
+
     # ── DB helpers ──────────────────────────────────────────────────
 
     def _connect_db(self):
@@ -154,11 +159,24 @@ class IngestPipeline:
             self._schedule_flush()
 
     def enqueue(self, metric: str, raw_payload: str):
-        """Parse a message and add it to the buffer.
+        """Parse a message, apply calibration if configured, and add it to the buffer.
 
         Flushes automatically when ``batch_size`` is reached.
         """
         value_json, ts = parse_payload(raw_payload)
+
+        # Apply calibration transform when the topic has a matching entry
+        cal = self._calibration.get(metric)
+        if cal is not None:
+            try:
+                raw_value = json.loads(value_json)
+                numeric = float(raw_value)
+                calibrated = cal.apply(numeric)
+                value_json = json.dumps(calibrated)
+            except (ValueError, TypeError):
+                # Non-numeric value — skip calibration, store as-is
+                pass
+
         with self._buffer_lock:
             self._buffer.append((metric, value_json, ts))
             if len(self._buffer) >= self.cfg.batch_size:

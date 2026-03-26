@@ -1,10 +1,11 @@
 """Tests for vtms_ingest.config."""
 
+import json
 import os
 
 import pytest
 
-from vtms_ingest.config import Config
+from vtms_ingest.config import CalibrationEntry, Config, load_calibration
 
 
 class TestConfigDefaults:
@@ -115,3 +116,108 @@ class TestConfigValidation:
         cfg.batch_size = 10
         cfg.flush_interval = 1.0
         cfg.validate_batching()  # should not raise
+
+
+# ── CalibrationEntry ────────────────────────────────────────────────
+
+
+class TestCalibrationEntry:
+    """CalibrationEntry.apply() handles scale, offset, and clamping."""
+
+    def test_identity(self):
+        cal = CalibrationEntry(topic="t", scale=1.0, offset=0.0)
+        assert cal.apply(42.0) == 42.0
+
+    def test_scale_and_offset(self):
+        cal = CalibrationEntry(topic="t", scale=2.0, offset=10.0)
+        assert cal.apply(5.0) == 20.0  # (5 * 2) + 10
+
+    def test_clamp_min(self):
+        cal = CalibrationEntry(topic="t", scale=1.0, offset=-100.0, clamp_min=0.0)
+        assert cal.apply(50.0) == 0.0  # (50 - 100) = -50, clamped to 0
+
+    def test_clamp_max(self):
+        cal = CalibrationEntry(topic="t", scale=1.0, offset=0.0, clamp_max=100.0)
+        assert cal.apply(200.0) == 100.0
+
+    def test_clamp_both(self):
+        cal = CalibrationEntry(
+            topic="t", scale=1.0, offset=0.0, clamp_min=10.0, clamp_max=90.0
+        )
+        assert cal.apply(5.0) == 10.0
+        assert cal.apply(50.0) == 50.0
+        assert cal.apply(100.0) == 90.0
+
+    def test_no_clamp_when_none(self):
+        cal = CalibrationEntry(topic="t", scale=0.5, offset=0.0)
+        assert cal.apply(-10.0) == -5.0  # no clamping
+
+
+# ── load_calibration ───────────────────────────────────────────────
+
+
+class TestLoadCalibration:
+    """load_calibration reads the shared config.json calibration section."""
+
+    def test_loads_entries(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text(
+            json.dumps(
+                {
+                    "mqtt": {"url": "ws://localhost:9090", "topicPrefix": "lemons/"},
+                    "calibration": [
+                        {
+                            "topic": "lemons/analog/fuel",
+                            "scale": 0.5,
+                            "offset": 10,
+                            "clampMin": 0,
+                            "clampMax": 100,
+                        },
+                        {"topic": "lemons/analog/oil_psi", "scale": 2.0, "offset": 0},
+                    ],
+                }
+            )
+        )
+        entries = load_calibration(str(config_file))
+        assert len(entries) == 2
+        assert "lemons/analog/fuel" in entries
+        fuel = entries["lemons/analog/fuel"]
+        assert fuel.scale == 0.5
+        assert fuel.offset == 10.0
+        assert fuel.clamp_min == 0
+        assert fuel.clamp_max == 100
+
+        oil = entries["lemons/analog/oil_psi"]
+        assert oil.scale == 2.0
+        assert oil.clamp_min is None
+
+    def test_missing_file_returns_empty(self, tmp_path):
+        entries = load_calibration(str(tmp_path / "nonexistent.json"))
+        assert entries == {}
+
+    def test_no_calibration_section_returns_empty(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text(json.dumps({"mqtt": {}}))
+        entries = load_calibration(str(config_file))
+        assert entries == {}
+
+    def test_empty_calibration_array(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text(json.dumps({"calibration": []}))
+        entries = load_calibration(str(config_file))
+        assert entries == {}
+
+    def test_skips_entry_without_topic(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text(
+            json.dumps({"calibration": [{"scale": 1.0, "offset": 0}]})
+        )
+        entries = load_calibration(str(config_file))
+        assert entries == {}
+
+    def test_defaults_scale_and_offset(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text(json.dumps({"calibration": [{"topic": "lemons/test"}]}))
+        entries = load_calibration(str(config_file))
+        assert entries["lemons/test"].scale == 1.0
+        assert entries["lemons/test"].offset == 0.0

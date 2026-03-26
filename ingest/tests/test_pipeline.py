@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch, call
 import psycopg2
 import pytest
 
-from vtms_ingest.config import Config
+from vtms_ingest.config import CalibrationEntry, Config
 from vtms_ingest.server import IngestPipeline, parse_payload
 
 
@@ -83,6 +83,7 @@ def _make_config(**overrides) -> Config:
         "batch_size": 3,
         "flush_interval": 60.0,  # long — we trigger flush manually
         "log_level": "DEBUG",
+        "calibration_config_path": "/nonexistent/config.json",  # no calibration by default
     }
     defaults.update(overrides)
     cfg = Config()
@@ -275,3 +276,103 @@ class TestScheduleFlush:
         p._shutdown = True
         p._schedule_flush()
         assert p._flush_timer is None
+
+
+# ── Calibration in Pipeline ─────────────────────────────────────────
+
+
+def _make_calibrated_pipeline(
+    calibration: dict[str, CalibrationEntry],
+) -> IngestPipeline:
+    """Build a pipeline with specific calibration entries injected."""
+    p = _make_pipeline()
+    p._calibration = calibration
+    return p
+
+
+class TestCalibrationInPipeline:
+    """enqueue() applies calibration transforms before buffering."""
+
+    def test_calibrated_numeric_value(self):
+        cal = {
+            "lemons/analog/fuel": CalibrationEntry(
+                topic="lemons/analog/fuel", scale=0.5, offset=10.0
+            )
+        }
+        p = _make_calibrated_pipeline(cal)
+        # raw value 100 → (100 * 0.5) + 10 = 60
+        p.enqueue("lemons/analog/fuel", json.dumps({"value": 100}))
+        assert len(p._buffer) == 1
+        metric, value_json, ts = p._buffer[0]
+        assert metric == "lemons/analog/fuel"
+        assert json.loads(value_json) == 60.0
+
+    def test_calibrated_with_clamping(self):
+        cal = {
+            "lemons/analog/fuel": CalibrationEntry(
+                topic="lemons/analog/fuel",
+                scale=1.0,
+                offset=0.0,
+                clamp_min=0.0,
+                clamp_max=100.0,
+            )
+        }
+        p = _make_calibrated_pipeline(cal)
+        p.enqueue("lemons/analog/fuel", json.dumps({"value": 200}))
+        _, value_json, _ = p._buffer[0]
+        assert json.loads(value_json) == 100.0
+
+    def test_no_calibration_for_topic_passes_through(self):
+        cal = {
+            "lemons/analog/fuel": CalibrationEntry(
+                topic="lemons/analog/fuel", scale=2.0, offset=0.0
+            )
+        }
+        p = _make_calibrated_pipeline(cal)
+        # Different topic — no calibration applied
+        p.enqueue("lemons/RPM", json.dumps({"value": 3200}))
+        _, value_json, _ = p._buffer[0]
+        assert json.loads(value_json) == 3200  # unchanged
+
+    def test_non_numeric_skips_calibration(self):
+        cal = {
+            "lemons/DTC/latest": CalibrationEntry(
+                topic="lemons/DTC/latest", scale=2.0, offset=0.0
+            )
+        }
+        p = _make_calibrated_pipeline(cal)
+        p.enqueue("lemons/DTC/latest", json.dumps({"value": "P0301"}))
+        _, value_json, _ = p._buffer[0]
+        assert json.loads(value_json) == "P0301"  # string, not calibrated
+
+    def test_calibration_preserves_timestamp(self):
+        cal = {
+            "lemons/SPEED": CalibrationEntry(
+                topic="lemons/SPEED", scale=1.609, offset=0.0
+            )
+        }
+        p = _make_calibrated_pipeline(cal)
+        payload = json.dumps({"value": 60, "ts": "2024-06-01T12:00:00+00:00"})
+        p.enqueue("lemons/SPEED", payload)
+        metric, value_json, ts = p._buffer[0]
+        assert ts == datetime(2024, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
+        assert json.loads(value_json) == pytest.approx(96.54)  # 60 * 1.609
+
+    def test_legacy_numeric_string_calibrated(self):
+        cal = {
+            "lemons/RPM": CalibrationEntry(topic="lemons/RPM", scale=1.0, offset=100.0)
+        }
+        p = _make_calibrated_pipeline(cal)
+        # Legacy payload: plain string "3200" → parsed as JSON string,
+        # but the calibration tries float() on the parsed JSON value.
+        # parse_payload("3200") → ('"3200"', None) → json.loads('"3200"') = "3200"
+        # float("3200") = 3200.0 → (3200 * 1) + 100 = 3300
+        p.enqueue("lemons/RPM", "3200")
+        _, value_json, _ = p._buffer[0]
+        assert json.loads(value_json) == 3300.0
+
+    def test_empty_calibration_no_effect(self):
+        p = _make_calibrated_pipeline({})
+        p.enqueue("lemons/RPM", json.dumps({"value": 42}))
+        _, value_json, _ = p._buffer[0]
+        assert json.loads(value_json) == 42
