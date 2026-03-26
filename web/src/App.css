@@ -1423,3 +1423,151 @@ body,
   color: var(--text-dim);
   font-family: monospace;
 }
+
+/* ── Firmware Panel ──────────────────────────────────────── */
+.firmware-panel {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.firmware-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.firmware-panel__title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.firmware-panel__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.firmware-panel__check-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.firmware-panel__check-btn:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.firmware-panel__check-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.firmware-panel__error {
+  color: var(--red);
+  font-size: 11px;
+  padding: 2px 0;
+}
+
+.firmware-panel__success {
+  color: var(--green);
+  font-size: 11px;
+  padding: 2px 0;
+}
+
+.firmware-panel__empty {
+  color: var(--text-dim);
+  font-style: italic;
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+}
+
+.firmware-panel__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.firmware-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+
+.firmware-device__name {
+  font-weight: 600;
+  font-size: 12px;
+  min-width: 120px;
+}
+
+.firmware-device__hash {
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--text-dim);
+  min-width: 72px;
+}
+
+.firmware-device__seen {
+  font-size: 11px;
+  color: var(--text-dim);
+  min-width: 60px;
+}
+
+.firmware-device__update-btn {
+  padding: 2px 10px;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  margin-left: auto;
+}
+
+.firmware-device__update-btn:hover:not(:disabled) {
+  background: var(--green);
+  color: var(--bg);
+}
+
+.firmware-device__update-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.firmware-device__status {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
