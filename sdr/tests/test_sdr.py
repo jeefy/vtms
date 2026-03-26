@@ -283,6 +283,37 @@ class TestSDRDeviceSetPPM:
             sdr.set_ppm(5)
 
 
+class TestSDRDeviceSetCenterFreq:
+    """Test SDRDevice.set_center_freq() runtime retune."""
+
+    def test_set_center_freq(self):
+        """set_center_freq() sets frequency on the underlying device."""
+        from vtms_sdr.sdr import SDRDevice
+
+        sdr = SDRDevice(device_index=0)
+        sdr._sdr = MagicMock()
+        sdr.set_center_freq(462_562_500)
+        assert sdr._sdr.center_freq == 462_562_500
+
+    def test_set_center_freq_validates(self):
+        """set_center_freq() rejects out-of-range frequencies."""
+        from vtms_sdr.sdr import SDRDevice
+
+        sdr = SDRDevice(device_index=0)
+        sdr._sdr = MagicMock()
+        with pytest.raises(ValueError, match="out of RTL-SDR range"):
+            sdr.set_center_freq(1_000_000)
+
+    def test_set_center_freq_raises_when_closed(self):
+        """set_center_freq() raises RuntimeError if device not open."""
+        from vtms_sdr.sdr import SDRDevice
+
+        sdr = SDRDevice(device_index=0)
+        sdr._sdr = None
+        with pytest.raises(RuntimeError, match="not open"):
+            sdr.set_center_freq(146_520_000)
+
+
 class TestDitheringCompat:
     """SDRDevice.open() must work with upstream librtlsdr (no dithering symbol)."""
 

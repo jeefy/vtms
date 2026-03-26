@@ -225,6 +225,22 @@ class SDRDevice:
 
         self._sdr.freq_correction = int(ppm)
 
+    def set_center_freq(self, freq_hz: int) -> None:
+        """Set the center frequency at runtime.
+
+        Args:
+            freq_hz: Center frequency in Hz.
+
+        Raises:
+            RuntimeError: If device is not open.
+            ValueError: If frequency is out of range.
+        """
+        if self._sdr is None:
+            raise RuntimeError("SDR device is not open")
+
+        validate_frequency(freq_hz)
+        self._sdr.center_freq = freq_hz
+
     def stream(
         self,
         block_size: int = DEFAULT_BLOCK_SIZE,
