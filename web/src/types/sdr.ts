@@ -1,5 +1,5 @@
 /** SDR session status as published to MQTT */
-export type SDRStatus = "recording" | "stopped" | "offline";
+export type SDRStatus = "recording" | "stopped" | "offline" | "reconnecting";
 
 /** SDR state assembled from `{prefix}sdr/state/#` MQTT topics */
 export interface SDRState {

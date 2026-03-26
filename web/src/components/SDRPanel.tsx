@@ -32,12 +32,20 @@ export function SDRPanel({
   audioWsUrl,
 }: SDRPanelProps) {
   const isActive = state.status === "recording" && connectionStatus === "connected";
+  const isReconnecting = state.status === "reconnecting" && connectionStatus === "connected";
 
   return (
     <div className="sdr-panel">
       <h2 className="sdr-panel__title">SDR Radio</h2>
 
-      {!isActive && (
+      {isReconnecting && (
+        <div className="sdr-panel__reconnecting">
+          <span className="sdr-reconnecting-dot" />
+          Reconnecting&hellip;
+        </div>
+      )}
+
+      {!isActive && !isReconnecting && (
         <div className="sdr-panel__offline">
           {connectionStatus !== "connected" ? "MQTT Disconnected" : "SDR Offline"}
         </div>
