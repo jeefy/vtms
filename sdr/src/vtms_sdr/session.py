@@ -6,6 +6,7 @@ Extracts the core recording pipeline from the CLI into a reusable module.
 from __future__ import annotations
 
 import logging
+import queue as _queue
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -27,6 +28,61 @@ __all__ = [
     "RecordConfig",
     "RecordingSession",
 ]
+
+
+def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
+    """Apply a single control command. Called from the streaming thread."""
+    try:
+        if action == "set_freq":
+            freq_hz = int(float(value))
+            sdr.set_center_freq(freq_hz)
+            cfg.freq = freq_hz
+            if sm:
+                sm.update("freq", freq_hz)
+
+        elif action == "set_gain":
+            gain = "auto" if value == "auto" else float(value)
+            sdr.set_gain(gain)
+            cfg.gain = gain
+            if sm:
+                sm.update("gain", gain)
+
+        elif action == "set_squelch":
+            db = float(value)
+            if recorder:
+                recorder.squelch_db = db
+            cfg.squelch_db = db
+            if sm:
+                sm.update("squelch_db", db)
+
+        elif action == "set_ppm":
+            ppm = int(value)
+            sdr.set_ppm(ppm)
+            cfg.ppm = ppm
+            if sm:
+                sm.update("ppm", ppm)
+
+        elif action == "set_mod":
+            from .demod import Demodulator
+
+            mod = str(value).lower()
+            demod_holder[0] = Demodulator.create(mod, sample_rate=sdr.sample_rate)
+            cfg.mod = mod
+            if sm:
+                sm.update("mod", mod)
+
+        elif action == "set_recording":
+            recording = str(value).lower() in ("true", "1", "on")
+            if recorder:
+                if recording:
+                    recorder.unpause()
+                else:
+                    recorder.pause()
+            if sm:
+                sm.update("recording", recording)
+
+    except Exception:
+        logger.warning("Failed to apply control %s=%r", action, value, exc_info=True)
 
 
 @dataclass
@@ -73,6 +129,12 @@ class RecordingSession:
 
         cfg = self.config
         sm = cfg.state_manager
+        cmd_queue = _queue.SimpleQueue()
+        recorder_holder = [None]
+
+        if sm is not None:
+            sm.on_control(lambda action, value: cmd_queue.put((action, value)))
+
         try:
             with SDRDevice(device_index=cfg.device) as sdr:
                 sdr.configure(center_freq=cfg.freq, gain=cfg.gain, ppm=cfg.ppm)
@@ -83,6 +145,8 @@ class RecordingSession:
                     sm.update("mod", cfg.mod)
                     sm.update("gain", cfg.gain)
                     sm.update("squelch_db", cfg.squelch_db)
+                    sm.update("ppm", cfg.ppm)
+                    sm.update("recording", True)
                     sm.update("status", "recording")
 
                 demod = Demodulator.create(cfg.mod, sample_rate=sdr.sample_rate)
@@ -97,6 +161,22 @@ class RecordingSession:
 
                 def audio_stream():
                     for iq_block in sdr.stream():
+                        # Drain pending control commands
+                        while True:
+                            try:
+                                action, value = cmd_queue.get_nowait()
+                            except _queue.Empty:
+                                break
+                            _apply_control(
+                                action,
+                                value,
+                                sdr,
+                                recorder_holder[0],
+                                demod_holder,
+                                sm,
+                                cfg,
+                            )
+
                         iq_pwr = iq_power_db(iq_block)
                         # Publish signal power to StateManager
                         if sm is not None:
@@ -113,9 +193,19 @@ class RecordingSession:
                             yield (iq_pwr, audio)
 
                 if cfg.monitor:
-                    stats = self._run_with_monitor(cfg, audio_stream, sdr, demod_holder)
+                    stats = self._run_with_monitor(
+                        cfg,
+                        audio_stream,
+                        sdr,
+                        demod_holder,
+                        recorder_holder=recorder_holder,
+                    )
                 else:
-                    stats = self._run_headless(cfg, audio_stream)
+                    stats = self._run_headless(
+                        cfg,
+                        audio_stream,
+                        recorder_holder=recorder_holder,
+                    )
 
             return stats
 
@@ -126,7 +216,9 @@ class RecordingSession:
             if cfg.transcriber:
                 cfg.transcriber.close()
 
-    def _run_headless(self, cfg: RecordConfig, audio_stream) -> dict:
+    def _run_headless(
+        self, cfg: RecordConfig, audio_stream, recorder_holder=None
+    ) -> dict:
         """Record without a TUI monitor."""
         from .recorder import AudioRecorder
 
@@ -144,6 +236,8 @@ class RecordingSession:
             audio_monitor=cfg.monitor,
             dcs_decoder=dcs_decoder,
         )
+        if recorder_holder is not None:
+            recorder_holder[0] = recorder
         return recorder.record(audio_stream(), duration=cfg.duration)
 
     def _run_with_monitor(
@@ -152,6 +246,7 @@ class RecordingSession:
         audio_stream,
         sdr_device=None,
         demod_holder=None,
+        recorder_holder=None,
     ) -> dict:
         """Record with the TUI monitor UI."""
         from .monitor import MonitorUI
@@ -178,6 +273,8 @@ class RecordingSession:
                 audio_monitor=cfg.monitor,
                 dcs_decoder=dcs_decoder,
             )
+            if recorder_holder is not None:
+                recorder_holder[0] = recorder
 
             monitor_ui = MonitorUI(
                 freq=cfg.freq,

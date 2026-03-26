@@ -295,3 +295,184 @@ class TestCLIMqttFlags:
         with patch("vtms_sdr.mqtt_bridge.MqttBridge") as MockBridge:
             result = runner.invoke(main, ["record", "-f", "146.52M"])
             MockBridge.assert_not_called()
+
+
+class TestSessionControlQueue:
+    """Test command queue wiring for MQTT control in RecordingSession."""
+
+    def _make_config(self, **overrides):
+        from vtms_sdr.session import RecordConfig
+
+        defaults = dict(
+            freq=146_520_000,
+            mod="fm",
+            output_path=Path("test.wav"),
+            audio_format="wav",
+            gain="auto",
+            squelch_db=-30.0,
+            device=0,
+            ppm=0,
+        )
+        defaults.update(overrides)
+        return RecordConfig(**defaults)
+
+    @patch("vtms_sdr.sdr.SDRDevice")
+    @patch("vtms_sdr.demod.Demodulator")
+    @patch("vtms_sdr.recorder.AudioRecorder")
+    def test_registers_control_handler(self, MockRecorder, MockDemod, MockSDR):
+        """run() should register a control handler on the StateManager."""
+        from vtms_sdr.session import RecordingSession
+        from vtms_sdr.state import StateManager
+
+        mock_sdr = MagicMock()
+        mock_sdr.sample_rate = 2_048_000
+        mock_sdr.center_freq = 146_520_000
+        mock_sdr.stream.return_value = iter([])
+        MockSDR.return_value.__enter__ = MagicMock(return_value=mock_sdr)
+        MockSDR.return_value.__exit__ = MagicMock(return_value=False)
+        MockDemod.create.return_value = MagicMock()
+
+        mock_recorder = MagicMock()
+        mock_recorder.record.return_value = {
+            "file": "t.wav",
+            "audio_duration_sec": 0,
+            "file_size_bytes": 0,
+        }
+        MockRecorder.return_value = mock_recorder
+
+        sm = StateManager()
+        config = self._make_config(state_manager=sm)
+        session = RecordingSession(config)
+        session.run()
+
+        # Should have at least one control handler registered
+        assert len(sm._control_handlers) >= 1
+
+    @patch("vtms_sdr.sdr.SDRDevice")
+    @patch("vtms_sdr.demod.Demodulator")
+    @patch("vtms_sdr.recorder.AudioRecorder")
+    def test_set_freq_applies(self, MockRecorder, MockDemod, MockSDR):
+        """set_freq control should call sdr.set_center_freq and update state."""
+        from vtms_sdr.session import RecordingSession
+        from vtms_sdr.state import StateManager
+
+        iq_block = np.zeros(256, dtype=np.complex64)
+
+        mock_sdr = MagicMock()
+        mock_sdr.sample_rate = 2_048_000
+        mock_sdr.center_freq = 146_520_000
+        mock_sdr.stream.return_value = iter([iq_block, iq_block])
+        MockSDR.return_value.__enter__ = MagicMock(return_value=mock_sdr)
+        MockSDR.return_value.__exit__ = MagicMock(return_value=False)
+
+        mock_demod = MagicMock()
+        mock_demod.demodulate.return_value = np.zeros(128, dtype=np.float32)
+        mock_demod.pre_hp_audio = None
+        MockDemod.create.return_value = mock_demod
+
+        sm = StateManager()
+
+        def recording_side_effect(gen, **kw):
+            for item in gen:
+                pass  # drain all
+            return {"file": "t.wav", "audio_duration_sec": 0, "file_size_bytes": 0}
+
+        mock_recorder = MagicMock()
+        mock_recorder.record.side_effect = recording_side_effect
+        MockRecorder.return_value = mock_recorder
+
+        config = self._make_config(state_manager=sm)
+        session = RecordingSession(config)
+
+        freq_applied = []
+
+        def on_state(key, value):
+            if key == "status" and value == "recording":
+                sm.dispatch_control("set_freq", "462562500")
+            if key == "freq" and value == 462_562_500:
+                freq_applied.append(True)
+
+        sm.subscribe(on_state)
+
+        session.run()
+
+        assert len(freq_applied) > 0
+        mock_sdr.set_center_freq.assert_called_with(462_562_500)
+
+    @patch("vtms_sdr.sdr.SDRDevice")
+    @patch("vtms_sdr.demod.Demodulator")
+    @patch("vtms_sdr.recorder.AudioRecorder")
+    def test_set_recording_pauses(self, MockRecorder, MockDemod, MockSDR):
+        """set_recording=false should pause the recorder."""
+        from vtms_sdr.session import RecordingSession
+        from vtms_sdr.state import StateManager
+
+        iq_block = np.zeros(256, dtype=np.complex64)
+
+        mock_sdr = MagicMock()
+        mock_sdr.sample_rate = 2_048_000
+        mock_sdr.center_freq = 146_520_000
+        mock_sdr.stream.return_value = iter([iq_block, iq_block])
+        MockSDR.return_value.__enter__ = MagicMock(return_value=mock_sdr)
+        MockSDR.return_value.__exit__ = MagicMock(return_value=False)
+
+        mock_demod = MagicMock()
+        mock_demod.demodulate.return_value = np.zeros(128, dtype=np.float32)
+        mock_demod.pre_hp_audio = None
+        MockDemod.create.return_value = mock_demod
+
+        sm = StateManager()
+
+        mock_recorder = MagicMock()
+        mock_recorder.record.side_effect = lambda gen, **kw: (
+            [_ for _ in gen],
+            {"file": "t.wav", "audio_duration_sec": 0, "file_size_bytes": 0},
+        )[1]
+        MockRecorder.return_value = mock_recorder
+
+        def on_state(key, value):
+            if key == "status" and value == "recording":
+                sm.dispatch_control("set_recording", "false")
+
+        sm.subscribe(on_state)
+
+        config = self._make_config(state_manager=sm)
+        session = RecordingSession(config)
+        session.run()
+
+        mock_recorder.pause.assert_called()
+
+    @patch("vtms_sdr.sdr.SDRDevice")
+    @patch("vtms_sdr.demod.Demodulator")
+    @patch("vtms_sdr.recorder.AudioRecorder")
+    def test_publishes_ppm_and_recording(self, MockRecorder, MockDemod, MockSDR):
+        """run() should publish ppm and recording in initial state."""
+        from vtms_sdr.session import RecordingSession
+        from vtms_sdr.state import StateManager
+
+        mock_sdr = MagicMock()
+        mock_sdr.sample_rate = 2_048_000
+        mock_sdr.center_freq = 146_520_000
+        mock_sdr.stream.return_value = iter([])
+        MockSDR.return_value.__enter__ = MagicMock(return_value=mock_sdr)
+        MockSDR.return_value.__exit__ = MagicMock(return_value=False)
+        MockDemod.create.return_value = MagicMock()
+
+        mock_recorder = MagicMock()
+        mock_recorder.record.return_value = {
+            "file": "t.wav",
+            "audio_duration_sec": 0,
+            "file_size_bytes": 0,
+        }
+        MockRecorder.return_value = mock_recorder
+
+        sm = StateManager()
+        published = {}
+        sm.subscribe(lambda k, v: published.update({k: v}))
+
+        config = self._make_config(state_manager=sm, ppm=5)
+        session = RecordingSession(config)
+        session.run()
+
+        assert published.get("ppm") == 5
+        assert "recording" in published
