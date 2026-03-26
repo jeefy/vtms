@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { getDefaultConfig } from "../config-store.js";
 
-describe("config-store gopro.rtmpSource", () => {
-  it("default config includes gopro.rtmpSource as a string", () => {
+describe("config-store gopro.webrtcUrl", () => {
+  it("default config includes gopro.webrtcUrl as a string", () => {
     const cfg = getDefaultConfig();
-    expect(cfg.gopro).toHaveProperty("rtmpSource");
-    expect(typeof cfg.gopro.rtmpSource).toBe("string");
+    expect(cfg.gopro).toHaveProperty("webrtcUrl");
+    expect(typeof cfg.gopro.webrtcUrl).toBe("string");
   });
 });

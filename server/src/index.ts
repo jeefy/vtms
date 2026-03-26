@@ -4,9 +4,6 @@ import { fileURLToPath } from "url";
 import express from "express";
 import mqtt from "mqtt";
 import { WebSocketServer, WebSocket } from "ws";
-import { goProRouter, GOPRO_IP } from "./gopro-proxy.js";
-import { StreamManager } from "./stream-manager.js";
-import { KeepAliveService } from "./keep-alive.js";
 import { loadConfig, saveConfig, getDefaultConfig } from "./config-store.js";
 import { telemetryRouter } from "./telemetry-api.js";
 
@@ -16,10 +13,7 @@ const app = express();
 const PORT = parseInt(process.env.PORT ?? "3001", 10);
 const HOST = process.env.HOST ?? "0.0.0.0";
 
-// ── Services (initialized after listen) ───────────────
-
-const streamManager = new StreamManager(getDefaultConfig().gopro.rtmpSource);
-const keepAlive = new KeepAliveService();
+// ── Services ──────────────────────────────────────────
 
 // ── CORS (permissive — internal tool accessed from various hostnames) ───
 
@@ -45,30 +39,23 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.use("/api/gopro", goProRouter);
+// GoPro status — latest state from MQTT (published by gopro-ble on car-pi)
+let latestGoProStatus: Record<string, unknown> = { connected: false };
 
-// GoPro connection status
-app.get("/api/gopro/connection", (_req, res) => {
-  res.json({ connected: keepAlive.connected, ip: GOPRO_IP });
+// TODO: Subscribe to MQTT topic lemons/gopro/status to populate latestGoProStatus
+
+app.get("/api/gopro/status", (_req, res) => {
+  res.json(latestGoProStatus);
 });
 
-// Stream control
-app.post("/api/stream/start", async (_req, res) => {
-  try {
-    await streamManager.startStream();
-    res.json({ status: "started" });
-  } catch (err) {
-    res.status(500).json({ error: "Failed to start stream", detail: String(err) });
+app.post("/api/gopro/command", (req, res) => {
+  const { command, value } = req.body as { command?: string; value?: string };
+  if (!command) {
+    res.status(400).json({ error: "Missing 'command' field" });
+    return;
   }
-});
-
-app.post("/api/stream/stop", (_req, res) => {
-  streamManager.stopStream();
-  res.json({ status: "stopped" });
-});
-
-app.get("/api/stream/status", (_req, res) => {
-  res.json({ active: streamManager.isStreaming });
+  // TODO: Publish to MQTT topic lemons/gopro/cmd/<command>
+  res.json({ status: "sent", command, value });
 });
 
 // Config API
@@ -199,8 +186,7 @@ function resolveConfigUrls(config: AppConfig, req: Request): AppConfig {
 
   // Clone to avoid mutating the saved/default config
   const resolved = structuredClone(config);
-  resolved.gopro.apiUrl = rewriteLocalhost(resolved.gopro.apiUrl);
-  resolved.gopro.streamWsUrl = rewriteLocalhost(resolved.gopro.streamWsUrl);
+  resolved.gopro.webrtcUrl = rewriteLocalhost(resolved.gopro.webrtcUrl);
   resolved.sdr.audioWsUrl = rewriteLocalhost(resolved.sdr.audioWsUrl);
   resolved.server.url = rewriteLocalhost(resolved.server.url);
 
@@ -228,8 +214,6 @@ if (existsSync(publicDir)) {
 
 const server = app.listen(PORT, HOST, () => {
   console.log(`VTMS server listening on http://${HOST}:${PORT}`);
-  streamManager.init();
-  keepAlive.start();
 });
 
 // ── MQTT WebSocket proxy ─────────────────────────────
@@ -312,15 +296,11 @@ mqttProxyWss.on("connection", async (clientWs) => {
 
 process.on("SIGTERM", () => {
   console.log("SIGTERM received, shutting down...");
-  keepAlive.stop();
-  streamManager.destroy();
   process.exit(0);
 });
 
 process.on("SIGINT", () => {
   console.log("SIGINT received, shutting down...");
-  keepAlive.stop();
-  streamManager.destroy();
   process.exit(0);
 });
 
@@ -330,7 +310,5 @@ process.on("unhandledRejection", (reason) => {
 
 process.on("uncaughtException", (err) => {
   console.error("Uncaught exception:", err);
-  keepAlive.stop();
-  streamManager.destroy();
   process.exit(1);
 });

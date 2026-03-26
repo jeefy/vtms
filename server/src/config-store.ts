@@ -43,7 +43,7 @@ export interface CalibrationEntry {
 
 export interface AppConfig {
   mqtt: { url: string; topicPrefix: string };
-  gopro: { apiUrl: string; streamWsUrl: string; rtmpSource: string };
+  gopro: { webrtcUrl: string };
   sdr: { audioWsUrl: string };
   server: { url: string };
   ota?: { serverUrl: string; mqttUrl?: string };
@@ -58,9 +58,7 @@ const DEFAULT_CONFIG: AppConfig = {
     topicPrefix: "lemons/",
   },
   gopro: {
-    apiUrl: "http://localhost:3001",
-    streamWsUrl: "ws://localhost:9002",
-    rtmpSource: process.env.GOPRO_RTMP_SOURCE ?? "",
+    webrtcUrl: "http://localhost:8889/live/whep",
   },
   sdr: {
     audioWsUrl: "ws://localhost:9003",
@@ -234,9 +232,7 @@ function validateConfig(config: unknown): asserts config is AppConfig {
   if (typeof mqtt.topicPrefix !== "string") throw new Error("mqtt.topicPrefix must be a string");
 
   const gopro = c.gopro as Record<string, unknown>;
-  if (typeof gopro.apiUrl !== "string") throw new Error("gopro.apiUrl must be a string");
-  if (typeof gopro.streamWsUrl !== "string") throw new Error("gopro.streamWsUrl must be a string");
-  if (typeof gopro.rtmpSource !== "string") throw new Error("gopro.rtmpSource must be a string");
+  if (typeof gopro.webrtcUrl !== "string") throw new Error("gopro.webrtcUrl must be a string");
 
   for (const g of c.gauges as unknown[]) {
     if (typeof g !== "object" || g === null) throw new Error("Each gauge must be an object");
