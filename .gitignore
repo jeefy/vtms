@@ -209,6 +209,9 @@ web/playwright-report/
 # OpenCode
 .opencode/
 
+# Bees workflow state
+.bees/
+
 # Worktrees
 .worktrees/
 
