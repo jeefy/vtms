@@ -18,7 +18,7 @@ const HOST = process.env.HOST ?? "0.0.0.0";
 
 // ── Services (initialized after listen) ───────────────
 
-const streamManager = new StreamManager();
+const streamManager = new StreamManager(getDefaultConfig().gopro.rtmpSource);
 const keepAlive = new KeepAliveService();
 
 // ── CORS (permissive — internal tool accessed from various hostnames) ───

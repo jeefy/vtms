@@ -20,6 +20,7 @@ export interface MqttConfig {
 export interface GoProConfig {
   apiUrl: string;
   streamWsUrl: string;
+  rtmpSource: string;
 }
 
 export interface SDRConfig {

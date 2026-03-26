@@ -20,6 +20,7 @@ function validateImportedConfig(value: unknown): string | null {
   const gopro = c.gopro as Record<string, unknown>;
   if (typeof gopro.apiUrl !== "string") return "gopro.apiUrl must be a string";
   if (typeof gopro.streamWsUrl !== "string") return "gopro.streamWsUrl must be a string";
+  if (typeof gopro.rtmpSource !== "string") return "gopro.rtmpSource must be a string";
 
   // sdr (optional for backward compat)
   if (c.sdr !== undefined) {
@@ -347,6 +348,15 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
                   value={draft.gopro.streamWsUrl}
                   onChange={(e) => updateGoPro("streamWsUrl", e.target.value)}
                   placeholder="ws://host:port"
+                />
+              </label>
+              <label className="settings-field">
+                <span>RTMP Source</span>
+                <input
+                  type="text"
+                  value={draft.gopro.rtmpSource}
+                  onChange={(e) => updateGoPro("rtmpSource", e.target.value)}
+                  placeholder="rtmp://host:1935/live"
                 />
               </label>
 

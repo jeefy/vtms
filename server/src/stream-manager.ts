@@ -13,6 +13,15 @@ export class StreamManager {
   private backoffMs = 1000;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
+  private readonly rtmpSource: string;
+
+  constructor(rtmpSource: string = "") {
+    this.rtmpSource = rtmpSource;
+  }
+
+  private get ffmpegInput(): string {
+    return this.rtmpSource || "udp://@0.0.0.0:8554";
+  }
 
   /** Create the WebSocket server and listen for clients. */
   init(): void {
@@ -31,13 +40,9 @@ export class StreamManager {
     this.running = true;
     this.backoffMs = 1000;
 
-    try {
-      await this.requestGoProStream();
-      this.spawnFfmpeg();
-    } catch (err) {
-      this.running = false;
-      throw err;
-    }
+    // Best-effort: try GoPro API but don't fail if unreachable
+    await this.requestGoProStream();
+    this.spawnFfmpeg();
   }
 
   /** Stop streaming: kill FFmpeg, clear timers. */
@@ -87,9 +92,10 @@ export class StreamManager {
   private spawnFfmpeg(): void {
     if (!this.running) return;
 
-    console.log("Spawning FFmpeg...");
+    const input = this.ffmpegInput;
+    console.log(`Spawning FFmpeg with input: ${input}`);
     const proc = spawn("ffmpeg", [
-      "-i", "udp://@0.0.0.0:8554",
+      "-i", input,
       "-f", "mpegts",
       "-codec:v", "mpeg1video",
       "-b:v", "1500k",
@@ -141,15 +147,9 @@ export class StreamManager {
   private scheduleReconnect(): void {
     this.clearReconnect();
     console.log(`Reconnecting FFmpeg in ${this.backoffMs}ms...`);
-    this.reconnectTimer = setTimeout(async () => {
-      try {
-        await this.requestGoProStream();
-        this.spawnFfmpeg();
-        this.backoffMs = Math.min(this.backoffMs * 2, 30_000);
-      } catch (err) {
-        console.error("[stream] Reconnect failed:", err);
-        if (this.running) this.scheduleReconnect();
-      }
+    this.reconnectTimer = setTimeout(() => {
+      this.spawnFfmpeg();
+      this.backoffMs = Math.min(this.backoffMs * 2, 30_000);
     }, this.backoffMs);
   }
 
