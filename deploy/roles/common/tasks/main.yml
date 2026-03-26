@@ -11,14 +11,7 @@
       - gnupg
       - apt-transport-https
       - ca-certificates
-      - cockpit
     state: present
-
-- name: Enable Cockpit
-  ansible.builtin.systemd:
-    name: cockpit.socket
-    enabled: yes
-    state: started
 
 # ── Docker ──────────────────────────────────────────────
 - name: Check if Docker is installed
