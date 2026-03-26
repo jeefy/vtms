@@ -24,54 +24,73 @@ export function useGoPro(apiUrl: string) {
     const poll = async () => {
       try {
         const connRes = await fetch(`${apiUrl}/api/gopro/connection`);
-        if (!connRes.ok) {
-          setState((prev) => ({ ...prev, connectionStatus: "disconnected" }));
-          return;
-        }
-        const connData = await connRes.json();
+        const connOk = connRes.ok;
+        const connData = connOk ? await connRes.json() : { connected: false };
 
-        if (!connData.connected) {
-          if (wasConnected.current) {
-            // Camera disconnected - stop stream
-            wasConnected.current = false;
+        if (connData.connected) {
+          // GoPro API reachable — full status
+          if (!wasConnected.current) {
+            wasConnected.current = true;
             try {
-              await fetch(`${apiUrl}/api/stream/stop`, { method: "POST" });
+              await fetch(`${apiUrl}/api/stream/start`, { method: "POST" });
             } catch {
               // ignore
             }
           }
-          setState((prev) => ({ ...prev, connectionStatus: "disconnected" }));
+
+          const stateRes = await fetch(`${apiUrl}/api/gopro/state`);
+          if (!stateRes.ok) {
+            setState((prev) => ({ ...prev, connectionStatus: "error" }));
+            return;
+          }
+
+          const cameraState = await stateRes.json();
+          const status = cameraState.status ?? {};
+
+          setState({
+            connectionStatus: "connected",
+            isRecording: status["8"] === 1,
+            activePreset: detectPreset(status),
+            batteryPercent: status["2"] ?? null,
+            remainingStorageGB: status["54"] != null
+              ? Math.round((status["54"] / 1024) * 10) / 10
+              : null,
+          });
           return;
         }
 
-        // Camera is connected - start stream if not already
-        if (!wasConnected.current) {
-          wasConnected.current = true;
+        // GoPro API says disconnected — check if stream is active anyway
+        try {
+          const streamRes = await fetch(`${apiUrl}/api/stream/status`);
+          if (streamRes.ok) {
+            const streamData = await streamRes.json();
+            if (streamData.active) {
+              // Stream is flowing even though GoPro API is unreachable
+              if (!wasConnected.current) {
+                wasConnected.current = true;
+              }
+              setState((prev) => ({
+                ...prev,
+                connectionStatus: "connected",
+                // Keep existing battery/recording — we can't query GoPro API
+              }));
+              return;
+            }
+          }
+        } catch {
+          // stream status check failed, fall through to disconnected
+        }
+
+        // Truly disconnected
+        if (wasConnected.current) {
+          wasConnected.current = false;
           try {
-            await fetch(`${apiUrl}/api/stream/start`, { method: "POST" });
+            await fetch(`${apiUrl}/api/stream/stop`, { method: "POST" });
           } catch {
             // ignore
           }
         }
-
-        const stateRes = await fetch(`${apiUrl}/api/gopro/state`);
-        if (!stateRes.ok) {
-          setState((prev) => ({ ...prev, connectionStatus: "error" }));
-          return;
-        }
-
-        const cameraState = await stateRes.json();
-        const status = cameraState.status ?? {};
-
-        setState({
-          connectionStatus: "connected",
-          isRecording: status["8"] === 1,
-          activePreset: detectPreset(status),
-          batteryPercent: status["2"] ?? null,
-          remainingStorageGB: status["54"] != null
-            ? Math.round((status["54"] / 1024) * 10) / 10
-            : null,
-        });
+        setState((prev) => ({ ...prev, connectionStatus: "disconnected" }));
       } catch {
         setState((prev) => ({ ...prev, connectionStatus: "disconnected" }));
       }

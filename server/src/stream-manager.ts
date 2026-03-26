@@ -15,6 +15,11 @@ export class StreamManager {
   private running = false;
   private readonly rtmpSource: string;
 
+  /** Whether FFmpeg is running and the stream WebSocket has clients. */
+  get isStreaming(): boolean {
+    return this.running && this.ffmpeg !== null;
+  }
+
   constructor(rtmpSource: string = "") {
     this.rtmpSource = rtmpSource;
   }

@@ -7,7 +7,6 @@ import { GoProView } from "./components/GoProView";
 import { SDRPanel } from "./components/SDRPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { LapTimerPanel } from "./components/LapTimerPanel";
-import { PlaybackPanel } from "./components/PlaybackPanel";
 import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
 import { MqttProvider } from "./contexts/MqttContext";
@@ -16,7 +15,6 @@ import { useGoPro } from "./hooks/useGoPro";
 import { useSDR } from "./hooks/useSDR";
 import { useConfig } from "./hooks/useConfig";
 import { useLapTimer } from "./hooks/useLapTimer";
-import { usePlayback } from "./hooks/usePlayback";
 import { useFirmware } from "./hooks/useFirmware";
 import "./App.css";
 
@@ -32,9 +30,6 @@ function AppContent() {
   // Lap timer — driven by live GPS + optional finish line from config
   const finishLine = config.finishLine ?? null;
   const lapTimer = useLapTimer(gps, finishLine);
-
-  // Historical playback — backed by the VTMS server API
-  const playback = usePlayback(config.server.url);
 
   // Firmware status — tracks device firmware hashes via MQTT
   const firmware = useFirmware(config.mqtt.topicPrefix);
@@ -108,21 +103,6 @@ function AppContent() {
             onReset={lapTimer.reset}
             onToggleActive={lapTimer.setActive}
             hasFinishLine={finishLine !== null}
-          />
-        }
-        playback={
-          <PlaybackPanel
-            sessions={playback.sessions}
-            state={playback.state}
-            error={playback.error}
-            position={playback.position}
-            currentTime={playback.currentTime}
-            onLoadSessions={playback.loadSessions}
-            onSelectSession={playback.loadSession}
-            onPlay={playback.play}
-            onPause={playback.pause}
-            onStop={playback.stop}
-            onSeek={playback.seek}
           />
         }
         dtc={

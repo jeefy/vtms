@@ -72,7 +72,7 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"connection" | "gauges" | "calibration">("connection");
+  const [activeTab, setActiveTab] = useState<"connection" | "gauges" | "calibration" | "finishLine">("connection");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = useCallback(() => {
@@ -167,6 +167,27 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
 
   const updateSDR = (field: keyof SDRConfig, value: string) => {
     setDraft((d) => ({ ...d, sdr: { ...d.sdr, [field]: value } }));
+  };
+
+  const updateFinishLine = (
+    point: "p1" | "p2",
+    coord: "lat" | "lng",
+    value: number,
+  ) => {
+    setDraft((d) => {
+      const fl = d.finishLine ?? { p1: { lat: 0, lng: 0 }, p2: { lat: 0, lng: 0 } };
+      return {
+        ...d,
+        finishLine: {
+          ...fl,
+          [point]: { ...fl[point], [coord]: value },
+        },
+      };
+    });
+  };
+
+  const clearFinishLine = () => {
+    setDraft((d) => ({ ...d, finishLine: null }));
   };
 
   const updateGauge = (index: number, field: string, value: string | number) => {
@@ -305,6 +326,12 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
             onClick={() => setActiveTab("calibration")}
           >
             Calibration
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "finishLine" ? "active" : ""}`}
+            onClick={() => setActiveTab("finishLine")}
+          >
+            Finish Line
           </button>
         </div>
 
@@ -619,6 +646,68 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
               <button className="settings-add-btn" onClick={addCalibration}>
                 + Add Calibration Entry
               </button>
+            </div>
+          )}
+
+          {activeTab === "finishLine" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Define a start/finish line using two GPS points. The lap timer will
+                detect crossings between these points.
+              </p>
+              {draft.finishLine ? (
+                <>
+                  <h3>Point 1</h3>
+                  <div className="settings-field-row">
+                    <label className="settings-field">
+                      <span>Latitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p1.lat}
+                        onChange={(e) => updateFinishLine("p1", "lat", Number(e.target.value))}
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Longitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p1.lng}
+                        onChange={(e) => updateFinishLine("p1", "lng", Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                  <h3>Point 2</h3>
+                  <div className="settings-field-row">
+                    <label className="settings-field">
+                      <span>Latitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p2.lat}
+                        onChange={(e) => updateFinishLine("p2", "lat", Number(e.target.value))}
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Longitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p2.lng}
+                        onChange={(e) => updateFinishLine("p2", "lng", Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                  <button className="settings-remove-btn" onClick={clearFinishLine}>
+                    Clear Finish Line
+                  </button>
+                </>
+              ) : (
+                <button className="settings-add-btn" onClick={() => updateFinishLine("p1", "lat", 0)}>
+                  + Set Finish Line
+                </button>
+              )}
             </div>
           )}
         </div>

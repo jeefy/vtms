@@ -155,7 +155,9 @@ export function FirmwarePanel({ devices, serverUrl }: FirmwarePanelProps) {
                   {formatDeviceType(dev.deviceType)}
                 </span>
                 <code className="firmware-device__hash">
-                  {dev.hash ? dev.hash.slice(0, 8) : "n/a"}
+                  {dev.hash && dev.hash !== "unknown"
+                    ? dev.hash.slice(0, 8)
+                    : "No version info"}
                 </code>
                 <span className="firmware-device__seen">
                   {relativeTime(dev.lastSeen)}

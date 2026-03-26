@@ -7,7 +7,6 @@ interface LayoutProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
-  playback?: ReactNode;
   dtc?: ReactNode;
   firmware?: ReactNode;
 }
@@ -19,11 +18,10 @@ export function Layout({
   gauges,
   sdr,
   lapTimer,
-  playback,
   dtc,
   firmware,
 }: LayoutProps) {
-  const hasBottomPanels = lapTimer || playback || dtc || firmware;
+  const hasBottomPanels = lapTimer || dtc || firmware;
 
   return (
     <div className="layout">
@@ -42,9 +40,6 @@ export function Layout({
         <footer className="layout-bottom">
           {lapTimer && (
             <section className="layout-bottom-panel">{lapTimer}</section>
-          )}
-          {playback && (
-            <section className="layout-bottom-panel">{playback}</section>
           )}
           {dtc && (
             <section className="layout-bottom-panel">{dtc}</section>

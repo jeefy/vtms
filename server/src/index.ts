@@ -67,6 +67,10 @@ app.post("/api/stream/stop", (_req, res) => {
   res.json({ status: "stopped" });
 });
 
+app.get("/api/stream/status", (_req, res) => {
+  res.json({ active: streamManager.isStreaming });
+});
+
 // Config API
 app.get("/api/config", async (req, res) => {
   try {
@@ -199,11 +203,6 @@ function resolveConfigUrls(config: AppConfig, req: Request): AppConfig {
   resolved.gopro.streamWsUrl = rewriteLocalhost(resolved.gopro.streamWsUrl);
   resolved.sdr.audioWsUrl = rewriteLocalhost(resolved.sdr.audioWsUrl);
   resolved.server.url = rewriteLocalhost(resolved.server.url);
-
-  // Point MQTT URL through our WebSocket proxy instead of the raw broker address,
-  // so browsers outside the LAN can reach the broker via the server.
-  const wsProto = req.protocol === "https" ? "wss" : "ws";
-  resolved.mqtt.url = `${wsProto}://${requestHost}/mqtt`;
 
   if (resolved.ota) {
     resolved.ota.serverUrl = rewriteLocalhost(resolved.ota.serverUrl);
