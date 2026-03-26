@@ -1,9 +1,10 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import type {
   TelemetryValue,
   GpsData,
   DtcEntry,
 } from "../types/telemetry";
+import type { CalibrationEntry } from "../types/config";
 import { useMqttContext } from "../contexts/MqttContext";
 
 const TRAIL_MAX_LENGTH = 500;
@@ -96,7 +97,7 @@ const emptyGps: GpsData = {
  *
  * Must be used inside an `<MqttProvider>`.
  */
-export function useTelemetry(topicPrefix: string) {
+export function useTelemetry(topicPrefix: string, calibration?: CalibrationEntry[]) {
   const [metrics, setMetrics] = useState<Map<string, TelemetryValue>>(
     () => new Map(),
   );
@@ -112,6 +113,21 @@ export function useTelemetry(topicPrefix: string) {
   const trailCountRef = useRef(0);
   const prefixRef = useRef(topicPrefix);
   prefixRef.current = topicPrefix;
+
+  // Build a lookup map from calibration entries keyed by full topic
+  const calibrationMap = useMemo(() => {
+    const map = new Map<string, CalibrationEntry>();
+    if (calibration) {
+      for (const entry of calibration) {
+        map.set(entry.topic, entry);
+      }
+    }
+    return map;
+  }, [calibration]);
+
+  // Keep a ref so the message handler can access it without re-creating
+  const calibrationMapRef = useRef(calibrationMap);
+  calibrationMapRef.current = calibrationMap;
 
   // -- Batched metrics accumulation --
   const pendingMetricsRef = useRef<Map<string, TelemetryValue>>(new Map());
@@ -236,9 +252,17 @@ export function useTelemetry(topicPrefix: string) {
       if (topic.startsWith(prefix)) {
         const key = topic.replace(prefix, "");
         const { value } = parsePayload(payload);
+        // Apply calibration transform if configured for this topic
+        let calibratedValue = value;
+        const cal = calibrationMapRef.current.get(topic);
+        if (cal) {
+          calibratedValue = value * cal.scale + cal.offset;
+          if (cal.clampMin !== undefined && calibratedValue < cal.clampMin) calibratedValue = cal.clampMin;
+          if (cal.clampMax !== undefined && calibratedValue > cal.clampMax) calibratedValue = cal.clampMax;
+        }
         const prev =
           pendingMetricsRef.current.get(key) ?? metricsRef.current.get(key);
-        const tv = updateTelemetryValue(prev, payload, value, now);
+        const tv = updateTelemetryValue(prev, payload, calibratedValue, now);
         pendingMetricsRef.current.set(key, tv);
         if (batchTimerRef.current === null) {
           batchTimerRef.current = setTimeout(flushMetrics, METRICS_BATCH_MS);

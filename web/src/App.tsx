@@ -25,7 +25,7 @@ function AppContent() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
-    useTelemetry(config.mqtt.topicPrefix);
+    useTelemetry(config.mqtt.topicPrefix, config.calibration);
   const gopro = useGoPro(config.gopro.apiUrl);
   const sdr = useSDR(config.mqtt.topicPrefix);
 
