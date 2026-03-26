@@ -187,6 +187,7 @@ function resolveConfigUrls(config: AppConfig, req: Request): AppConfig {
   // Clone to avoid mutating the saved/default config
   const resolved = structuredClone(config);
   resolved.gopro.webrtcUrl = rewriteLocalhost(resolved.gopro.webrtcUrl);
+  resolved.camera.whepUrl = rewriteLocalhost(resolved.camera.whepUrl);
   resolved.sdr.audioWsUrl = rewriteLocalhost(resolved.sdr.audioWsUrl);
   resolved.server.url = rewriteLocalhost(resolved.server.url);
 

@@ -44,6 +44,7 @@ export interface CalibrationEntry {
 export interface AppConfig {
   mqtt: { url: string; topicPrefix: string };
   gopro: { webrtcUrl: string };
+  camera: { whepUrl: string };
   sdr: { audioWsUrl: string };
   server: { url: string };
   ota?: { serverUrl: string; mqttUrl?: string };
@@ -59,6 +60,9 @@ const DEFAULT_CONFIG: AppConfig = {
   },
   gopro: {
     webrtcUrl: "http://localhost:8889/live/whep",
+  },
+  camera: {
+    whepUrl: process.env.CAMERA_WHEP_URL ?? "http://localhost:8889/cam/whep",
   },
   sdr: {
     audioWsUrl: "ws://localhost:9003",
@@ -134,6 +138,7 @@ export async function loadConfig(): Promise<AppConfig> {
     return {
       mqtt: { ...defaults.mqtt, ...parsed.mqtt },
       gopro: { ...defaults.gopro, ...parsed.gopro },
+      camera: { ...defaults.camera, ...(parsed.camera ?? {}) },
       sdr: { ...defaults.sdr, ...(parsed.sdr ?? {}) },
       server: { ...defaults.server, ...(parsed.server ?? {}) },
       ota: { ...defaults.ota!, ...(parsed.ota ?? {}) },
@@ -180,6 +185,13 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.server !== "object" || c.server === null) throw new Error("server must be an object");
     const server = c.server as Record<string, unknown>;
     if (typeof server.url !== "string") throw new Error("server.url must be a string");
+  }
+
+  // Camera config is optional for backward compatibility
+  if (c.camera !== undefined) {
+    if (typeof c.camera !== "object" || c.camera === null) throw new Error("camera must be an object");
+    const camera = c.camera as Record<string, unknown>;
+    if (typeof camera.whepUrl !== "string") throw new Error("camera.whepUrl must be a string");
   }
 
   // OTA config is optional for backward compatibility
