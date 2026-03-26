@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState, useEffect } from "react";
 import type { SDRControlAction } from "../types/sdr";
 
 interface SDRControlsProps {
@@ -14,6 +14,8 @@ interface SDRControlsProps {
   ppm: number | null;
   /** Whether the SDR session is active */
   isActive: boolean;
+  /** Whether the SDR is currently recording */
+  recording: boolean;
   /** Publish a control command to MQTT */
   onPublish: (action: SDRControlAction, value: string | number | Record<string, unknown>) => void;
 }
@@ -28,9 +30,13 @@ function formatFrequency(hz: number): string {
   return `${hz} Hz`;
 }
 
+function freqToMhz(hz: number): string {
+  return (hz / 1_000_000).toFixed(4);
+}
+
 /**
- * SDR control panel with frequency display, squelch/gain/PPM sliders,
- * and an autotune button.
+ * SDR control panel with frequency input, modulation selector,
+ * recording toggle, squelch/gain/PPM sliders, and an autotune button.
  *
  * Publishes control messages via the `onPublish` callback.
  */
@@ -41,8 +47,44 @@ export function SDRControls({
   gain,
   ppm,
   isActive,
+  recording,
   onPublish,
 }: SDRControlsProps) {
+  const [freqInput, setFreqInput] = useState(freq != null ? freqToMhz(freq) : "");
+
+  useEffect(() => {
+    if (freq != null) {
+      setFreqInput(freqToMhz(freq));
+    }
+  }, [freq]);
+
+  const handleFreqSubmit = useCallback(() => {
+    const mhz = parseFloat(freqInput);
+    if (!isNaN(mhz) && mhz > 0) {
+      onPublish("set_freq", Math.round(mhz * 1_000_000));
+    }
+  }, [freqInput, onPublish]);
+
+  const handleFreqKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") {
+        handleFreqSubmit();
+      }
+    },
+    [handleFreqSubmit],
+  );
+
+  const handleModChange = useCallback(
+    (e: React.ChangeEvent<HTMLSelectElement>) => {
+      onPublish("set_mod", e.target.value.toLowerCase());
+    },
+    [onPublish],
+  );
+
+  const handleRecordingToggle = useCallback(() => {
+    onPublish("set_recording", recording ? "false" : "true");
+  }, [recording, onPublish]);
+
   const handleSquelchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       onPublish("set_squelch", parseFloat(e.target.value));
@@ -73,10 +115,46 @@ export function SDRControls({
   return (
     <div className="sdr-controls">
       <div className="sdr-controls__freq">
-        <span className="sdr-controls__freq-value">
-          {freq != null ? formatFrequency(freq) : "—"}
-        </span>
-        {mod && <span className="sdr-controls__mod">{mod.toUpperCase()}</span>}
+        <input
+          type="text"
+          className="sdr-controls__freq-input"
+          value={freqInput}
+          onChange={(e) => setFreqInput(e.target.value)}
+          onKeyDown={handleFreqKeyDown}
+          disabled={!isActive}
+          aria-label="Frequency in MHz"
+        />
+        <span className="sdr-controls__freq-unit">MHz</span>
+        <button
+          className="sdr-controls__freq-set"
+          onClick={handleFreqSubmit}
+          disabled={!isActive}
+        >
+          Set
+        </button>
+      </div>
+
+      <div className="sdr-controls__row">
+        <label className="sdr-controls__mod-label">
+          <span>Modulation</span>
+          <select
+            className="sdr-controls__mod-select"
+            value={mod?.toLowerCase() ?? "fm"}
+            onChange={handleModChange}
+            disabled={!isActive}
+          >
+            <option value="fm">FM</option>
+            <option value="am">AM</option>
+          </select>
+        </label>
+
+        <button
+          className="sdr-controls__recording-toggle"
+          onClick={handleRecordingToggle}
+          disabled={!isActive}
+        >
+          {recording ? "Recording" : "Paused"}
+        </button>
       </div>
 
       <div className="sdr-controls__sliders">
