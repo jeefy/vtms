@@ -291,7 +291,7 @@ class TestMQTTTransportCallbacks:
         transport = MQTTTransport()
         transport.connected = True
 
-        transport._on_disconnect(MagicMock(), None, 1, None)
+        transport._on_disconnect(MagicMock(), None, MagicMock(), 1, None)
 
         assert transport.connected is False
 
@@ -299,7 +299,7 @@ class TestMQTTTransportCallbacks:
         transport = MQTTTransport()
         transport.connected = True
 
-        transport._on_disconnect(MagicMock(), None, 0, None)
+        transport._on_disconnect(MagicMock(), None, MagicMock(), 0, None)
 
         assert transport.connected is False
 

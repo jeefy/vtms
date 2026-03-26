@@ -3,6 +3,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import express from "express";
 import mqtt from "mqtt";
+import { WebSocketServer, WebSocket } from "ws";
 import { goProRouter, GOPRO_IP } from "./gopro-proxy.js";
 import { StreamManager } from "./stream-manager.js";
 import { KeepAliveService } from "./keep-alive.js";
@@ -20,24 +21,14 @@ const HOST = process.env.HOST ?? "0.0.0.0";
 const streamManager = new StreamManager();
 const keepAlive = new KeepAliveService();
 
-// ── CORS (allow Vite dev server + same-origin) ───────
-
-const ALLOWED_ORIGINS = new Set([
-  `http://localhost:${PORT}`,
-  `http://localhost:5173`, // Vite dev
-]);
+// ── CORS (permissive — internal tool accessed from various hostnames) ───
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   if (origin) {
-    // Allow configured origins + any request where origin matches the Host header
-    // (same-origin requests from the served frontend)
-    const hostOrigin = `${req.protocol}://${req.headers.host}`;
-    if (ALLOWED_ORIGINS.has(origin) || origin === hostOrigin) {
-      res.header("Access-Control-Allow-Origin", origin);
-      res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      res.header("Access-Control-Allow-Headers", "Content-Type");
-    }
+    res.header("Access-Control-Allow-Origin", origin);
+    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.header("Access-Control-Allow-Headers", "Content-Type");
   }
   if (req.method === "OPTIONS") {
     res.sendStatus(204);
@@ -77,10 +68,12 @@ app.post("/api/stream/stop", (_req, res) => {
 });
 
 // Config API
-app.get("/api/config", async (_req, res) => {
+app.get("/api/config", async (req, res) => {
   try {
     const config = await loadConfig();
-    res.json(config);
+    // Resolve localhost URLs to match the hostname the browser used to reach us
+    const resolved = resolveConfigUrls(config, req);
+    res.json(resolved);
   } catch (err) {
     res.status(500).json({ error: "Failed to load config", detail: String(err) });
   }
@@ -171,6 +164,54 @@ app.post("/api/ota/trigger/:deviceType", async (req, res) => {
   }
 });
 
+// ── Config URL resolver ──────────────────────────────
+// When the dashboard is accessed via a non-localhost hostname (e.g. Tailscale),
+// config URLs that reference "localhost" won't work from the browser.  Rewrite
+// them to use the hostname from the incoming request's Host header.
+
+import type { Request } from "express";
+import type { AppConfig } from "./config-store.js";
+
+function resolveConfigUrls(config: AppConfig, req: Request): AppConfig {
+  const requestHost = req.headers.host ?? `localhost:${PORT}`;
+  const hostname = requestHost.split(":")[0];
+
+  // If the browser is already on localhost, nothing to resolve
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    return config;
+  }
+
+  function rewriteLocalhost(url: string): string {
+    try {
+      const parsed = new URL(url);
+      if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+        parsed.hostname = hostname;
+      }
+      return parsed.toString().replace(/\/$/, ""); // trim trailing slash
+    } catch {
+      return url;
+    }
+  }
+
+  // Clone to avoid mutating the saved/default config
+  const resolved = structuredClone(config);
+  resolved.gopro.apiUrl = rewriteLocalhost(resolved.gopro.apiUrl);
+  resolved.gopro.streamWsUrl = rewriteLocalhost(resolved.gopro.streamWsUrl);
+  resolved.sdr.audioWsUrl = rewriteLocalhost(resolved.sdr.audioWsUrl);
+  resolved.server.url = rewriteLocalhost(resolved.server.url);
+
+  // Point MQTT URL through our WebSocket proxy instead of the raw broker address,
+  // so browsers outside the LAN can reach the broker via the server.
+  const wsProto = req.protocol === "https" ? "wss" : "ws";
+  resolved.mqtt.url = `${wsProto}://${requestHost}/mqtt`;
+
+  if (resolved.ota) {
+    resolved.ota.serverUrl = rewriteLocalhost(resolved.ota.serverUrl);
+  }
+
+  return resolved;
+}
+
 // ── Static frontend (production) ─────────────────────
 // In Docker, web/dist is copied to ../public relative to server dist.
 // Serve it if the directory exists; skip in dev (Vite handles it).
@@ -186,10 +227,86 @@ if (existsSync(publicDir)) {
 
 // ── Start server ──────────────────────────────────────
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log(`VTMS server listening on http://${HOST}:${PORT}`);
   streamManager.init();
   keepAlive.start();
+});
+
+// ── MQTT WebSocket proxy ─────────────────────────────
+// Proxies browser MQTT-over-WebSocket connections to the real MQTT broker,
+// so browsers outside the broker's LAN can connect via the server.
+
+const mqttProxyWss = new WebSocketServer({ noServer: true });
+
+server.on("upgrade", (req, socket, head) => {
+  if (req.url === "/mqtt") {
+    mqttProxyWss.handleUpgrade(req, socket, head, (ws) => {
+      mqttProxyWss.emit("connection", ws);
+    });
+  }
+  // Other WebSocket upgrades (stream, etc.) are handled by their own servers
+});
+
+mqttProxyWss.on("connection", async (clientWs) => {
+  let brokerUrl: string;
+  try {
+    const config = await loadConfig();
+    brokerUrl = config.mqtt.url;
+  } catch {
+    brokerUrl = "ws://192.168.50.24:9090";
+  }
+
+  console.log(`[mqtt-proxy] Client connected, proxying to ${brokerUrl}`);
+
+  const brokerWs = new WebSocket(brokerUrl, ["mqtt"], {
+    // Forward the MQTT sub-protocol
+  });
+
+  brokerWs.on("open", () => {
+    console.log("[mqtt-proxy] Connected to MQTT broker");
+  });
+
+  // Pipe data bidirectionally (binary MQTT frames)
+  clientWs.on("message", (data, isBinary) => {
+    if (brokerWs.readyState === WebSocket.OPEN) {
+      brokerWs.send(data, { binary: isBinary });
+    }
+  });
+
+  brokerWs.on("message", (data, isBinary) => {
+    if (clientWs.readyState === WebSocket.OPEN) {
+      clientWs.send(data, { binary: isBinary });
+    }
+  });
+
+  // Close propagation
+  clientWs.on("close", () => {
+    console.log("[mqtt-proxy] Client disconnected");
+    if (brokerWs.readyState === WebSocket.OPEN || brokerWs.readyState === WebSocket.CONNECTING) {
+      brokerWs.close();
+    }
+  });
+
+  brokerWs.on("close", () => {
+    if (clientWs.readyState === WebSocket.OPEN || clientWs.readyState === WebSocket.CONNECTING) {
+      clientWs.close();
+    }
+  });
+
+  brokerWs.on("error", (err) => {
+    console.error("[mqtt-proxy] Broker connection error:", err.message);
+    if (clientWs.readyState === WebSocket.OPEN) {
+      clientWs.close();
+    }
+  });
+
+  clientWs.on("error", (err) => {
+    console.error("[mqtt-proxy] Client connection error:", err.message);
+    if (brokerWs.readyState === WebSocket.OPEN) {
+      brokerWs.close();
+    }
+  });
 });
 
 // ── Graceful shutdown ─────────────────────────────────
