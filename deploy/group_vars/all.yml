@@ -6,7 +6,7 @@ tailscale_exit_node: "100.90.165.127"  # archives
 
 mqtt_server: "192.168.50.24"
 mqtt_port: 1883
-gopro_rtmp_source: ""  # Set to rtmp://<car-pi-tailscale-ip>:1935/live once known
+gopro_rtmp_source: "rtmp://100.84.179.100:1935/live"
 
 # Docker compose project directory on the Pi
 compose_dir: /opt/vtms
