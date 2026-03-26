@@ -418,10 +418,12 @@ def record(
         click.echo("Duration:   Until Ctrl+C", err=True)
     click.echo("", err=True)
 
+    # Initialise to None so the finally block can always reference them
+    state_manager = None
+    mqtt_bridge = None
+    audio_ws_server = None
+
     try:
-        # Set up StateManager and optional MQTT bridge
-        state_manager = None
-        mqtt_bridge = None
         if mqtt_broker is not None:
             from .mqtt_bridge import MqttBridge
             from .state import StateManager
@@ -433,7 +435,6 @@ def record(
             mqtt_bridge.start()
 
         # Set up optional audio WebSocket server
-        audio_ws_server = None
         if audio_ws_port is not None:
             from .audio_ws import AudioWSServer
 

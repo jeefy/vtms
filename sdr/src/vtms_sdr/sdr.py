@@ -17,13 +17,17 @@ def _patch_librtlsdr_compat() -> None:
     """Patch pyrtlsdr to work with upstream librtlsdr (missing blog-fork symbols).
 
     The ``pyrtlsdr`` package eagerly binds ``rtlsdr_set_dithering`` (and several
-    GPIO helpers) at import time.  These symbols only exist in the *rtl-sdr-blog*
+    GPIO helpers) at import time via ``f = librtlsdr.<sym>`` at module scope in
+    ``rtlsdr/librtlsdr.py``.  These symbols only exist in the *rtl-sdr-blog*
     fork — they are absent from the upstream ``librtlsdr`` shipped by most distros
-    (including Fedora).
+    (including Debian/Raspberry Pi OS).
 
-    This function removes any partially-loaded ``rtlsdr`` sub-modules, monkey-
-    patches the ctypes library object so the missing symbol resolves to a no-op,
-    and allows a clean re-import.
+    Patching a locally-created ``ctypes.CDLL`` instance does **not** help because
+    ``pyrtlsdr`` creates its own CDLL via ``load_librtlsdr()``.  Instead, we
+    temporarily replace ``ctypes.CDLL`` with a subclass whose ``__getattr__``
+    returns a no-op stub for the missing symbols.  When the re-import of
+    ``rtlsdr`` runs ``from ctypes import *`` and then ``CDLL(driver)``, it picks
+    up our subclass and all symbol lookups succeed.
     """
     import ctypes
 
@@ -31,45 +35,41 @@ def _patch_librtlsdr_compat() -> None:
     for mod_name in [k for k in sys.modules if k.startswith("rtlsdr")]:
         del sys.modules[mod_name]
 
-    # Load the raw shared library ourselves so we can patch it.
-    from ctypes.util import find_library
+    # Symbols added by rtl-sdr-blog that upstream lacks.
+    _blog_only_symbols = frozenset(
+        [
+            "rtlsdr_set_dithering",
+            "rtlsdr_set_gpio_output",
+            "rtlsdr_set_gpio_input",
+            "rtlsdr_set_gpio_bit",
+            "rtlsdr_get_gpio_bit",
+            "rtlsdr_set_gpio_byte",
+            "rtlsdr_get_gpio_byte",
+            "rtlsdr_set_gpio_status",
+        ]
+    )
 
-    lib_path = find_library("rtlsdr")
-    if lib_path is None:
-        # Let the subsequent import produce the normal "Error loading librtlsdr"
-        return
+    _OrigCDLL = ctypes.CDLL
 
-    lib = ctypes.CDLL(lib_path)
+    class _StubCDLL(_OrigCDLL):
+        """CDLL subclass that returns no-op stubs for missing blog-fork symbols."""
 
-    # Symbols added by rtl-sdr-blog that upstream lacks.  pyrtlsdr binds them
-    # unconditionally at import time; stub out any that are missing.
-    _blog_only_symbols = [
-        "rtlsdr_set_dithering",
-        "rtlsdr_set_gpio_output",
-        "rtlsdr_set_gpio_input",
-        "rtlsdr_set_gpio_bit",
-        "rtlsdr_get_gpio_bit",
-        "rtlsdr_set_gpio_byte",
-        "rtlsdr_get_gpio_byte",
-        "rtlsdr_set_gpio_status",
-    ]
+        def __getattr__(self, name: str):
+            try:
+                return super().__getattr__(name)
+            except AttributeError:
+                if name in _blog_only_symbols:
+                    stub = ctypes.CFUNCTYPE(ctypes.c_int)(lambda *_a: 0)
+                    setattr(self, name, stub)
+                    return stub
+                raise
 
-    patched_any = False
-    for sym in _blog_only_symbols:
-        if not hasattr(lib, sym):
-            # ctypes resolves names via __getattr__ → dlsym.  Setting an
-            # attribute directly on the CDLL shadows __getattr__, so
-            # pyrtlsdr's `f = librtlsdr.<sym>` will find our stub instead
-            # of calling dlsym (which would fail).
-            stub = ctypes.CFUNCTYPE(ctypes.c_int)(lambda *a: 0)
-            setattr(lib, sym, stub)
-            patched_any = True
-
-    if patched_any:
-        logger.debug(
-            "Patched upstream librtlsdr for pyrtlsdr compatibility "
-            "(missing blog-fork symbols stubbed out)"
-        )
+    # Temporarily install the subclass so pyrtlsdr's re-import uses it.
+    ctypes.CDLL = _StubCDLL  # type: ignore[misc]
+    logger.debug(
+        "Installed CDLL shim for upstream librtlsdr compatibility "
+        "(missing blog-fork symbols will be stubbed)"
+    )
 
 
 __all__ = [
@@ -125,8 +125,15 @@ class SDRDevice:
                 "Upstream librtlsdr detected (missing dithering symbol). "
                 "Applying compatibility shim."
             )
+            import ctypes
+
+            _orig_cdll = ctypes.CDLL
             _patch_librtlsdr_compat()
-            from rtlsdr import RtlSdr
+            try:
+                from rtlsdr import RtlSdr
+            finally:
+                # Restore original CDLL so the shim doesn't leak globally.
+                ctypes.CDLL = _orig_cdll
 
         try:
             self._sdr = RtlSdr(self._device_index)
