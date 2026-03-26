@@ -24,7 +24,7 @@ function AppContent() {
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
-  const gopro = useGoPro(config.gopro.apiUrl);
+  const gopro = useGoPro(config.mqtt.topicPrefix);
   const sdr = useSDR(config.mqtt.topicPrefix);
 
   // Lap timer — driven by live GPS + optional finish line from config
@@ -54,7 +54,7 @@ function AppContent() {
         }
         gopro={
           <GoProView
-            streamWsUrl={config.gopro.streamWsUrl}
+            webrtcUrl={config.gopro.webrtcUrl}
             connectionStatus={gopro.connectionStatus}
             isRecording={gopro.isRecording}
             activePreset={gopro.activePreset}

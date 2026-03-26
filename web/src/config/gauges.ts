@@ -81,9 +81,7 @@ export const defaultMqttConfig: MqttConfig = {
 };
 
 export const defaultGoProConfig: GoProConfig = {
-  apiUrl: import.meta.env.VITE_GOPRO_API_URL ?? "http://localhost:3001",
-  streamWsUrl: import.meta.env.VITE_GOPRO_STREAM_URL ?? "ws://localhost:9002",
-  rtmpSource: "",
+  webrtcUrl: import.meta.env.VITE_GOPRO_WEBRTC_URL ?? "http://localhost:8889/live/whep",
 };
 
 export const defaultSDRConfig: SDRConfig = {

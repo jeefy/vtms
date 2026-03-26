@@ -18,9 +18,7 @@ function validateImportedConfig(value: unknown): string | null {
   // gopro
   if (!c.gopro || typeof c.gopro !== "object") return "Missing 'gopro' section";
   const gopro = c.gopro as Record<string, unknown>;
-  if (typeof gopro.apiUrl !== "string") return "gopro.apiUrl must be a string";
-  if (typeof gopro.streamWsUrl !== "string") return "gopro.streamWsUrl must be a string";
-  if (typeof gopro.rtmpSource !== "string") return "gopro.rtmpSource must be a string";
+  if (typeof gopro.webrtcUrl !== "string") return "gopro.webrtcUrl must be a string";
 
   // sdr (optional for backward compat)
   if (c.sdr !== undefined) {
@@ -105,7 +103,7 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
         const imported = parsed as AppConfig;
         const summary = [
           `MQTT: ${imported.mqtt.url}`,
-          `GoPro API: ${imported.gopro.apiUrl}`,
+          `GoPro WebRTC: ${imported.gopro.webrtcUrl}`,
           `Gauges: ${imported.gauges.length} (${imported.gauges.map((g) => g.label).join(", ")})`,
         ].join("\n");
 
@@ -360,30 +358,12 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
 
               <h3>GoPro</h3>
               <label className="settings-field">
-                <span>API URL</span>
+                <span>WebRTC URL</span>
                 <input
                   type="text"
-                  value={draft.gopro.apiUrl}
-                  onChange={(e) => updateGoPro("apiUrl", e.target.value)}
-                  placeholder="http://host:port"
-                />
-              </label>
-              <label className="settings-field">
-                <span>Stream WS URL</span>
-                <input
-                  type="text"
-                  value={draft.gopro.streamWsUrl}
-                  onChange={(e) => updateGoPro("streamWsUrl", e.target.value)}
-                  placeholder="ws://host:port"
-                />
-              </label>
-              <label className="settings-field">
-                <span>RTMP Source</span>
-                <input
-                  type="text"
-                  value={draft.gopro.rtmpSource}
-                  onChange={(e) => updateGoPro("rtmpSource", e.target.value)}
-                  placeholder="rtmp://host:1935/live"
+                  value={draft.gopro.webrtcUrl}
+                  onChange={(e) => updateGoPro("webrtcUrl", e.target.value)}
+                  placeholder="http://host:8889/live/whep"
                 />
               </label>
 

@@ -13,7 +13,7 @@ import type { AppConfig } from "../src/types/config";
 /** Default config returned by the mocked API */
 const mockConfig: AppConfig = {
   mqtt: { url: "ws://localhost:9090", topicPrefix: "lemons/" },
-  gopro: { apiUrl: "http://localhost:3001", streamWsUrl: "ws://localhost:9002", rtmpSource: "" },
+  gopro: { webrtcUrl: "http://localhost:8889/live/whep" },
   sdr: { audioWsUrl: "ws://localhost:9003" },
   gauges: [
     { id: "rpm", topic: "lemons/RPM", label: "RPM", min: 0, max: 8000, unit: "rpm" },
@@ -103,11 +103,8 @@ test.describe("Settings Panel", () => {
     await expect(topicPrefixInput).toHaveValue("lemons/");
 
     // GoPro fields
-    const apiUrlInput = dashboardPage.getByRole("textbox", { name: "API URL" });
-    await expect(apiUrlInput).toHaveValue("http://localhost:3001");
-
-    const streamUrlInput = dashboardPage.getByRole("textbox", { name: "Stream WS URL" });
-    await expect(streamUrlInput).toHaveValue("ws://localhost:9002");
+    const webrtcUrlInput = dashboardPage.getByRole("textbox", { name: "WebRTC URL" });
+    await expect(webrtcUrlInput).toHaveValue("http://localhost:8889/live/whep");
   });
 
   // ---------- Test: Switch to gauges tab and see gauge cards ----------
