@@ -497,3 +497,79 @@ class TestRecorderStoppedEvent:
             assert recorder._stopped.is_set()
         finally:
             signal.signal(signal.SIGINT, original)
+
+
+class TestAudioRecorderPause:
+    """Test pause/unpause/stop/is_paused API."""
+
+    def test_pause_skips_writes(self, tmp_path):
+        """Paused recorder should not write audio to file."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+        recorder.pause()
+        stats = recorder.record(make_audio_generator(num_blocks=5, block_size=4800))
+        assert stats["samples_written"] == 0
+
+    def test_unpause_resumes_writes(self, tmp_path):
+        """Unpausing should allow writes again."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+        recorder.pause()
+
+        blocks_seen = 0
+
+        def gen():
+            nonlocal blocks_seen
+            for item in make_audio_generator(num_blocks=6, block_size=4800):
+                blocks_seen += 1
+                if blocks_seen == 3:
+                    recorder.unpause()
+                yield item
+
+        stats = recorder.record(gen())
+        # First 2 blocks paused (0 written), block 3 unpauses, blocks 3-6 written
+        assert stats["samples_written"] == 4 * 4800
+
+    def test_is_paused_property(self, tmp_path):
+        """is_paused reflects pause state."""
+        recorder = AudioRecorder(tmp_path / "test.wav", squelch_db=-100)
+        assert not recorder.is_paused
+        recorder.pause()
+        assert recorder.is_paused
+        recorder.unpause()
+        assert not recorder.is_paused
+
+    def test_stop_method(self, tmp_path):
+        """Public stop() should halt the recording loop."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+
+        blocks_yielded = 0
+
+        def gen():
+            nonlocal blocks_yielded
+            for item in make_audio_generator(num_blocks=100, block_size=4800):
+                blocks_yielded += 1
+                yield item
+                if blocks_yielded >= 3:
+                    recorder.stop()
+
+        stats = recorder.record(gen())
+        assert blocks_yielded <= 5
+
+    def test_pause_does_not_stop_loop(self, tmp_path):
+        """Paused recorder should still iterate through all blocks."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+        recorder.pause()
+
+        blocks_seen = 0
+
+        def gen():
+            nonlocal blocks_seen
+            for item in make_audio_generator(num_blocks=5, block_size=4800):
+                blocks_seen += 1
+                yield item
+
+        recorder.record(gen())
+        assert blocks_seen == 5

@@ -72,6 +72,7 @@ class AudioRecorder:
         self._squelch_callback = squelch_callback
 
         self._stopped = threading.Event()
+        self._paused = threading.Event()
         self._samples_written = 0
         self._start_time: float = 0.0
         self._original_sigint = None
@@ -80,6 +81,23 @@ class AudioRecorder:
 
         if self.audio_format not in ("wav",):
             raise ValueError(f"Unsupported format '{self.audio_format}'. Use 'wav'.")
+
+    def pause(self) -> None:
+        """Pause recording. Audio blocks are skipped but the loop continues."""
+        self._paused.set()
+
+    def unpause(self) -> None:
+        """Resume recording after a pause."""
+        self._paused.clear()
+
+    def stop(self) -> None:
+        """Signal the recorder to stop after the current block."""
+        self._stopped.set()
+
+    @property
+    def is_paused(self) -> bool:
+        """Whether recording is currently paused."""
+        return self._paused.is_set()
 
     def _install_signal_handler(self) -> None:
         """Install SIGINT handler for graceful shutdown.
@@ -221,7 +239,7 @@ class AudioRecorder:
                 if self._squelch_callback is not None:
                     self._squelch_callback(is_above, float(iq_power))
 
-                if is_above:
+                if is_above and not self._paused.is_set():
                     wav_file.write(audio_block)
                     self._samples_written += len(audio_block)
                     if self._audio_monitor is not None:
