@@ -23,13 +23,22 @@ client-run:
 	cd client && uv run vtms-client
 
 # ── Python (ingest) ────────────────────────────────────
-.PHONY: ingest-install ingest-run
+.PHONY: ingest-install ingest-run ingest-test ingest-test-cov ingest-lint
 
 ingest-install:
 	cd ingest && uv sync
 
 ingest-run:
 	cd ingest && uv run vtms-ingest
+
+ingest-test:
+	cd ingest && uv run pytest tests/ -v
+
+ingest-test-cov:
+	cd ingest && uv run pytest tests/ -v --cov=vtms_ingest --cov-report=term-missing
+
+ingest-lint:
+	cd ingest && uv run ruff check src/ tests/
 
 # ── Python (sdr) ───────────────────────────────────────
 .PHONY: sdr-install sdr-test sdr-lint sdr-run
@@ -63,6 +72,12 @@ web-build: node-install
 
 web-dev:
 	pnpm --filter web dev
+
+web-test:
+	pnpm --filter web test:unit
+
+server-test:
+	pnpm --filter vtms-server test
 
 # ── Docker images ──────────────────────────────────────
 .PHONY: image-client image-sdr image-web image-client-push image-sdr-push image-web-push
@@ -100,10 +115,10 @@ deploy-push: image-client-push image-sdr-push image-web-push image-ota-push
 ci-client: client-lint client-test
 ci-sdr: sdr-lint sdr-test
 ci-node: server-build web-build
-ci: ci-client ci-sdr ci-node
+ci: ci-client ci-sdr ci-node ingest-test web-test server-test
 
-test: client-test sdr-test esp32-test ota-test
-lint: client-lint sdr-lint
+test: client-test sdr-test esp32-test ota-test ingest-test web-test server-test
+lint: client-lint sdr-lint ingest-lint
 
 # ── ESP32 MicroPython Devices ──────────────────────────
 .PHONY: esp32-test flash-micropython monitor-esp32
