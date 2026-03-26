@@ -36,7 +36,7 @@ body,
 .layout-header { flex-shrink: 0; }
 .layout-main { flex: 1; display: flex; min-height: 0; }
 .layout-left { flex: 45; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.layout-gopro { flex: 0 0 auto; min-height: 0; position: relative; border-top: 1px solid var(--border); }
+.layout-camera { flex: 0 0 auto; min-height: 0; position: relative; border-top: 1px solid var(--border); }
 .layout-map { flex: 1; min-height: 0; position: relative; }
 .layout-gauges { flex: 25; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--border); }
 .layout-sdr { flex: 30; min-width: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--border); }
@@ -320,7 +320,7 @@ body,
     min-height: 300px;
   }
 
-  .layout-gopro {
+  .layout-camera {
     flex: 1;
     min-height: 150px;
   }
@@ -1516,4 +1516,55 @@ body,
   font-size: 11px;
   color: var(--text-dim);
   margin-left: auto;
+}
+
+/* ── Camera View ──────────────────────────────────────────── */
+.camera-view {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: #000;
+  overflow: hidden;
+}
+
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-disconnected {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.camera-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+
+.camera-placeholder-icon {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.camera-placeholder-text {
+  font-size: 14px;
+}
+
+.camera-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
 }

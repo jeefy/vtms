@@ -3,7 +3,7 @@ import { Layout } from "./components/Layout";
 import { StatusBar } from "./components/StatusBar";
 import { MapView } from "./components/MapView";
 import { GaugePanel } from "./components/GaugePanel";
-import { GoProView } from "./components/GoProView";
+import { CameraView } from "./components/CameraView";
 import { SDRPanel } from "./components/SDRPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { LapTimerPanel } from "./components/LapTimerPanel";
@@ -11,7 +11,7 @@ import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
-import { useGoPro } from "./hooks/useGoPro";
+import { useCamera } from "./hooks/useCamera";
 import { useSDR } from "./hooks/useSDR";
 import { useConfig } from "./hooks/useConfig";
 import { useLapTimer } from "./hooks/useLapTimer";
@@ -24,7 +24,7 @@ function AppContent() {
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
-  const gopro = useGoPro(config.mqtt.topicPrefix);
+  const camera = useCamera(config.camera.whepUrl);
   const sdr = useSDR(config.mqtt.topicPrefix);
 
   // Lap timer — driven by live GPS + optional finish line from config
@@ -52,16 +52,10 @@ function AppContent() {
             onOpenSettings={() => setSettingsOpen(true)}
           />
         }
-        gopro={
-          <GoProView
-            webrtcUrl={config.gopro.webrtcUrl}
-            connectionStatus={gopro.connectionStatus}
-            isRecording={gopro.isRecording}
-            activePreset={gopro.activePreset}
-            batteryPercent={gopro.batteryPercent}
-            remainingStorageGB={gopro.remainingStorageGB}
-            onToggleRecord={gopro.toggleRecord}
-            onSetPreset={gopro.setPreset}
+        camera={
+          <CameraView
+            videoRef={camera.videoRef}
+            status={camera.status}
           />
         }
         map={<MapView gps={gps} trail={trail} />}

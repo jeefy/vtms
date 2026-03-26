@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 interface LayoutProps {
   statusBar: ReactNode;
-  gopro: ReactNode;
+  camera: ReactNode;
   map: ReactNode;
   gauges: ReactNode;
   sdr: ReactNode;
@@ -13,7 +13,7 @@ interface LayoutProps {
 
 export function Layout({
   statusBar,
-  gopro,
+  camera,
   map,
   gauges,
   sdr,
@@ -30,7 +30,7 @@ export function Layout({
       <main className="layout-main">
         <div className="layout-left">
           <section className="layout-map">{map}</section>
-          <section className="layout-gopro">{gopro}</section>
+          <section className="layout-camera">{camera}</section>
         </div>
         <aside className="layout-gauges">{gauges}</aside>
         <aside className="layout-sdr">{sdr}</aside>
