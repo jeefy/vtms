@@ -10,6 +10,7 @@ services:
       - PORT=3001
       - HOST=0.0.0.0
       - VITE_MQTT_URL=ws://{{ mqtt_server }}:{{ mqtt_ws_port | default('9090') }}
+      - GOPRO_RTMP_SOURCE={{ gopro_rtmp_source | default('') }}
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
 
