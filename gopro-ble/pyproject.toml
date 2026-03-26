@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gopro-ble"
+version = "0.1.0"
+description = "BLE control and RTMP livestream management for GoPro cameras"
+requires-python = ">=3.12"
+dependencies = [
+    "open-gopro>=0.17",
+    "paho-mqtt>=2.0",
+    "bleak>=0.22",
+]
+
+[project.scripts]
+gopro-ble = "gopro_ble.main:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.8"]
