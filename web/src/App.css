@@ -1003,6 +1003,20 @@ body,
   opacity: 1;
 }
 
+.settings-calibration-hint {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin: 0 0 12px 0;
+  line-height: 1.4;
+}
+
+.settings-calibration-hint code {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-size: 0.8rem;
+}
+
 /* ── Lap Timer Panel ─────────────────────────────────────── */
 .lap-timer__panel {
   padding: 10px 12px;

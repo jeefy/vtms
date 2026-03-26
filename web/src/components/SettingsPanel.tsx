@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import type { AppConfig, GaugeConfigEntry, GoProConfig, MqttConfig, SDRConfig } from "../types/config";
+import type { AppConfig, CalibrationEntry, GaugeConfigEntry, GoProConfig, MqttConfig, SDRConfig } from "../types/config";
 
 /**
  * Validate that a parsed JSON value has the shape of an AppConfig.
@@ -71,7 +71,7 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"connection" | "gauges">("connection");
+  const [activeTab, setActiveTab] = useState<"connection" | "gauges" | "calibration">("connection");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = useCallback(() => {
@@ -247,6 +247,35 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
     });
   };
 
+  // ── Calibration helpers ──────────────────────────────────────────
+
+  const addCalibration = () => {
+    const entry: CalibrationEntry = { topic: "", scale: 1, offset: 0 };
+    setDraft((d) => ({
+      ...d,
+      calibration: [...(d.calibration ?? []), entry],
+    }));
+  };
+
+  const removeCalibration = (index: number) => {
+    setDraft((d) => ({
+      ...d,
+      calibration: (d.calibration ?? []).filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateCalibration = (
+    index: number,
+    field: keyof CalibrationEntry,
+    value: string | number | undefined,
+  ) => {
+    setDraft((d) => {
+      const cal = [...(d.calibration ?? [])];
+      cal[index] = { ...cal[index], [field]: value };
+      return { ...d, calibration: cal };
+    });
+  };
+
   return (
     <div className="settings-backdrop" onClick={onClose}>
       <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
@@ -269,6 +298,12 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
             onClick={() => setActiveTab("gauges")}
           >
             Gauges
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "calibration" ? "active" : ""}`}
+            onClick={() => setActiveTab("calibration")}
+          >
+            Calibration
           </button>
         </div>
 
@@ -479,6 +514,100 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
               ))}
               <button className="settings-add-btn" onClick={addGauge}>
                 + Add Gauge
+              </button>
+            </div>
+          )}
+
+          {activeTab === "calibration" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Calibration transforms raw sensor values: <code>calibrated = (raw &times; scale) + offset</code>.
+                Optional clamp bounds restrict the output range.
+              </p>
+              {(draft.calibration ?? []).map((entry, i) => (
+                <div key={i} className="settings-gauge-card">
+                  <div className="settings-gauge-header">
+                    <strong>{entry.topic || "New Entry"}</strong>
+                    <div className="settings-gauge-actions">
+                      <button
+                        onClick={() => removeCalibration(i)}
+                        className="settings-remove-btn"
+                        aria-label="Remove calibration entry"
+                        title="Remove"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+                  <div className="settings-gauge-fields">
+                    <label className="settings-field">
+                      <span>MQTT Topic</span>
+                      <input
+                        type="text"
+                        value={entry.topic}
+                        onChange={(e) => updateCalibration(i, "topic", e.target.value)}
+                        placeholder="lemons/analog/fuel_level"
+                      />
+                    </label>
+                    <div className="settings-field-row">
+                      <label className="settings-field">
+                        <span>Scale</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.scale}
+                          onChange={(e) => updateCalibration(i, "scale", Number(e.target.value))}
+                        />
+                      </label>
+                      <label className="settings-field">
+                        <span>Offset</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.offset}
+                          onChange={(e) => updateCalibration(i, "offset", Number(e.target.value))}
+                        />
+                      </label>
+                    </div>
+                    <div className="settings-field-row">
+                      <label className="settings-field">
+                        <span>Clamp Min</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.clampMin ?? ""}
+                          onChange={(e) =>
+                            updateCalibration(
+                              i,
+                              "clampMin",
+                              e.target.value === "" ? undefined : Number(e.target.value),
+                            )
+                          }
+                          placeholder="none"
+                        />
+                      </label>
+                      <label className="settings-field">
+                        <span>Clamp Max</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.clampMax ?? ""}
+                          onChange={(e) =>
+                            updateCalibration(
+                              i,
+                              "clampMax",
+                              e.target.value === "" ? undefined : Number(e.target.value),
+                            )
+                          }
+                          placeholder="none"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <button className="settings-add-btn" onClick={addCalibration}>
+                + Add Calibration Entry
               </button>
             </div>
           )}
