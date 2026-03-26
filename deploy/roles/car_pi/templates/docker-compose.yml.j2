@@ -30,11 +30,30 @@ services:
     environment:
       - MTX_RTSP=no
       - MTX_HLS=no
-      - MTX_WEBRTC=yes
-      - MTX_WEBRTCADDRESS=:8889
       - MTX_SRT=no
       - MTX_RTMPADDRESS=:1935
+      - MTX_WEBRTCADDRESS=:8889
       - MTX_WRITEQUEUESIZE=1024
+
+  webcam:
+    image: {{ registry }}/vtms-webcam:latest
+    container_name: webcam
+    restart: always
+    network_mode: host
+    devices:
+      - /dev/video0:/dev/video0
+    command: >-
+      -f v4l2
+      -input_format mjpeg
+      -video_size 1280x720
+      -framerate 15
+      -i /dev/video0
+      -c:v libx264
+      -preset ultrafast
+      -tune zerolatency
+      -g 30
+      -f flv
+      rtmp://127.0.0.1:1935/cam
 
   gopro-ble:
     image: {{ registry }}/vtms-gopro-ble:latest
@@ -53,6 +72,9 @@ services:
       - LANG=en_US.UTF-8
 {% if gopro_target is defined %}
       - GOPRO_TARGET={{ gopro_target }}
+{% endif %}
+{% if gopro_address is defined %}
+      - GOPRO_ADDRESS={{ gopro_address }}
 {% endif %}
 
 volumes:
