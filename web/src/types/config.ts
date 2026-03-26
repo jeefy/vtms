@@ -1,4 +1,5 @@
 import type { GaugeZone } from "./telemetry";
+import type { FinishLine } from "./lap";
 
 export interface GaugeConfigEntry {
   id: string;
@@ -26,9 +27,17 @@ export interface SDRConfig {
   audioWsUrl: string;
 }
 
+export interface ServerConfig {
+  /** Base URL of the VTMS API server (for playback, etc.) */
+  url: string;
+}
+
 export interface AppConfig {
   mqtt: MqttConfig;
   gopro: GoProConfig;
   sdr: SDRConfig;
+  server: ServerConfig;
   gauges: GaugeConfigEntry[];
+  /** Optional finish-line for GPS lap timing */
+  finishLine?: FinishLine | null;
 }

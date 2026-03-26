@@ -18,7 +18,13 @@ export function GaugePanel({ metrics, gauges, topicPrefix }: GaugePanelProps) {
 
         return (
           <div key={cfg.id} className="gauge-cell">
-            <RadialGauge config={cfg} value={value} />
+            <RadialGauge
+              config={cfg}
+              value={value}
+              peak={telemetry?.peak}
+              min={telemetry?.min}
+              max={telemetry?.max}
+            />
           </div>
         );
       })}

@@ -1,4 +1,4 @@
-import type { AppConfig, GaugeConfigEntry, MqttConfig, GoProConfig, SDRConfig } from "../types/config";
+import type { AppConfig, GaugeConfigEntry, MqttConfig, GoProConfig, SDRConfig, ServerConfig } from "../types/config";
 
 export const defaultGaugeConfig: GaugeConfigEntry[] = [
   {
@@ -89,9 +89,15 @@ export const defaultSDRConfig: SDRConfig = {
   audioWsUrl: import.meta.env.VITE_SDR_AUDIO_WS_URL ?? "ws://localhost:9003",
 };
 
+export const defaultServerConfig: ServerConfig = {
+  url: import.meta.env.VITE_SERVER_URL ?? "http://localhost:3001",
+};
+
 export const defaultAppConfig: AppConfig = {
   mqtt: defaultMqttConfig,
   gopro: defaultGoProConfig,
   sdr: defaultSDRConfig,
+  server: defaultServerConfig,
   gauges: defaultGaugeConfig,
+  finishLine: null,
 };

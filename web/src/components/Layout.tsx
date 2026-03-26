@@ -6,9 +6,23 @@ interface LayoutProps {
   map: ReactNode;
   gauges: ReactNode;
   sdr: ReactNode;
+  lapTimer?: ReactNode;
+  playback?: ReactNode;
+  dtc?: ReactNode;
 }
 
-export function Layout({ statusBar, gopro, map, gauges, sdr }: LayoutProps) {
+export function Layout({
+  statusBar,
+  gopro,
+  map,
+  gauges,
+  sdr,
+  lapTimer,
+  playback,
+  dtc,
+}: LayoutProps) {
+  const hasBottomPanels = lapTimer || playback || dtc;
+
   return (
     <div className="layout">
       <header className="layout-header">{statusBar}</header>
@@ -21,6 +35,20 @@ export function Layout({ statusBar, gopro, map, gauges, sdr }: LayoutProps) {
         <aside className="layout-gauges">{gauges}</aside>
         <aside className="layout-sdr">{sdr}</aside>
       </main>
+
+      {hasBottomPanels && (
+        <footer className="layout-bottom">
+          {lapTimer && (
+            <section className="layout-bottom-panel">{lapTimer}</section>
+          )}
+          {playback && (
+            <section className="layout-bottom-panel">{playback}</section>
+          )}
+          {dtc && (
+            <section className="layout-bottom-panel">{dtc}</section>
+          )}
+        </footer>
+      )}
     </div>
   );
 }

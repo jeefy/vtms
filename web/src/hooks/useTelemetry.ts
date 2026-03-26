@@ -12,6 +12,45 @@ const TRAIL_MAX_LENGTH = 500;
 const METRICS_BATCH_MS = 100;
 
 /**
+ * Build a new TelemetryValue from a raw payload, carrying forward min/max/peak
+ * from a previous entry when available.
+ *
+ * Exported for unit-testing the pure computation.
+ */
+export function updateTelemetryValue(
+  prev: TelemetryValue | undefined,
+  raw: string,
+  numValue: number,
+  now: number,
+): TelemetryValue {
+  return {
+    raw,
+    value: numValue,
+    timestamp: now,
+    min: isNaN(numValue)
+      ? (prev?.min ?? NaN)
+      : prev && !isNaN(prev.min)
+        ? Math.min(prev.min, numValue)
+        : numValue,
+    max: isNaN(numValue)
+      ? (prev?.max ?? NaN)
+      : prev && !isNaN(prev.max)
+        ? Math.max(prev.max, numValue)
+        : numValue,
+    peak: isNaN(numValue)
+      ? (prev?.peak ?? NaN)
+      : prev && !isNaN(prev.peak)
+        ? Math.max(prev.peak, numValue)
+        : numValue,
+    peakTimestamp: isNaN(numValue)
+      ? (prev?.peakTimestamp ?? now)
+      : prev && !isNaN(prev.peak) && numValue <= prev.peak
+        ? prev.peakTimestamp
+        : now,
+  };
+}
+
+/**
  * Parse a telemetry payload that may be JSON or legacy OBD text.
  *
  * JSON format:  `{"value": 3500, "ts": 1234567890}`
@@ -61,6 +100,9 @@ export function useTelemetry(topicPrefix: string) {
   const [metrics, setMetrics] = useState<Map<string, TelemetryValue>>(
     () => new Map(),
   );
+  // Keep a ref to the latest committed metrics so handleMessage can look up
+  // previous values without depending on React state (avoids re-creating the callback).
+  const metricsRef = useRef<Map<string, TelemetryValue>>(new Map());
   const [gps, setGps] = useState<GpsData>(emptyGps);
   const [trail, setTrail] = useState<[number, number][]>([]);
   const [dtcs, setDtcs] = useState<DtcEntry[]>([]);
@@ -87,6 +129,7 @@ export function useTelemetry(topicPrefix: string) {
       for (const [k, v] of batch) {
         next.set(k, v);
       }
+      metricsRef.current = next;
       return next;
     });
   }, []);
@@ -193,11 +236,9 @@ export function useTelemetry(topicPrefix: string) {
       if (topic.startsWith(prefix)) {
         const key = topic.replace(prefix, "");
         const { value } = parsePayload(payload);
-        const tv: TelemetryValue = {
-          raw: payload,
-          value,
-          timestamp: now,
-        };
+        const prev =
+          pendingMetricsRef.current.get(key) ?? metricsRef.current.get(key);
+        const tv = updateTelemetryValue(prev, payload, value, now);
         pendingMetricsRef.current.set(key, tv);
         if (batchTimerRef.current === null) {
           batchTimerRef.current = setTimeout(flushMetrics, METRICS_BATCH_MS);

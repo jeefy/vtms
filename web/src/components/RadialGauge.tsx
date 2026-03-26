@@ -5,6 +5,12 @@ import type { GaugeConfigEntry } from "../types/config";
 interface RadialGaugeProps {
   config: GaugeConfigEntry;
   value: number;
+  /** Show peak marker if provided */
+  peak?: number;
+  /** Show min value in readout */
+  min?: number;
+  /** Show max value in readout */
+  max?: number;
 }
 
 const SIZE = 200;
@@ -60,7 +66,7 @@ function ZoneArc({ zone, min, max }: { zone: GaugeZone; min: number; max: number
   );
 }
 
-function RadialGauge({ config, value }: RadialGaugeProps) {
+function RadialGauge({ config, value, peak, min: sessionMin, max: sessionMax }: RadialGaugeProps) {
   const { min, max, label, unit, zones, decimals = 0 } = config;
   const clampedValue = Math.max(min, Math.min(max, isNaN(value) ? min : value));
   const needleAngle = valueToAngle(clampedValue, min, max);
@@ -172,6 +178,36 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
           {unit}
         </text>
 
+        {/* Min / Max readout */}
+        {sessionMin != null && sessionMax != null && !isNaN(sessionMin) && !isNaN(sessionMax) && (
+          <text
+            x={CENTER}
+            y={CENTER + 58}
+            textAnchor="middle"
+            fill="#64748b"
+            fontSize="9"
+            fontFamily="monospace"
+          >
+            {`Min: ${sessionMin.toFixed(decimals)} / Max: ${sessionMax.toFixed(decimals)}`}
+          </text>
+        )}
+
+        {/* Peak hold marker */}
+        {peak != null && !isNaN(peak) && (() => {
+          const peakClamped = Math.max(min, Math.min(max, peak));
+          const peakAngle = valueToAngle(peakClamped, min, max);
+          const [px, py] = polarToCartesian(peakAngle, RADIUS + 6);
+          const [p1x, p1y] = polarToCartesian(peakAngle + 2, RADIUS + 12);
+          const [p2x, p2y] = polarToCartesian(peakAngle - 2, RADIUS + 12);
+          return (
+            <polygon
+              points={`${px},${py} ${p1x},${p1y} ${p2x},${p2y}`}
+              fill="#f59e0b"
+              opacity={0.85}
+            />
+          );
+        })()}
+
         {/* Label */}
         <text
           x={CENTER}
@@ -191,6 +227,9 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
 export default React.memo(RadialGauge, (prev, next) => {
   return (
     prev.value === next.value &&
+    prev.peak === next.peak &&
+    prev.min === next.min &&
+    prev.max === next.max &&
     prev.config.min === next.config.min &&
     prev.config.max === next.config.max &&
     prev.config.label === next.config.label &&

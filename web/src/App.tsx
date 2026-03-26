@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Layout } from "./components/Layout";
 import { StatusBar } from "./components/StatusBar";
 import { MapView } from "./components/MapView";
@@ -6,22 +6,40 @@ import { GaugePanel } from "./components/GaugePanel";
 import { GoProView } from "./components/GoProView";
 import { SDRPanel } from "./components/SDRPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { LapTimerPanel } from "./components/LapTimerPanel";
+import { PlaybackPanel } from "./components/PlaybackPanel";
+import { DTCPanel } from "./components/DTCPanel";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useGoPro } from "./hooks/useGoPro";
 import { useSDR } from "./hooks/useSDR";
 import { useConfig } from "./hooks/useConfig";
+import { useLapTimer } from "./hooks/useLapTimer";
+import { usePlayback } from "./hooks/usePlayback";
 import "./App.css";
 
 function AppContent() {
   const { config, saveConfig, resetToDefaults } = useConfig();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const { metrics, gps, trail, dtcs, connectionStatus } = useTelemetry(config.mqtt.topicPrefix);
+  const { metrics, gps, trail, dtcs, connectionStatus, publish } =
+    useTelemetry(config.mqtt.topicPrefix);
   const gopro = useGoPro(config.gopro.apiUrl);
   const sdr = useSDR(config.mqtt.topicPrefix);
 
+  // Lap timer — driven by live GPS + optional finish line from config
+  const finishLine = config.finishLine ?? null;
+  const lapTimer = useLapTimer(gps, finishLine);
+
+  // Historical playback — backed by the VTMS server API
+  const playback = usePlayback(config.server.url);
+
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
+
+  // DTC clear: publish a command on the MQTT clear topic
+  const handleClearDtcs = useCallback(() => {
+    publish(`${config.mqtt.topicPrefix}DTC/clear`, "1");
+  }, [publish, config.mqtt.topicPrefix]);
 
   return (
     <>
@@ -70,6 +88,43 @@ function AppContent() {
             connectionStatus={sdr.connectionStatus}
             onPublish={sdr.publish}
             audioWsUrl={config.sdr.audioWsUrl}
+          />
+        }
+        lapTimer={
+          <LapTimerPanel
+            state={{
+              active: lapTimer.active,
+              currentLapNumber: lapTimer.currentLapNumber,
+              currentLapTime: lapTimer.currentLapTime,
+              bestLapTime: lapTimer.bestLapTime,
+              lastDelta: lapTimer.lastDelta,
+              laps: lapTimer.laps,
+            }}
+            onReset={lapTimer.reset}
+            onToggleActive={lapTimer.setActive}
+            hasFinishLine={finishLine !== null}
+          />
+        }
+        playback={
+          <PlaybackPanel
+            sessions={playback.sessions}
+            state={playback.state}
+            error={playback.error}
+            position={playback.position}
+            currentTime={playback.currentTime}
+            onLoadSessions={playback.loadSessions}
+            onSelectSession={playback.loadSession}
+            onPlay={playback.play}
+            onPause={playback.pause}
+            onStop={playback.stop}
+            onSeek={playback.seek}
+          />
+        }
+        dtc={
+          <DTCPanel
+            dtcs={dtcs}
+            onClearDtcs={handleClearDtcs}
+            isConnected={connectionStatus === "connected"}
           />
         }
       />

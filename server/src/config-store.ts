@@ -23,11 +23,23 @@ export interface GaugeConfigEntry {
   decimals?: number;
 }
 
+export interface GpsCoord {
+  lat: number;
+  lng: number;
+}
+
+export interface FinishLine {
+  p1: GpsCoord;
+  p2: GpsCoord;
+}
+
 export interface AppConfig {
   mqtt: { url: string; topicPrefix: string };
   gopro: { apiUrl: string; streamWsUrl: string };
   sdr: { audioWsUrl: string };
+  server: { url: string };
   gauges: GaugeConfigEntry[];
+  finishLine?: FinishLine | null;
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -41,6 +53,9 @@ const DEFAULT_CONFIG: AppConfig = {
   },
   sdr: {
     audioWsUrl: "ws://localhost:9003",
+  },
+  server: {
+    url: "http://localhost:3001",
   },
   gauges: [
     {
@@ -92,6 +107,7 @@ const DEFAULT_CONFIG: AppConfig = {
       ],
     },
   ],
+  finishLine: null,
 };
 
 export async function loadConfig(): Promise<AppConfig> {
@@ -105,7 +121,9 @@ export async function loadConfig(): Promise<AppConfig> {
       mqtt: { ...defaults.mqtt, ...parsed.mqtt },
       gopro: { ...defaults.gopro, ...parsed.gopro },
       sdr: { ...defaults.sdr, ...(parsed.sdr ?? {}) },
+      server: { ...defaults.server, ...(parsed.server ?? {}) },
       gauges: parsed.gauges, // gauges is an array, take as-is from saved config
+      finishLine: parsed.finishLine ?? defaults.finishLine,
     };
   } catch {
     console.warn("Failed to load config, using defaults");
@@ -139,6 +157,25 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.sdr !== "object" || c.sdr === null) throw new Error("sdr must be an object");
     const sdr = c.sdr as Record<string, unknown>;
     if (typeof sdr.audioWsUrl !== "string") throw new Error("sdr.audioWsUrl must be a string");
+  }
+
+  // Server config is optional for backward compatibility
+  if (c.server !== undefined) {
+    if (typeof c.server !== "object" || c.server === null) throw new Error("server must be an object");
+    const server = c.server as Record<string, unknown>;
+    if (typeof server.url !== "string") throw new Error("server.url must be a string");
+  }
+
+  // finishLine is optional
+  if (c.finishLine !== undefined && c.finishLine !== null) {
+    if (typeof c.finishLine !== "object") throw new Error("finishLine must be an object or null");
+    const fl = c.finishLine as Record<string, unknown>;
+    for (const key of ["p1", "p2"] as const) {
+      if (!fl[key] || typeof fl[key] !== "object") throw new Error(`finishLine.${key} must be an object`);
+      const pt = fl[key] as Record<string, unknown>;
+      if (typeof pt.lat !== "number") throw new Error(`finishLine.${key}.lat must be a number`);
+      if (typeof pt.lng !== "number") throw new Error(`finishLine.${key}.lng must be a number`);
+    }
   }
 
   const mqtt = c.mqtt as Record<string, unknown>;

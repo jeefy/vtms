@@ -6,6 +6,7 @@ import { goProRouter, GOPRO_IP } from "./gopro-proxy.js";
 import { StreamManager } from "./stream-manager.js";
 import { KeepAliveService } from "./keep-alive.js";
 import { loadConfig, saveConfig, getDefaultConfig } from "./config-store.js";
+import { telemetryRouter } from "./telemetry-api.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -97,6 +98,8 @@ app.put("/api/config", async (req, res) => {
 app.get("/api/config/defaults", (_req, res) => {
   res.json(getDefaultConfig());
 });
+
+app.use("/api/telemetry", telemetryRouter);
 
 // ── Static frontend (production) ─────────────────────
 // In Docker, web/dist is copied to ../public relative to server dist.
