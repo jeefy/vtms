@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  client:
+    name: Client (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync
+        working-directory: client
+
+      - name: Lint
+        run: uv run ruff check src/ tests/
+        working-directory: client
+
+      - name: Run tests
+        run: uv run pytest tests/ -v --cov=vtms_client --cov-report=term-missing
+        working-directory: client
+
+  sdr:
+    name: SDR (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y librtlsdr-dev libsndfile1
+
+      - name: Install dependencies
+        run: uv sync
+        working-directory: sdr
+
+      - name: Run tests
+        run: uv run pytest tests/ -v
+        working-directory: sdr
+
+  node-server:
+    name: Node server build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check & build
+        run: pnpm --filter vtms-server build
+
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm --filter web exec tsc --noEmit
+
+      - name: Build
+        run: pnpm --filter web build

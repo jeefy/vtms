@@ -1,0 +1,62 @@
+name: Deploy Images
+
+on:
+  push:
+    branches: [main]
+
+env:
+  REGISTRY: 192.168.50.46:5000
+
+jobs:
+  build-and-push:
+    name: Build & push arm64 images
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Build & push vtms (client)
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms:latest \
+            --output type=image,push=true,registry.insecure=true \
+            client/
+
+      - name: Build & push vtms-sdr
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms-sdr:latest \
+            --output type=image,push=true,registry.insecure=true \
+            sdr/
+
+      - name: Build & push vtms-web
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms-web:latest \
+            --output type=image,push=true,registry.insecure=true \
+            -f Dockerfile.web \
+            .
+
+      - name: Build & push vtms-ota
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms-ota:latest \
+            --output type=image,push=true,registry.insecure=true \
+            -f Dockerfile.ota \
+            .
