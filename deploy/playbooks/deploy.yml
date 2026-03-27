@@ -1,0 +1,52 @@
+---
+# Lightweight deploy-only playbook — pulls latest images and restarts
+# containers without full provisioning.  Used by the Gitea Actions
+# deploy workflow after images are pushed to the registry.
+
+- name: Deploy car-pi containers
+  hosts: car_pi
+  become: yes
+  tasks:
+    - name: Deploy car-pi docker-compose file
+      ansible.builtin.template:
+        src: ../roles/car_pi/templates/docker-compose.yml.j2
+        dest: "{{ compose_dir }}/docker-compose.yml"
+        owner: car
+        group: car
+        mode: "0644"
+
+    - name: Pull latest images
+      ansible.builtin.command: docker compose pull
+      args:
+        chdir: "{{ compose_dir }}"
+      changed_when: false
+
+    - name: Restart services
+      ansible.builtin.command: docker compose up -d --remove-orphans
+      args:
+        chdir: "{{ compose_dir }}"
+      changed_when: false
+
+- name: Deploy base-pi containers
+  hosts: base_pi
+  become: yes
+  tasks:
+    - name: Deploy base-pi docker-compose file
+      ansible.builtin.template:
+        src: ../roles/base_pi/templates/docker-compose.yml.j2
+        dest: "{{ compose_dir }}/docker-compose.yml"
+        owner: car
+        group: car
+        mode: "0644"
+
+    - name: Pull latest images
+      ansible.builtin.command: docker compose pull
+      args:
+        chdir: "{{ compose_dir }}"
+      changed_when: false
+
+    - name: Restart services
+      ansible.builtin.command: docker compose up -d --remove-orphans
+      args:
+        chdir: "{{ compose_dir }}"
+      changed_when: false
