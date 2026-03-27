@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
 from typing import Generator
 
 import numpy as np
@@ -265,6 +266,7 @@ class SDRDevice:
         if self._sdr is None:
             raise RuntimeError("SDR device is not open")
 
+        max_retries = 3
         while True:
             try:
                 samples = self._sdr.read_samples(block_size)
@@ -273,12 +275,28 @@ class SDRDevice:
                 break
             except IOError as e:
                 logger.warning("USB read error: %s. Attempting recovery...", e)
-                try:
-                    # Try to recover by re-reading
-                    samples = self._sdr.read_samples(block_size)
-                    yield np.array(samples, dtype=np.complex64)
-                except Exception:
-                    logger.error("Recovery failed. Stopping.")
+                recovered = False
+                for attempt in range(1, max_retries + 1):
+                    delay = 0.1 * (2 ** (attempt - 1))  # 0.1, 0.2, 0.4s
+                    logger.info(
+                        "Recovery attempt %d/%d after %.1fs delay",
+                        attempt,
+                        max_retries,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    try:
+                        samples = self._sdr.read_samples(block_size)
+                        yield np.array(samples, dtype=np.complex64)
+                        recovered = True
+                        break
+                    except IOError:
+                        continue
+                if not recovered:
+                    logger.error(
+                        "Recovery failed after %d attempts. Stopping.",
+                        max_retries,
+                    )
                     raise SDRStreamError("Recovery failed after USB read error") from e
 
     def read_samples(self, num_samples: int = DEFAULT_BLOCK_SIZE) -> np.ndarray:

@@ -34,6 +34,10 @@ __all__ = [
 
 def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
     """Apply a single control command. Called from the streaming thread."""
+    # Actions that change RTL-SDR hardware registers need a short
+    # stabilisation delay so the device settles before the next read.
+    _HW_ACTIONS = {"set_freq", "set_gain", "set_ppm", "autotune"}
+
     try:
         if action == "set_freq":
             freq_hz = int(float(value))
@@ -117,6 +121,11 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
             if sm:
                 sm.update("autotune_status", result.summary())
             logger.info("Auto-tune applied: %s", result.summary())
+
+        # Let the hardware settle after register-level changes so the
+        # next read_samples() call doesn't hit a stale/transitional state.
+        if action in _HW_ACTIONS:
+            time.sleep(0.05)
 
     except Exception:
         logger.warning("Failed to apply control %s=%r", action, value, exc_info=True)
@@ -225,9 +234,16 @@ class RecordingSession:
                                 if sm is not None:
                                     sm.update("signal_power", float(iq_pwr))
                                 audio = demod_holder[0].demodulate(iq_block)
-                                # Broadcast audio via WebSocket
+                                # Broadcast audio via WebSocket only when
+                                # signal is above the squelch threshold so
+                                # the browser does not play static noise.
                                 if cfg.audio_ws is not None:
-                                    cfg.audio_ws.broadcast(audio.tobytes())
+                                    squelch_open = (
+                                        cfg.squelch_db <= -100
+                                        or iq_pwr > cfg.squelch_db
+                                    )
+                                    if squelch_open:
+                                        cfg.audio_ws.broadcast(audio.tobytes())
                                 # Include pre-HP audio if the demodulator provides it
                                 pre_hp = getattr(demod_holder[0], "pre_hp_audio", None)
                                 if pre_hp is not None:
