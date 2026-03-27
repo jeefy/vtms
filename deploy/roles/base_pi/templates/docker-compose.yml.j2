@@ -10,6 +10,8 @@ services:
       - PORT=3001
       - HOST=0.0.0.0
       - VITE_MQTT_URL=ws://{{ mqtt_server }}:{{ mqtt_ws_port | default('9090') }}
+      - CAMERA_WHEP_URL=http://{{ car_pi_tailscale_ip }}:1984/api/webrtc?src=cam
+      - CAMERA_MJPEG_URL=http://{{ car_pi_tailscale_ip }}:1984/api/stream.mjpeg?src=cam
 
   vtms-sdr:
     image: {{ registry }}/vtms-sdr:latest
@@ -26,21 +28,6 @@ services:
       --mqtt-broker {{ mqtt_server }}
       --mqtt-prefix {{ mqtt_prefix | default('lemons/') }}
       --audio-ws-port {{ sdr_audio_ws_port | default('9003') }}
-
-  mediamtx:
-    image: bluenviron/mediamtx:latest
-    container_name: mediamtx
-    restart: always
-    network_mode: host
-    environment:
-      - MTX_RTSP=no
-      - MTX_HLS=no
-      - MTX_WEBRTC=yes
-      - MTX_WEBRTCADDRESS=:8889
-      - MTX_SRT=no
-      - MTX_RTMP=no
-      - MTX_PATHS_CAM_SOURCE=rtmp://{{ car_pi_tailscale_ip }}:1935/cam
-      - MTX_WRITEQUEUESIZE=1024
 
 volumes:
   vtms-web-data:

@@ -1,0 +1,13 @@
+streams:
+  cam:
+    - v4l2:device?video=/dev/video0&input_format=mjpeg&video_size=640x480&framerate=15
+    - "ffmpeg:cam#video=h264"
+
+api:
+  listen: ":1984"
+
+rtsp:
+  listen: ":8554"
+
+webrtc:
+  listen: ":8555"

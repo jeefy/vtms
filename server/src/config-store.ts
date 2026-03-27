@@ -43,7 +43,7 @@ export interface CalibrationEntry {
 
 export interface AppConfig {
   mqtt: { url: string; topicPrefix: string };
-  camera: { whepUrl: string };
+  camera: { whepUrl: string; mjpegUrl: string; mode: "webrtc" | "mjpeg" };
   sdr: { audioWsUrl: string };
   server: { url: string };
   ota?: { serverUrl: string; mqttUrl?: string };
@@ -58,7 +58,9 @@ const DEFAULT_CONFIG: AppConfig = {
     topicPrefix: "lemons/",
   },
   camera: {
-    whepUrl: process.env.CAMERA_WHEP_URL ?? "http://localhost:8889/cam/whep",
+    whepUrl: process.env.CAMERA_WHEP_URL ?? "http://localhost:1984/api/webrtc?src=cam",
+    mjpegUrl: process.env.CAMERA_MJPEG_URL ?? "http://localhost:1984/api/stream.mjpeg?src=cam",
+    mode: (process.env.CAMERA_MODE as "webrtc" | "mjpeg") ?? "webrtc",
   },
   sdr: {
     audioWsUrl: "ws://localhost:9003",
@@ -186,6 +188,8 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.camera !== "object" || c.camera === null) throw new Error("camera must be an object");
     const camera = c.camera as Record<string, unknown>;
     if (typeof camera.whepUrl !== "string") throw new Error("camera.whepUrl must be a string");
+    if (camera.mjpegUrl !== undefined && typeof camera.mjpegUrl !== "string") throw new Error("camera.mjpegUrl must be a string");
+    if (camera.mode !== undefined && camera.mode !== "webrtc" && camera.mode !== "mjpeg") throw new Error("camera.mode must be 'webrtc' or 'mjpeg'");
   }
 
   // OTA config is optional for backward compatibility

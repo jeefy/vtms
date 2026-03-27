@@ -18,8 +18,12 @@ export interface MqttConfig {
 }
 
 export interface CameraConfig {
-  /** WHEP endpoint URL for the webcam stream served by MediaMTX */
+  /** WHEP endpoint URL for WebRTC stream (go2rtc) */
   whepUrl: string;
+  /** MJPEG stream URL (go2rtc) */
+  mjpegUrl: string;
+  /** Video delivery mode */
+  mode: "webrtc" | "mjpeg";
 }
 
 export interface SDRConfig {

@@ -26,7 +26,10 @@ function AppContent() {
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
   // Don't attempt WHEP connection until server config has loaded;
   // the default config has localhost URLs that will fail from remote browsers.
-  const camera = useCamera(loading ? "" : config.camera.whepUrl);
+  // Also skip WHEP entirely in MJPEG mode.
+  const camera = useCamera(
+    loading || config.camera.mode !== "webrtc" ? "" : config.camera.whepUrl
+  );
   const sdr = useSDR(config.mqtt.topicPrefix);
 
   // Lap timer — driven by live GPS + optional finish line from config
@@ -58,6 +61,8 @@ function AppContent() {
           <CameraView
             videoRef={camera.videoRef}
             status={camera.status}
+            mode={config.camera.mode}
+            mjpegUrl={config.camera.mjpegUrl}
           />
         }
         map={<MapView gps={gps} trail={trail} />}

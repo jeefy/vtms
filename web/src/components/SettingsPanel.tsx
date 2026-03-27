@@ -19,6 +19,8 @@ function validateImportedConfig(value: unknown): string | null {
   if (c.camera) {
     const cam = c.camera as Record<string, unknown>;
     if (typeof cam.whepUrl !== "string") return "camera.whepUrl must be a string";
+    if (cam.mjpegUrl !== undefined && typeof cam.mjpegUrl !== "string") return "camera.mjpegUrl must be a string";
+    if (cam.mode !== undefined && cam.mode !== "webrtc" && cam.mode !== "mjpeg") return "camera.mode must be 'webrtc' or 'mjpeg'";
   }
 
   // sdr (optional for backward compat)
@@ -359,12 +361,31 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
 
               <h3>Camera</h3>
               <label className="settings-field">
+                <span>Mode</span>
+                <select
+                  value={draft.camera.mode}
+                  onChange={(e) => updateCamera("mode", e.target.value)}
+                >
+                  <option value="webrtc">WebRTC (WHEP)</option>
+                  <option value="mjpeg">MJPEG Stream</option>
+                </select>
+              </label>
+              <label className="settings-field">
                 <span>WHEP URL</span>
                 <input
                   type="text"
                   value={draft.camera.whepUrl}
                   onChange={(e) => updateCamera("whepUrl", e.target.value)}
-                  placeholder="http://host:8889/cam/whep"
+                  placeholder="http://host:1984/api/webrtc?src=cam"
+                />
+              </label>
+              <label className="settings-field">
+                <span>MJPEG URL</span>
+                <input
+                  type="text"
+                  value={draft.camera.mjpegUrl}
+                  onChange={(e) => updateCamera("mjpegUrl", e.target.value)}
+                  placeholder="http://host:1984/api/stream.mjpeg?src=cam"
                 />
               </label>
 

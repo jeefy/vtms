@@ -22,38 +22,15 @@ services:
       - MQTT_PORT={{ mqtt_port }}
       - HTTP_PORT=8266
 
-  mediamtx:
-    image: bluenviron/mediamtx:latest
-    container_name: mediamtx
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: go2rtc
     restart: always
     network_mode: host
-    environment:
-      - MTX_RTSP=no
-      - MTX_HLS=no
-      - MTX_SRT=no
-      - MTX_RTMPADDRESS=:1935
-      - MTX_WEBRTCADDRESS=:8889
-      - MTX_WRITEQUEUESIZE=1024
-
-  webcam:
-    image: {{ registry }}/vtms-webcam:latest
-    container_name: webcam
-    restart: always
-    network_mode: host
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml
     devices:
       - /dev/video0:/dev/video0
-    command: >-
-      -f v4l2
-      -input_format mjpeg
-      -video_size 640x480
-      -framerate 15
-      -i /dev/video0
-      -c:v libx264
-      -preset ultrafast
-      -tune zerolatency
-      -g 30
-      -f flv
-      rtmp://127.0.0.1:1935/cam
 
 volumes:
   vtms-data:

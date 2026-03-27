@@ -81,7 +81,9 @@ export const defaultMqttConfig: MqttConfig = {
 };
 
 export const defaultCameraConfig: CameraConfig = {
-  whepUrl: import.meta.env.VITE_CAMERA_WHEP_URL ?? "http://localhost:8889/cam/whep",
+  whepUrl: import.meta.env.VITE_CAMERA_WHEP_URL ?? "http://localhost:1984/api/webrtc?src=cam",
+  mjpegUrl: import.meta.env.VITE_CAMERA_MJPEG_URL ?? "http://localhost:1984/api/stream.mjpeg?src=cam",
+  mode: (import.meta.env.VITE_CAMERA_MODE as "webrtc" | "mjpeg") ?? "webrtc",
 };
 
 export const defaultSDRConfig: SDRConfig = {
