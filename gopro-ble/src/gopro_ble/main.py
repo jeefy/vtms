@@ -42,10 +42,11 @@ def main() -> None:
     hotspot_password = os.environ.get("HOTSPOT_PASSWORD", "")
     rtmp_url = os.environ.get("RTMP_URL", "rtmp://10.42.0.1:1935/live")
     gopro_target = os.environ.get("GOPRO_TARGET", None)
+    gopro_address = os.environ.get("GOPRO_ADDRESS", None)
     poll_interval = int(os.environ.get("POLL_INTERVAL", "5"))
 
     bridge = MqttBridge(broker=mqtt_broker, port=mqtt_port)
-    controller = BleController(target=gopro_target)
+    controller = BleController(target=gopro_target, address=gopro_address)
     stream_config = StreamConfig(rtmp_url=rtmp_url)
 
     asyncio.run(

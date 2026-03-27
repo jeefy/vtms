@@ -19,12 +19,14 @@ import { useFirmware } from "./hooks/useFirmware";
 import "./App.css";
 
 function AppContent() {
-  const { config, saveConfig, resetToDefaults } = useConfig();
+  const { config, loading, saveConfig, resetToDefaults } = useConfig();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
-  const camera = useCamera(config.camera.whepUrl);
+  // Don't attempt WHEP connection until server config has loaded;
+  // the default config has localhost URLs that will fail from remote browsers.
+  const camera = useCamera(loading ? "" : config.camera.whepUrl);
   const sdr = useSDR(config.mqtt.topicPrefix);
 
   // Lap timer — driven by live GPS + optional finish line from config
