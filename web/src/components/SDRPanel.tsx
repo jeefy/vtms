@@ -54,6 +54,7 @@ export function SDRPanel({
       <SignalMeter
         signalPower={state.signal_power}
         squelchDb={state.squelch_db}
+        squelchOpen={state.squelch_open}
       />
 
       <SDRControls
@@ -64,6 +65,7 @@ export function SDRPanel({
         ppm={state.ppm}
         isActive={isActive}
         recording={state.recording}
+        autotuneStatus={state.autotune_status}
         onPublish={onPublish}
       />
 

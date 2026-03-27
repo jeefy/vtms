@@ -1,5 +1,8 @@
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import type { SDRControlAction } from "../types/sdr";
+
+/** Debounce delay for slider MQTT publishes (ms) */
+const SLIDER_DEBOUNCE_MS = 150;
 
 interface SDRControlsProps {
   /** Current tuned frequency in Hz */
@@ -16,6 +19,8 @@ interface SDRControlsProps {
   isActive: boolean;
   /** Whether the SDR is currently recording */
   recording: boolean;
+  /** Autotune status message from backend */
+  autotuneStatus: string | null;
   /** Publish a control command to MQTT */
   onPublish: (action: SDRControlAction, value: string | number | Record<string, unknown>) => void;
 }
@@ -38,15 +43,29 @@ export function SDRControls({
   ppm,
   isActive,
   recording,
+  autotuneStatus,
   onPublish,
 }: SDRControlsProps) {
   const [freqInput, setFreqInput] = useState(freq != null ? freqToMhz(freq) : "");
+  const [autotuning, setAutotuning] = useState(false);
+
+  // Debounce timers for sliders to avoid flooding MQTT
+  const squelchTimer = useRef<ReturnType<typeof setTimeout>>(null);
+  const gainTimer = useRef<ReturnType<typeof setTimeout>>(null);
+  const ppmTimer = useRef<ReturnType<typeof setTimeout>>(null);
 
   useEffect(() => {
     if (freq != null) {
       setFreqInput(freqToMhz(freq));
     }
   }, [freq]);
+
+  // Clear autotuning spinner when we get a result back
+  useEffect(() => {
+    if (autotuneStatus && autotuneStatus !== "Analyzing signal...") {
+      setAutotuning(false);
+    }
+  }, [autotuneStatus]);
 
   const handleFreqSubmit = useCallback(() => {
     const mhz = parseFloat(freqInput);
@@ -77,30 +96,48 @@ export function SDRControls({
 
   const handleSquelchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      onPublish("set_squelch", parseFloat(e.target.value));
+      const val = parseFloat(e.target.value);
+      if (squelchTimer.current) clearTimeout(squelchTimer.current);
+      squelchTimer.current = setTimeout(() => onPublish("set_squelch", val), SLIDER_DEBOUNCE_MS);
     },
     [onPublish],
   );
 
   const handleGainChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      onPublish("set_gain", parseFloat(e.target.value));
+      const val = parseFloat(e.target.value);
+      if (gainTimer.current) clearTimeout(gainTimer.current);
+      gainTimer.current = setTimeout(() => onPublish("set_gain", val), SLIDER_DEBOUNCE_MS);
     },
     [onPublish],
   );
 
   const handlePpmChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      onPublish("set_ppm", parseInt(e.target.value, 10));
+      const val = parseInt(e.target.value, 10);
+      if (ppmTimer.current) clearTimeout(ppmTimer.current);
+      ppmTimer.current = setTimeout(() => onPublish("set_ppm", val), SLIDER_DEBOUNCE_MS);
     },
     [onPublish],
   );
 
   const handleAutotune = useCallback(() => {
+    setAutotuning(true);
     onPublish("autotune", "");
   }, [onPublish]);
 
   const numericGain = typeof gain === "number" ? gain : 0;
+
+  // Show autotune result briefly (auto-clear after 8s)
+  const [showAutotuneResult, setShowAutotuneResult] = useState(false);
+  useEffect(() => {
+    if (autotuneStatus && autotuneStatus !== "Analyzing signal...") {
+      setShowAutotuneResult(true);
+      const timer = setTimeout(() => setShowAutotuneResult(false), 8000);
+      return () => clearTimeout(timer);
+    }
+    setShowAutotuneResult(false);
+  }, [autotuneStatus]);
 
   return (
     <div className="sdr-controls">
@@ -139,7 +176,7 @@ export function SDRControls({
         </label>
 
         <button
-          className="sdr-controls__recording-toggle"
+          className={`sdr-controls__recording-toggle ${recording ? "sdr-controls__recording-toggle--active" : ""}`}
           onClick={handleRecordingToggle}
           disabled={!isActive}
         >
@@ -160,7 +197,7 @@ export function SDRControls({
             disabled={!isActive}
           />
           <span className="sdr-controls__slider-value">
-            {squelchDb != null ? `${squelchDb.toFixed(1)} dB` : "—"}
+            {squelchDb != null ? `${squelchDb.toFixed(1)} dB` : "\u2014"}
           </span>
         </label>
 
@@ -176,7 +213,7 @@ export function SDRControls({
             disabled={!isActive || typeof gain === "string"}
           />
           <span className="sdr-controls__slider-value">
-            {gain != null ? (typeof gain === "string" ? gain : `${gain}`) : "—"}
+            {gain != null ? (typeof gain === "string" ? gain : `${gain}`) : "\u2014"}
           </span>
         </label>
 
@@ -195,14 +232,21 @@ export function SDRControls({
         </label>
       </div>
 
-      <button
-        className="sdr-controls__autotune"
-        onClick={handleAutotune}
-        disabled={!isActive}
-        title="Auto-tune gain, squelch, and modulation"
-      >
-        Autotune
-      </button>
+      <div className="sdr-controls__autotune-row">
+        <button
+          className={`sdr-controls__autotune ${autotuning ? "sdr-controls__autotune--running" : ""}`}
+          onClick={handleAutotune}
+          disabled={!isActive || autotuning}
+          title="Auto-tune gain, squelch, and modulation"
+        >
+          {autotuning ? "Tuning..." : "Autotune"}
+        </button>
+        {showAutotuneResult && autotuneStatus && (
+          <span className="sdr-controls__autotune-result">
+            {autotuneStatus}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

@@ -83,6 +83,8 @@ function AppContent() {
               signal_power: sdr.signal_power,
               ppm: sdr.ppm,
               recording: sdr.recording,
+              squelch_open: sdr.squelch_open,
+              autotune_status: sdr.autotune_status,
             }}
             transcriptions={sdr.transcriptions}
             connectionStatus={sdr.connectionStatus}

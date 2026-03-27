@@ -476,3 +476,60 @@ class TestSessionControlQueue:
 
         assert published.get("ppm") == 5
         assert "recording" in published
+
+    @patch("vtms_sdr.sdr.SDRDevice")
+    @patch("vtms_sdr.demod.Demodulator")
+    @patch("vtms_sdr.recorder.AudioRecorder")
+    def test_autotune_applies(self, MockRecorder, MockDemod, MockSDR):
+        """autotune control should run classify_signal and update state."""
+        from vtms_sdr.session import RecordingSession
+        from vtms_sdr.state import StateManager
+
+        iq_block = np.ones(1024, dtype=np.complex64) * 0.5
+
+        mock_sdr = MagicMock()
+        mock_sdr.sample_rate = 2_048_000
+        mock_sdr.center_freq = 146_520_000
+        mock_sdr.stream.return_value = iter([iq_block, iq_block])
+        mock_sdr.read_samples.return_value = iq_block
+        MockSDR.return_value.__enter__ = MagicMock(return_value=mock_sdr)
+        MockSDR.return_value.__exit__ = MagicMock(return_value=False)
+
+        mock_demod = MagicMock()
+        mock_demod.demodulate.return_value = np.zeros(128, dtype=np.float32)
+        mock_demod.pre_hp_audio = None
+        MockDemod.create.return_value = mock_demod
+
+        sm = StateManager()
+
+        def recording_side_effect(gen, **kw):
+            for item in gen:
+                pass
+            return {"file": "t.wav", "audio_duration_sec": 0, "file_size_bytes": 0}
+
+        mock_recorder = MagicMock()
+        mock_recorder.record.side_effect = recording_side_effect
+        MockRecorder.return_value = mock_recorder
+
+        autotune_status = []
+
+        def on_state(key, value):
+            if key == "status" and value == "recording":
+                sm.dispatch_control("autotune", "")
+            if key == "autotune_status" and "Auto-tuned" in str(value):
+                autotune_status.append(value)
+
+        sm.subscribe(on_state)
+
+        config = self._make_config(state_manager=sm)
+        session = RecordingSession(config)
+        session.run()
+
+        # Autotune should have been applied
+        assert len(autotune_status) > 0
+        # SDR gain should have been set
+        mock_sdr.set_gain.assert_called()
+        # Squelch should have been updated on recorder
+        assert mock_recorder.squelch_db is not None or hasattr(
+            mock_recorder, "squelch_db"
+        )

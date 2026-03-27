@@ -83,6 +83,41 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
             if sm:
                 sm.update("recording", recording)
 
+        elif action == "autotune":
+            from .autotune import classify_signal
+            from .demod import Demodulator
+
+            if sm:
+                sm.update("autotune_status", "Analyzing signal...")
+            iq_block = sdr.read_samples()
+            result = classify_signal(iq_block, sdr.sample_rate)
+
+            # Apply gain
+            sdr.set_gain(result.gain)
+            cfg.gain = result.gain
+            if sm:
+                sm.update("gain", result.gain)
+
+            # Apply squelch
+            if recorder:
+                recorder.squelch_db = result.squelch_db
+            cfg.squelch_db = result.squelch_db
+            if sm:
+                sm.update("squelch_db", result.squelch_db)
+
+            # Swap demodulator if modulation changed
+            if result.modulation != cfg.mod:
+                demod_holder[0] = Demodulator.create(
+                    result.modulation, sample_rate=sdr.sample_rate
+                )
+                cfg.mod = result.modulation
+                if sm:
+                    sm.update("mod", result.modulation)
+
+            if sm:
+                sm.update("autotune_status", result.summary())
+            logger.info("Auto-tune applied: %s", result.summary())
+
     except Exception:
         logger.warning("Failed to apply control %s=%r", action, value, exc_info=True)
 
@@ -260,6 +295,14 @@ class RecordingSession:
 
             dcs_decoder = DCSDecoder(cfg.dcs_code)
 
+        # Wire squelch state into StateManager for the web UI
+        squelch_cb = None
+        if cfg.state_manager is not None:
+            sm = cfg.state_manager
+
+            def squelch_cb(is_open: bool, power_db: float) -> None:
+                sm.update("squelch_open", is_open)
+
         recorder = AudioRecorder(
             output_path=cfg.output_path,
             audio_format=cfg.audio_format,
@@ -267,6 +310,7 @@ class RecordingSession:
             transcriber=cfg.transcriber,
             audio_monitor=cfg.monitor,
             dcs_decoder=dcs_decoder,
+            squelch_callback=squelch_cb,
         )
         if recorder_holder is not None:
             recorder_holder[0] = recorder

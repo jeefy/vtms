@@ -14,6 +14,8 @@ const initialState: SDRState = {
   signal_power: null,
   ppm: null,
   recording: false,
+  squelch_open: false,
+  autotune_status: null,
 };
 
 /**
@@ -95,6 +97,18 @@ export function useSDR(topicPrefix: string) {
         setState((prev) => ({
           ...prev,
           recording: payload === "True" || payload === "true" || payload === "1",
+        }));
+        break;
+      case "squelch_open":
+        setState((prev) => ({
+          ...prev,
+          squelch_open: payload === "True" || payload === "true" || payload === "1",
+        }));
+        break;
+      case "autotune_status":
+        setState((prev) => ({
+          ...prev,
+          autotune_status: payload || null,
         }));
         break;
       case "last_transcription":

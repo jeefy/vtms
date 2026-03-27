@@ -19,6 +19,10 @@ export interface SDRState {
   ppm: number | null;
   /** Whether the SDR is currently recording */
   recording: boolean;
+  /** Whether signal is above squelch threshold */
+  squelch_open: boolean;
+  /** Autotune status message (e.g. "Analyzing..." or result summary) */
+  autotune_status: string | null;
 }
 
 /** A single transcription line from the SDR session */
