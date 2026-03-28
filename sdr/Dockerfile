@@ -1,8 +1,13 @@
 # ── Stage 1: Build ─────────────────────────────────────
-FROM python:3.13-slim AS builder
+FROM python:3.13-slim-bookworm AS builder
 
 # Build-time deps: compilers + dev headers for native Python extensions
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries \
+    && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list \
+    && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list \
+    && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list \
+    && rm -f /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     librtlsdr-dev \
     portaudio19-dev \
@@ -24,10 +29,15 @@ RUN uv pip install --system \
     .
 
 # ── Stage 2: Runtime ──────────────────────────────────
-FROM python:3.13-slim
+FROM python:3.13-slim-bookworm
 
 # Runtime-only system libs (no compilers, no -dev headers)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries \
+    && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list \
+    && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list \
+    && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list \
+    && rm -f /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get install -y --no-install-recommends \
     librtlsdr0 \
     rtl-sdr \
     ffmpeg \
