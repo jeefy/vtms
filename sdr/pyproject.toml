@@ -31,6 +31,7 @@ monitor = [
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
+    "pytest-timeout>=2.2",
 ]
 
 [project.scripts]
@@ -45,3 +46,4 @@ default-groups = ["dev", "transcribe", "monitor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+timeout = 30

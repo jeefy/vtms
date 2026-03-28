@@ -1519,7 +1519,8 @@ class TestRecordDCSOption:
         result = runner.invoke(main, ["record", "-f", "462.5625M", "--dcs", "999"])
         assert result.exit_code != 0
 
-    def test_dcs_from_preset(self, tmp_path):
+    @patch("vtms_sdr.session.RecordingSession")
+    def test_dcs_from_preset(self, MockSession, tmp_path):
         """DCS code from preset should be used when --dcs not given on CLI."""
         import yaml
 
@@ -1529,14 +1530,19 @@ class TestRecordDCSOption:
         preset_file = tmp_path / "presets.yaml"
         preset_file.write_text(yaml.dump(preset_data))
 
+        MockSession.return_value.run.return_value = {
+            "file": "test.wav",
+            "audio_duration_sec": 0.0,
+            "file_size_bytes": 0,
+        }
+
         from click.testing import CliRunner
         from vtms_sdr.cli import main
 
         runner = CliRunner()
-        # This will fail trying to open SDR but we just check it gets past parsing
         result = runner.invoke(
             main,
             ["record", "--preset", "test", "--preset-file", str(preset_file)],
         )
-        # Should fail at SDR, not at CLI parsing
-        assert "dcs_code" not in (result.output or "").lower() or result.exit_code != 0
+        # Should get past CLI parsing without DCS errors
+        assert "dcs_code" not in (result.output or "").lower() or result.exit_code == 0

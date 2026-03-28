@@ -25,10 +25,12 @@ jobs:
 
       - name: Set up Python
         run: uv python install 3.13
+        timeout-minutes: 5
 
       - name: Install dependencies
         run: uv sync
         working-directory: client
+        timeout-minutes: 5
 
       - name: Lint
         run: uv run ruff check src/ tests/
@@ -37,6 +39,7 @@ jobs:
       - name: Run tests
         run: uv run pytest tests/ -v --cov=vtms_client --cov-report=term-missing
         working-directory: client
+        timeout-minutes: 5
 
   sdr:
     name: SDR (Python)
@@ -56,6 +59,7 @@ jobs:
 
       - name: Set up Python
         run: uv python install 3.13
+        timeout-minutes: 5
 
       - name: Install system dependencies
         run: |
@@ -65,10 +69,12 @@ jobs:
       - name: Install dependencies
         run: uv sync
         working-directory: sdr
+        timeout-minutes: 5
 
       - name: Run tests
         run: uv run pytest tests/ -v
         working-directory: sdr
+        timeout-minutes: 5
 
   node-server:
     name: Node server build
