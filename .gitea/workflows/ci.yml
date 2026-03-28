@@ -16,12 +16,22 @@ jobs:
 
       - name: Install uv
         run: |
+          set -euo pipefail
+          installed=false
           for i in 1 2 3; do
-            curl -LsSf --connect-timeout 30 --max-time 120 https://astral.sh/uv/install.sh | sh && break
-            echo "Attempt $i failed, retrying in 5s..."
-            sleep 5
+            if curl -LsSf --connect-timeout 30 --max-time 120 https://astral.sh/uv/install.sh | sh; then
+              installed=true
+              break
+            fi
+            echo "::warning::uv install attempt $i/3 failed, retrying in 10s..."
+            sleep 10
           done
+          if [ "$installed" = false ]; then
+            echo "::error::All 3 uv install attempts failed"
+            exit 1
+          fi
           echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 8
 
       - name: Set up Python
         run: uv python install 3.13
@@ -50,12 +60,22 @@ jobs:
 
       - name: Install uv
         run: |
+          set -euo pipefail
+          installed=false
           for i in 1 2 3; do
-            curl -LsSf --connect-timeout 30 --max-time 120 https://astral.sh/uv/install.sh | sh && break
-            echo "Attempt $i failed, retrying in 5s..."
-            sleep 5
+            if curl -LsSf --connect-timeout 30 --max-time 120 https://astral.sh/uv/install.sh | sh; then
+              installed=true
+              break
+            fi
+            echo "::warning::uv install attempt $i/3 failed, retrying in 10s..."
+            sleep 10
           done
+          if [ "$installed" = false ]; then
+            echo "::error::All 3 uv install attempts failed"
+            exit 1
+          fi
           echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 8
 
       - name: Set up Python
         run: uv python install 3.13
