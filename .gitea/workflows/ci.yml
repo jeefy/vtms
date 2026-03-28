@@ -83,8 +83,15 @@ jobs:
 
       - name: Install system dependencies
         run: |
+          # Route apt through Nexus proxy (same as Dockerfiles) to avoid flaky upstream mirrors
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
           apt-get update
-          apt-get install -y librtlsdr-dev libsndfile1
+          apt-get install -y --no-install-recommends librtlsdr-dev libsndfile1
+        timeout-minutes: 5
 
       - name: Install dependencies
         run: uv sync

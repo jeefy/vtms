@@ -17,14 +17,21 @@ jobs:
 
       - name: Install Docker CLI + buildx
         run: |
+          # Route apt through Nexus proxy to avoid flaky upstream mirrors
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
           apt-get update
-          apt-get install -y ca-certificates curl
+          apt-get install -y --no-install-recommends ca-certificates curl
           install -m 0755 -d /etc/apt/keyrings
           curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
           chmod a+r /etc/apt/keyrings/docker.asc
           echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
           apt-get update
-          apt-get install -y docker-ce-cli docker-buildx-plugin
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
 
       - name: Set up QEMU for arm64
         run: docker run --rm --privileged tonistiigi/binfmt --install arm64
@@ -82,9 +89,16 @@ jobs:
 
       - name: Install Ansible
         run: |
+          # Route apt through Nexus proxy to avoid flaky upstream mirrors
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
           apt-get update
-          apt-get install -y python3-pip
+          apt-get install -y --no-install-recommends python3-pip
           pip install --quiet --break-system-packages ansible
+        timeout-minutes: 5
 
       - name: Configure SSH key
         run: |
