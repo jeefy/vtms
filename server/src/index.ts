@@ -243,7 +243,10 @@ if (existsSync(publicDir)) {
   try {
     await runMigrations();
   } catch (err) {
-    console.warn("[startup] Migration failed (DB may be unavailable):", err);
+    console.error("[startup] *** DATABASE MIGRATION FAILED ***");
+    console.error("[startup] All database-backed endpoints will return 500 errors.");
+    console.error("[startup] Ensure POSTGRES_HOST, POSTGRES_USER, POSTGRES_PASSWORD, and POSTGRES_DATABASE are set.");
+    console.error("[startup] Error:", err);
   }
 
   const server = app.listen(PORT, HOST, () => {
