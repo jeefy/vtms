@@ -128,3 +128,5 @@ jobs:
       - name: Run deploy playbook
         run: ansible-playbook playbooks/deploy.yml
         working-directory: deploy
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
