@@ -12,6 +12,7 @@ interface LayoutProps {
   alerts?: ReactNode;
   sessions?: ReactNode;
   strategy?: ReactNode;
+  events?: ReactNode;
 }
 
 export function Layout({
@@ -26,8 +27,9 @@ export function Layout({
   alerts,
   sessions,
   strategy,
+  events,
 }: LayoutProps) {
-  const hasBottomPanels = lapTimer || dtc || firmware || alerts || sessions || strategy;
+  const hasBottomPanels = lapTimer || dtc || firmware || alerts || sessions || strategy || events;
 
   return (
     <div className="layout">
@@ -61,6 +63,9 @@ export function Layout({
           )}
           {strategy && (
             <section className="layout-bottom-panel">{strategy}</section>
+          )}
+          {events && (
+            <section className="layout-bottom-panel">{events}</section>
           )}
         </footer>
       )}

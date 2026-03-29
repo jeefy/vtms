@@ -103,6 +103,83 @@ CREATE TABLE IF NOT EXISTS pit_stops (
 
 CREATE INDEX IF NOT EXISTS idx_stints_session ON stints(session_id);
 CREATE INDEX IF NOT EXISTS idx_pit_stops_session ON pit_stops(session_id);
+
+CREATE TABLE IF NOT EXISTS events (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  track VARCHAR(255),
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS event_sessions (
+  event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (event_id, session_id)
+);
+
+CREATE TABLE IF NOT EXISTS schedule_blocks (
+  id BIGSERIAL PRIMARY KEY,
+  event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  day_offset INTEGER NOT NULL,
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL,
+  label VARCHAR(255) NOT NULL,
+  block_type VARCHAR(50) NOT NULL DEFAULT 'other',
+  session_id BIGINT REFERENCES sessions(id) ON DELETE SET NULL,
+  notes TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(event_id, day_offset, sort_order)
+);
+
+CREATE TABLE IF NOT EXISTS driver_plans (
+  id BIGSERIAL PRIMARY KEY,
+  event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  schedule_block_id BIGINT NOT NULL REFERENCES schedule_blocks(id) ON DELETE CASCADE,
+  driver_id BIGINT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  stint_order INTEGER NOT NULL,
+  planned_laps INTEGER,
+  notes TEXT,
+  UNIQUE(schedule_block_id, stint_order)
+);
+
+CREATE TABLE IF NOT EXISTS checklist_templates (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(255) NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS checklist_template_items (
+  id BIGSERIAL PRIMARY KEY,
+  template_id BIGINT NOT NULL REFERENCES checklist_templates(id) ON DELETE CASCADE,
+  label VARCHAR(255) NOT NULL,
+  category VARCHAR(100),
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS event_checklist_items (
+  id BIGSERIAL PRIMARY KEY,
+  event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  label VARCHAR(255) NOT NULL,
+  category VARCHAR(100),
+  checked BOOLEAN NOT NULL DEFAULT FALSE,
+  checked_at TIMESTAMPTZ,
+  checked_by VARCHAR(255),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  source_template_id BIGINT REFERENCES checklist_templates(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_date ON events(start_date DESC);
+CREATE INDEX IF NOT EXISTS idx_event_sessions_event ON event_sessions(event_id);
+CREATE INDEX IF NOT EXISTS idx_event_sessions_session ON event_sessions(session_id);
+CREATE INDEX IF NOT EXISTS idx_schedule_blocks_event ON schedule_blocks(event_id);
+CREATE INDEX IF NOT EXISTS idx_driver_plans_block ON driver_plans(schedule_block_id);
+CREATE INDEX IF NOT EXISTS idx_driver_plans_event ON driver_plans(event_id);
+CREATE INDEX IF NOT EXISTS idx_checklist_template_items_template ON checklist_template_items(template_id);
+CREATE INDEX IF NOT EXISTS idx_event_checklist_items_event ON event_checklist_items(event_id);
 `;
 
 export async function runMigrations(): Promise<void> {

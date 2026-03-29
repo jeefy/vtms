@@ -17,6 +17,9 @@ import { SessionCompare } from "./components/SessionCompare";
 import { AnalysisView } from "./components/analysis/AnalysisView";
 import { StrategyPanel } from "./components/StrategyPanel";
 import { PitBoardView } from "./components/PitBoardView";
+import { EventDetail } from "./components/events/EventDetail";
+import { EventListPanel } from "./components/events/EventListPanel";
+import { EventModal } from "./components/events/EventModal";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
@@ -29,6 +32,7 @@ import { useDrivers } from "./hooks/useDrivers";
 import { useSession } from "./hooks/useSession";
 import { useTelemetrySampler } from "./hooks/useTelemetrySampler";
 import { useStrategy } from "./hooks/useStrategy";
+import { useEvents } from "./hooks/useEvents";
 import type { Lap } from "./types/lap";
 import type { SessionComparison } from "./types/session";
 import "./App.css";
@@ -43,6 +47,9 @@ function AppContent() {
     const params = new URLSearchParams(window.location.search);
     return params.get("pitboard") === "1";
   });
+  const [eventViewId, setEventViewId] = useState<number | null>(null);
+  const [eventListOpen, setEventListOpen] = useState(false);
+  const [eventModalOpen, setEventModalOpen] = useState(false);
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
@@ -57,6 +64,7 @@ function AppContent() {
   // Drivers and sessions
   const drivers = useDrivers();
   const session = useSession();
+  const eventsHook = useEvents();
 
   // Lap timer — driven by live GPS + optional finish line from config
   // On lap completion, persist to the active session if one exists
@@ -122,6 +130,16 @@ function AppContent() {
     [session],
   );
 
+  // If viewing an event, show full-page EventDetail instead of main layout
+  if (eventViewId !== null) {
+    return (
+      <>
+        <EventDetail eventId={eventViewId} onClose={() => setEventViewId(null)} />
+        <AlertToast toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
   // If viewing analysis, show full-page AnalysisView instead of main layout
   if (analysisSessionId !== null) {
     return (
@@ -165,6 +183,7 @@ function AppContent() {
             sdrStatus={sdr.status}
             onOpenSettings={() => setSettingsOpen(true)}
             onPitBoard={() => setPitBoardMode(true)}
+            onEvents={() => setEventListOpen(!eventListOpen)}
           />
         }
         camera={
@@ -262,6 +281,18 @@ function AppContent() {
             onUpdateConfig={strategy.updateConfig}
           />
         }
+        events={
+          eventListOpen ? (
+            <EventListPanel
+              events={eventsHook.events}
+              onNewEvent={() => setEventModalOpen(true)}
+              onSelectEvent={(id) => {
+                setEventViewId(id);
+                setEventListOpen(false);
+              }}
+            />
+          ) : undefined
+        }
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
@@ -278,6 +309,15 @@ function AppContent() {
           sessions={session.sessions}
           onSave={session.createSession}
           onClose={() => setSessionModalOpen(false)}
+        />
+      )}
+      {eventModalOpen && (
+        <EventModal
+          onSave={async (data) => {
+            const result = await eventsHook.createEvent(data);
+            return result;
+          }}
+          onClose={() => setEventModalOpen(false)}
         />
       )}
       {comparison && (
