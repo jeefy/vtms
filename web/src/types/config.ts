@@ -59,4 +59,8 @@ export interface AppConfig {
   alerts?: AlertRule[];
   /** Optional race strategy configuration overrides */
   strategy?: Partial<StrategyConfig>;
+  /** Optional analysis / telemetry-sampling configuration */
+  analysis?: {
+    sampleChannels?: string[];
+  };
 }
