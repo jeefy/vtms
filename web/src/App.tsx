@@ -54,6 +54,7 @@ function AppContent() {
             connectionStatus={connectionStatus}
             hasGpsFix={hasGpsFix}
             dtcs={dtcs}
+            sdrStatus={sdr.status}
             onOpenSettings={() => setSettingsOpen(true)}
           />
         }
@@ -91,6 +92,7 @@ function AppContent() {
             connectionStatus={sdr.connectionStatus}
             onPublish={sdr.publish}
             audioWsUrl={config.sdr.audioWsUrl}
+            onClearTranscriptions={sdr.clearTranscriptions}
           />
         }
         lapTimer={
@@ -106,6 +108,7 @@ function AppContent() {
             onReset={lapTimer.reset}
             onToggleActive={lapTimer.setActive}
             hasFinishLine={finishLine !== null}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         }
         dtc={

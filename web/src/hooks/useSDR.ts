@@ -150,9 +150,14 @@ export function useSDR(topicPrefix: string) {
     [mqttPublish],
   );
 
+  const clearTranscriptions = useCallback(() => {
+    setTranscriptions([]);
+  }, []);
+
   return {
     ...state,
     transcriptions,
+    clearTranscriptions,
     connectionStatus,
     publish,
   };

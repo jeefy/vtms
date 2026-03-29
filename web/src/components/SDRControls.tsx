@@ -126,6 +126,17 @@ export function SDRControls({
     onPublish("autotune", "");
   }, [onPublish]);
 
+  const isAutoGain = typeof gain === "string" && gain === "auto";
+
+  const handleGainToggle = useCallback(() => {
+    if (isAutoGain) {
+      // Switch to manual gain at a reasonable default
+      onPublish("set_gain", 20);
+    } else {
+      onPublish("set_gain", "auto");
+    }
+  }, [isAutoGain, onPublish]);
+
   const numericGain = typeof gain === "number" ? gain : 0;
 
   // Show autotune result briefly (auto-clear after 8s)
@@ -202,7 +213,17 @@ export function SDRControls({
         </label>
 
         <label className="sdr-controls__slider">
-          <span>Gain</span>
+          <span className="sdr-controls__slider-header">
+            <span>Gain</span>
+            <button
+              className={`sdr-controls__gain-mode ${isAutoGain ? "sdr-controls__gain-mode--auto" : ""}`}
+              onClick={handleGainToggle}
+              disabled={!isActive}
+              title={isAutoGain ? "Switch to manual gain" : "Switch to auto gain"}
+            >
+              {isAutoGain ? "Auto" : "Manual"}
+            </button>
+          </span>
           <input
             type="range"
             min={0}
@@ -210,7 +231,7 @@ export function SDRControls({
             step={1}
             value={numericGain}
             onChange={handleGainChange}
-            disabled={!isActive || typeof gain === "string"}
+            disabled={!isActive || isAutoGain}
           />
           <span className="sdr-controls__slider-value">
             {gain != null ? (typeof gain === "string" ? gain : `${gain}`) : "\u2014"}

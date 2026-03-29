@@ -24,13 +24,6 @@ curl -fsSL https://tailscale.com/install.sh | sh
 
 tailscale up --accept-routes --exit-node="100.90.165.127" --exit-node-allow-lan-access=true --auth-key="${TAILSCALE_AUTH_KEY}" 
 
-# Start this for OTA Updates
-docker run --detach \
-    --name watchtower \
-    --restart="always" \
-    --volume /var/run/docker.sock:/var/run/docker.sock \
-    containrrr/watchtower --interval 120
-
 # Start the OBD2 Client
 docker run -d \
     --privileged \

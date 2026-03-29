@@ -47,7 +47,8 @@ body,
   display: flex;
   border-top: 1px solid var(--border);
   background: var(--surface);
-  max-height: 200px;
+  min-height: 100px;
+  max-height: 220px;
   overflow: hidden;
 }
 
@@ -56,6 +57,7 @@ body,
   min-width: 0;
   overflow-y: auto;
   border-right: 1px solid var(--border);
+  padding: 2px 0;
 }
 
 .layout-bottom-panel:last-child {
@@ -140,6 +142,22 @@ body,
   font-size: 12px;
   font-family: monospace;
   color: var(--text-dim);
+}
+
+.map-overlay__speed-toggle {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-family: monospace;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  border-bottom: 1px dashed var(--text-dim);
+}
+
+.map-overlay__speed-toggle:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 /* ── Gauge Panel ──────────────────────────────────────────── */
@@ -896,6 +914,10 @@ body,
   flex: 0 0 50px;
 }
 
+.sdr-controls__slider .sdr-controls__slider-header {
+  flex: 0 0 90px;
+}
+
 .sdr-controls__slider input[type="range"] {
   flex: 1;
   accent-color: var(--accent);
@@ -906,6 +928,39 @@ body,
   text-align: right;
   font-family: monospace;
   font-size: 11px;
+}
+
+.sdr-controls__slider-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 50px;
+}
+
+.sdr-controls__gain-mode {
+  font-size: 9px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sdr-controls__gain-mode:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
+}
+
+.sdr-controls__gain-mode--auto {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+.sdr-controls__gain-mode:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .sdr-controls__autotune-row {
@@ -1001,6 +1056,45 @@ body,
 }
 
 /* ── Transcription Log ───────────────────────────────────── */
+.transcription-log-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 80px;
+}
+
+.transcription-log__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.transcription-log__title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.transcription-log__clear-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.transcription-log__clear-btn:hover {
+  color: var(--red);
+  border-color: var(--red);
+}
+
 .transcription-log {
   flex: 1;
   min-height: 80px;
@@ -1163,6 +1257,22 @@ body,
   font-style: italic;
   text-align: center;
   padding: 16px 0;
+}
+
+.lap-timer__settings-link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-style: italic;
+  font-size: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lap-timer__settings-link:hover {
+  color: var(--text);
 }
 
 .lap-timer__current,

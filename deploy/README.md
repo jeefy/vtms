@@ -9,14 +9,13 @@ Ansible-driven provisioning for the VTMS field deployment. This directory contai
   ESP32 devices ──► │  car-pi                      │
    (WiFi "vtms")    │  - vtms-client (GPS/OBD)     │
    10.42.0.0/24     │  - vtms-ota (firmware server) │
-                    │  - watchtower                │
+                    │  - go2rtc (webcam)           │
                     └──────────┬───────────────────┘
                                │ Tailscale / LAN
                     ┌──────────▼───────────────────┐
                     │  base-pi                     │
                     │  - vtms-web (dashboard :3001) │
                     │  - vtms-sdr (radio ingest)   │
-                    │  - watchtower                │
                     │  - Chromium kiosk → :3001    │
                     └──────────────────────────────┘
 ```
@@ -94,7 +93,7 @@ Provisions the operations-post Pi:
 |---------|-------|---------|
 | `vtms-client` | `192.168.50.46:5000/vtms:latest` | GPS/OBD data collection, publishes to MQTT. Runs privileged with host network and `/dev` access. |
 | `vtms-ota` | `192.168.50.46:5000/vtms-ota:latest` | OTA firmware server for ESP32 devices on the hotspot. Listens on port 8266. |
-| `watchtower` | `containrrr/watchtower` | Auto-pulls new images every 120s from the registry. |
+| `go2rtc` | `alexxit/go2rtc:latest` | WebRTC camera streaming from `/dev/video0`. |
 
 ### base-pi
 
@@ -102,9 +101,8 @@ Provisions the operations-post Pi:
 |---------|-------|---------|
 | `vtms-web` | `192.168.50.46:5000/vtms-web:latest` | Web dashboard and API server on port 3001. |
 | `vtms-sdr` | `192.168.50.46:5000/vtms-sdr:latest` | SDR radio recording (default freq 462.5625 MHz). Runs privileged with USB device access. |
-| `watchtower` | `containrrr/watchtower` | Auto-pulls new images every 120s from the registry. |
 
-All services use `network_mode: host` (except watchtower) and are tagged for watchtower auto-update.
+All services use `network_mode: host`. Images are deployed automatically via Ansible after each push to `main` (see `.gitea/workflows/deploy.yml`).
 
 ## Network Topology
 
@@ -122,7 +120,7 @@ To build and push images from the development machine:
 make deploy-push
 ```
 
-Watchtower on each Pi polls the registry every 120 seconds and pulls updated images automatically.
+The Gitea Actions workflow (`.gitea/workflows/deploy.yml`) builds, pushes, and deploys images to the fleet automatically on every push to `main`.
 
 ## Important Variables
 

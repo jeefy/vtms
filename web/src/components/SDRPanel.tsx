@@ -16,6 +16,8 @@ interface SDRPanelProps {
   onPublish: (action: SDRControlAction, value: string | number | Record<string, unknown>) => void;
   /** WebSocket URL for audio streaming */
   audioWsUrl: string;
+  /** Callback to clear transcription log */
+  onClearTranscriptions?: () => void;
 }
 
 /**
@@ -30,6 +32,7 @@ export function SDRPanel({
   connectionStatus,
   onPublish,
   audioWsUrl,
+  onClearTranscriptions,
 }: SDRPanelProps) {
   const isActive = state.status === "recording" && connectionStatus === "connected";
   const isReconnecting = state.status === "reconnecting" && connectionStatus === "connected";
@@ -71,7 +74,7 @@ export function SDRPanel({
 
       <SDRAudioPlayer wsUrl={audioWsUrl} isActive={isActive} />
 
-      <TranscriptionLog lines={transcriptions} />
+      <TranscriptionLog lines={transcriptions} onClear={onClearTranscriptions} />
     </div>
   );
 }

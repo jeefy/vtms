@@ -1,9 +1,11 @@
 import type { MqttConnectionStatus, DtcEntry } from "../types/telemetry";
+import type { SDRStatus } from "../types/sdr";
 
 interface StatusBarProps {
   connectionStatus: MqttConnectionStatus;
   hasGpsFix: boolean;
   dtcs: DtcEntry[];
+  sdrStatus: SDRStatus;
   onOpenSettings: () => void;
 }
 
@@ -14,8 +16,16 @@ const statusIndicator: Record<MqttConnectionStatus, { color: string; label: stri
   error: { color: "#ef4444", label: "MQTT Error" },
 };
 
-export function StatusBar({ connectionStatus, hasGpsFix, dtcs, onOpenSettings }: StatusBarProps) {
+const sdrIndicator: Record<SDRStatus, { color: string; label: string }> = {
+  recording: { color: "#4ade80", label: "SDR Recording" },
+  reconnecting: { color: "#facc15", label: "SDR Reconnecting" },
+  stopped: { color: "#94a3b8", label: "SDR Stopped" },
+  offline: { color: "#64748b", label: "SDR Offline" },
+};
+
+export function StatusBar({ connectionStatus, hasGpsFix, dtcs, sdrStatus, onOpenSettings }: StatusBarProps) {
   const mqttStatus = statusIndicator[connectionStatus];
+  const sdrStat = sdrIndicator[sdrStatus];
 
   return (
     <div className="status-bar">
@@ -30,6 +40,10 @@ export function StatusBar({ connectionStatus, hasGpsFix, dtcs, onOpenSettings }:
             style={{ backgroundColor: hasGpsFix ? "#4ade80" : "#64748b" }}
           />
           {hasGpsFix ? "GPS Fix" : "No GPS"}
+        </span>
+        <span className="status-item">
+          <span className="status-dot" style={{ backgroundColor: sdrStat.color }} />
+          {sdrStat.label}
         </span>
       </div>
 

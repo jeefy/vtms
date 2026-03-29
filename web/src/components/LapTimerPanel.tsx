@@ -6,6 +6,8 @@ interface LapTimerPanelProps {
   onToggleActive: (active: boolean) => void;
   /** Whether a finish line is configured */
   hasFinishLine: boolean;
+  /** Open settings panel (used when no finish line is set) */
+  onOpenSettings?: () => void;
 }
 
 /** Format milliseconds as "M:SS.mmm" */
@@ -31,11 +33,23 @@ export function LapTimerPanel({
   onReset,
   onToggleActive,
   hasFinishLine,
+  onOpenSettings,
 }: LapTimerPanelProps) {
   if (!hasFinishLine) {
     return (
       <div className="lap-timer__panel">
-        <p className="lap-timer__no-line">Set finish line in Settings</p>
+        <p className="lap-timer__no-line">
+          {onOpenSettings ? (
+            <button
+              className="lap-timer__settings-link"
+              onClick={onOpenSettings}
+            >
+              Set finish line in Settings
+            </button>
+          ) : (
+            "Set finish line in Settings"
+          )}
+        </p>
       </div>
     );
   }
