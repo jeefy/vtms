@@ -1,5 +1,6 @@
 import type { GaugeZone } from "./telemetry";
 import type { FinishLine } from "./lap";
+import type { AlertRule } from "./alerts";
 
 export interface GaugeConfigEntry {
   id: string;
@@ -53,4 +54,6 @@ export interface AppConfig {
   calibration?: CalibrationEntry[];
   /** Optional finish-line for GPS lap timing */
   finishLine?: FinishLine | null;
+  /** Configurable alert rules for the telemetry alert engine */
+  alerts?: AlertRule[];
 }

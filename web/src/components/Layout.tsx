@@ -9,6 +9,7 @@ interface LayoutProps {
   lapTimer?: ReactNode;
   dtc?: ReactNode;
   firmware?: ReactNode;
+  alerts?: ReactNode;
 }
 
 export function Layout({
@@ -20,8 +21,9 @@ export function Layout({
   lapTimer,
   dtc,
   firmware,
+  alerts,
 }: LayoutProps) {
-  const hasBottomPanels = lapTimer || dtc || firmware;
+  const hasBottomPanels = lapTimer || dtc || firmware || alerts;
 
   return (
     <div className="layout">
@@ -46,6 +48,9 @@ export function Layout({
           )}
           {firmware && (
             <section className="layout-bottom-panel">{firmware}</section>
+          )}
+          {alerts && (
+            <section className="layout-bottom-panel">{alerts}</section>
           )}
         </footer>
       )}

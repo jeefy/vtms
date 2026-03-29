@@ -9,6 +9,8 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { LapTimerPanel } from "./components/LapTimerPanel";
 import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
+import { AlertPanel } from "./components/AlertPanel";
+import { AlertToast } from "./components/AlertToast";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
@@ -16,6 +18,7 @@ import { useSDR } from "./hooks/useSDR";
 import { useConfig } from "./hooks/useConfig";
 import { useLapTimer } from "./hooks/useLapTimer";
 import { useFirmware } from "./hooks/useFirmware";
+import { useAlerts } from "./hooks/useAlerts";
 import "./App.css";
 
 function AppContent() {
@@ -38,6 +41,10 @@ function AppContent() {
 
   // Firmware status — tracks device firmware hashes via MQTT
   const firmware = useFirmware(config.mqtt.topicPrefix);
+
+  // Alert engine — evaluates rules against live telemetry
+  const { alerts, toasts, acknowledgeAlert, dismissToast, clearAlerts } =
+    useAlerts(config.alerts ?? [], metrics);
 
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
 
@@ -124,7 +131,15 @@ function AppContent() {
             serverUrl={config.server.url}
           />
         }
+        alerts={
+          <AlertPanel
+            alerts={alerts}
+            onAcknowledge={acknowledgeAlert}
+            onClear={clearAlerts}
+          />
+        }
       />
+      <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
         <SettingsPanel
           config={config}

@@ -41,6 +41,25 @@ export interface CalibrationEntry {
   clampMax?: number;   // optional upper bound
 }
 
+export type AlertComparisonOp = "gt" | "lt" | "gte" | "lte";
+export type AlertSeverity = "info" | "warning" | "critical";
+
+export type AlertCondition =
+  | { type: "threshold"; op: AlertComparisonOp; value: number }
+  | { type: "rate"; op: "gt" | "lt"; perSecond: number }
+  | { type: "session_relative"; op: "gt" | "lt"; percent: number };
+
+export interface AlertRule {
+  id: string;
+  name: string;
+  metric: string;
+  enabled: boolean;
+  condition: AlertCondition;
+  severity: AlertSeverity;
+  cooldownMs: number;
+  message?: string;
+}
+
 export interface AppConfig {
   mqtt: { url: string; topicPrefix: string };
   camera: { whepUrl: string; mjpegUrl: string; mode: "webrtc" | "mjpeg" };
@@ -50,6 +69,7 @@ export interface AppConfig {
   gauges: GaugeConfigEntry[];
   calibration?: CalibrationEntry[];
   finishLine?: FinishLine | null;
+  alerts?: AlertRule[];
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -124,6 +144,45 @@ const DEFAULT_CONFIG: AppConfig = {
   ],
   calibration: [],
   finishLine: null,
+  alerts: [
+    {
+      id: "coolant_warn",
+      name: "Coolant Temp Warning",
+      metric: "COOLANT_TEMP",
+      enabled: true,
+      condition: { type: "threshold", op: "gt", value: 110 },
+      severity: "warning",
+      cooldownMs: 30000,
+    },
+    {
+      id: "coolant_crit",
+      name: "Coolant Temp Critical",
+      metric: "COOLANT_TEMP",
+      enabled: true,
+      condition: { type: "threshold", op: "gt", value: 120 },
+      severity: "critical",
+      cooldownMs: 15000,
+    },
+    {
+      id: "oil_temp_warn",
+      name: "Oil Temp Warning",
+      metric: "OIL_TEMP",
+      enabled: true,
+      condition: { type: "threshold", op: "gt", value: 130 },
+      severity: "warning",
+      cooldownMs: 30000,
+    },
+    {
+      id: "coolant_rising",
+      name: "Coolant Rising Fast",
+      metric: "COOLANT_TEMP",
+      enabled: true,
+      condition: { type: "rate", op: "gt", perSecond: 0.5 },
+      severity: "warning",
+      cooldownMs: 60000,
+      message: "Coolant temp rising rapidly",
+    },
+  ],
 };
 
 export async function loadConfig(): Promise<AppConfig> {
@@ -142,6 +201,7 @@ export async function loadConfig(): Promise<AppConfig> {
       gauges: parsed.gauges, // gauges is an array, take as-is from saved config
       calibration: parsed.calibration ?? defaults.calibration,
       finishLine: parsed.finishLine ?? defaults.finishLine,
+      alerts: parsed.alerts ?? defaults.alerts,
     };
   } catch {
     console.warn("Failed to load config, using defaults");
@@ -233,6 +293,28 @@ function validateConfig(config: unknown): asserts config is AppConfig {
         cal.clampMin >= cal.clampMax
       ) {
         throw new Error(`calibration "${cal.topic}": clampMin must be less than clampMax`);
+      }
+    }
+  }
+
+  // Alerts are optional
+  if (c.alerts !== undefined) {
+    if (!Array.isArray(c.alerts)) throw new Error("alerts must be an array");
+    for (const entry of c.alerts as unknown[]) {
+      if (typeof entry !== "object" || entry === null) throw new Error("Each alert must be an object");
+      const alert = entry as Record<string, unknown>;
+      if (typeof alert.id !== "string") throw new Error("alert.id must be a string");
+      if (typeof alert.name !== "string") throw new Error("alert.name must be a string");
+      if (typeof alert.metric !== "string") throw new Error("alert.metric must be a string");
+      if (typeof alert.enabled !== "boolean") throw new Error("alert.enabled must be a boolean");
+      if (typeof alert.severity !== "string" || !["info", "warning", "critical"].includes(alert.severity as string)) {
+        throw new Error("alert.severity must be 'info', 'warning', or 'critical'");
+      }
+      if (typeof alert.cooldownMs !== "number") throw new Error("alert.cooldownMs must be a number");
+      if (typeof alert.condition !== "object" || alert.condition === null) throw new Error("alert.condition must be an object");
+      const cond = alert.condition as Record<string, unknown>;
+      if (!["threshold", "rate", "session_relative"].includes(cond.type as string)) {
+        throw new Error("alert.condition.type must be 'threshold', 'rate', or 'session_relative'");
       }
     }
   }
