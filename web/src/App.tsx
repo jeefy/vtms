@@ -301,6 +301,9 @@ function AppContent() {
           onSave={saveConfig}
           onReset={resetToDefaults}
           onClose={() => setSettingsOpen(false)}
+          drivers={drivers.drivers}
+          onCreateDriver={drivers.createDriver}
+          onDeleteDriver={drivers.deleteDriver}
         />
       )}
       {sessionModalOpen && (

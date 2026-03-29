@@ -1,5 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import type { AppConfig, CalibrationEntry, CameraConfig, GaugeConfigEntry, MqttConfig, SDRConfig } from "../types/config";
+import type { Driver } from "../types/session";
+import { DriverManager } from "./DriverManager";
 
 /**
  * Validate that a parsed JSON value has the shape of an AppConfig.
@@ -66,14 +68,17 @@ interface SettingsPanelProps {
   onSave: (config: AppConfig) => Promise<{ ok: boolean; error?: string }>;
   onReset: () => Promise<{ ok: boolean; error?: string; config?: AppConfig }>;
   onClose: () => void;
+  drivers: Driver[];
+  onCreateDriver: (name: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteDriver: (id: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPanelProps) {
+export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCreateDriver, onDeleteDriver }: SettingsPanelProps) {
   const [draft, setDraft] = useState<AppConfig>(structuredClone(config));
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"connection" | "gauges" | "calibration" | "finishLine">("connection");
+  const [activeTab, setActiveTab] = useState<"connection" | "gauges" | "calibration" | "finishLine" | "drivers">("connection");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = useCallback(() => {
@@ -333,6 +338,12 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
             onClick={() => setActiveTab("finishLine")}
           >
             Finish Line
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "drivers" ? "active" : ""}`}
+            onClick={() => setActiveTab("drivers")}
+          >
+            Drivers
           </button>
         </div>
 
@@ -710,6 +721,20 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
                   + Set Finish Line
                 </button>
               )}
+            </div>
+          )}
+
+          {activeTab === "drivers" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Manage the drivers for your team. Drivers are used for session
+                tracking and event weekend planning.
+              </p>
+              <DriverManager
+                drivers={drivers}
+                onCreateDriver={onCreateDriver}
+                onDeleteDriver={onDeleteDriver}
+              />
             </div>
           )}
         </div>
