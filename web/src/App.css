@@ -3040,3 +3040,228 @@ body,
   background: var(--accent);
   color: #fff;
 }
+
+/* ── Strategy Panel ────────────────────────────────── */
+
+.strategy-panel {
+  background: #1a1a2e;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  min-width: 280px;
+}
+
+.strategy-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.strategy-panel__title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strategy-panel__pit-badge {
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  animation: pit-pulse 1s ease-in-out infinite;
+}
+
+@keyframes pit-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.strategy-panel__race-clock {
+  font-family: monospace;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.strategy-panel__config-btn,
+.strategy-panel__reset-btn {
+  background: #334155;
+  border: none;
+  color: #e2e8f0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.strategy-panel__config-btn:hover,
+.strategy-panel__reset-btn:hover {
+  background: #475569;
+}
+
+.strategy-panel__config {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: #0f172a;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.strategy-panel__config label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.strategy-panel__config input {
+  width: 60px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.strategy-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.strategy-panel__pit-window {
+  border-left: 4px solid;
+  padding: 4px 8px;
+  background: #0f172a;
+  border-radius: 0 4px 4px 0;
+}
+
+.strategy-panel__pit-status {
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.strategy-panel__pit-rec {
+  font-size: 0.75rem;
+  color: #cbd5e1;
+}
+
+.strategy-panel__fuel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.strategy-panel__fuel-level {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.strategy-panel__label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.strategy-panel__value {
+  font-family: monospace;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.strategy-panel__source {
+  font-size: 0.65rem;
+  color: #64748b;
+}
+
+.strategy-panel__fuel-stats {
+  display: flex;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.strategy-panel__fuel-entry {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.strategy-panel__fuel-entry input {
+  flex: 1;
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.strategy-panel__fuel-entry button {
+  background: #334155;
+  border: none;
+  color: #e2e8f0;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.strategy-panel__fuel-entry button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.strategy-panel__start {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.strategy-panel__start-btn {
+  background: #22c55e;
+  border: none;
+  color: #000;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.strategy-panel__start-btn:hover {
+  background: #16a34a;
+}
+
+.strategy-panel__stint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.strategy-panel__deg {
+  font-family: monospace;
+  color: #fbbf24;
+}
+
+.strategy-panel__summary {
+  display: flex;
+  gap: 12px;
+  font-size: 0.7rem;
+  color: #64748b;
+  border-top: 1px solid #1e293b;
+  padding-top: 4px;
+}

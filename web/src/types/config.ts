@@ -1,6 +1,7 @@
 import type { GaugeZone } from "./telemetry";
 import type { FinishLine } from "./lap";
 import type { AlertRule } from "./alerts";
+import type { StrategyConfig } from "./strategy";
 
 export interface GaugeConfigEntry {
   id: string;
@@ -56,4 +57,6 @@ export interface AppConfig {
   finishLine?: FinishLine | null;
   /** Configurable alert rules for the telemetry alert engine */
   alerts?: AlertRule[];
+  /** Optional race strategy configuration overrides */
+  strategy?: Partial<StrategyConfig>;
 }

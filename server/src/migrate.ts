@@ -72,6 +72,37 @@ CREATE TABLE IF NOT EXISTS sectors (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sectors_session ON sectors(session_id);
+
+CREATE TABLE IF NOT EXISTS stints (
+  id BIGSERIAL PRIMARY KEY,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  stint_number INTEGER NOT NULL,
+  driver_id BIGINT REFERENCES drivers(id),
+  start_time TIMESTAMPTZ NOT NULL,
+  end_time TIMESTAMPTZ,
+  start_lap INTEGER,
+  end_lap INTEGER,
+  start_fuel REAL,
+  end_fuel REAL,
+  degradation_slope REAL,
+  degradation_r_squared REAL,
+  degradation_baseline REAL,
+  UNIQUE(session_id, stint_number)
+);
+
+CREATE TABLE IF NOT EXISTS pit_stops (
+  id BIGSERIAL PRIMARY KEY,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  in_time TIMESTAMPTZ NOT NULL,
+  out_time TIMESTAMPTZ,
+  duration_ms INTEGER,
+  fuel_added REAL,
+  tires_changed BOOLEAN NOT NULL DEFAULT false,
+  next_driver_id BIGINT REFERENCES drivers(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_stints_session ON stints(session_id);
+CREATE INDEX IF NOT EXISTS idx_pit_stops_session ON pit_stops(session_id);
 `;
 
 export async function runMigrations(): Promise<void> {

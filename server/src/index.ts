@@ -12,6 +12,7 @@ import { sessionRouter } from "./session-api.js";
 import { createSamplesRouter } from "./samples-api.js";
 import { reportRouter } from "./report-api.js";
 import { createSectorRouter } from "./sector-api.js";
+import { createStrategyRouter } from "./strategy-api.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -95,6 +96,7 @@ app.use("/api/drivers", driverRouter);
 app.use("/api/sessions", sessionRouter);
 app.use("/api/sessions/:id/samples", createSamplesRouter());
 app.use("/api/sessions/:id/sectors", createSectorRouter());
+app.use("/api/sessions/:id", createStrategyRouter());
 app.use("/api/sessions", reportRouter);
 
 app.post("/api/migrate", async (_req, res) => {

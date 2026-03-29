@@ -15,6 +15,7 @@ import { SessionPanel } from "./components/SessionPanel";
 import { SessionModal } from "./components/SessionModal";
 import { SessionCompare } from "./components/SessionCompare";
 import { AnalysisView } from "./components/analysis/AnalysisView";
+import { StrategyPanel } from "./components/StrategyPanel";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
@@ -26,6 +27,7 @@ import { useAlerts } from "./hooks/useAlerts";
 import { useDrivers } from "./hooks/useDrivers";
 import { useSession } from "./hooks/useSession";
 import { useTelemetrySampler } from "./hooks/useTelemetrySampler";
+import { useStrategy } from "./hooks/useStrategy";
 import type { Lap } from "./types/lap";
 import type { SessionComparison } from "./types/session";
 import "./App.css";
@@ -86,6 +88,16 @@ function AppContent() {
     session.activeSession?.id ?? null,
     null, // lap ID linking TBD — requires lap persistence to return IDs
     sampleChannels,
+  );
+
+  // Strategy engine — fuel tracking, pit detection, pit window simulation
+  const strategy = useStrategy(
+    metrics,
+    gps,
+    lapTimer.laps,
+    session.activeSession?.id ?? null,
+    session.activeSession?.driver_id ?? null,
+    session.activeSession?.driver_name ?? null,
   );
 
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
@@ -214,6 +226,15 @@ function AppContent() {
             onFetchDetail={session.fetchSessionDetail}
             onSaveSetup={session.saveSetup}
             onViewReport={(id) => setAnalysisSessionId(id)}
+          />
+        }
+        strategy={
+          <StrategyPanel
+            state={strategy}
+            onStartRace={strategy.startRace}
+            onReset={strategy.reset}
+            onAddFuel={strategy.addManualFuel}
+            onUpdateConfig={strategy.updateConfig}
           />
         }
       />
