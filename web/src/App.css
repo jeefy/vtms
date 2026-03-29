@@ -1839,3 +1839,656 @@ body,
     transform: translateX(0);
   }
 }
+
+/* ── Session Panel ────────────────────────────────────── */
+
+.session-panel {
+  font-size: 0.85rem;
+}
+
+.session-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.session-panel-header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.session-panel-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.session-new-btn,
+.session-end-btn {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.session-end-btn {
+  border-color: #c44;
+  color: #f88;
+}
+
+.session-compare-toggle {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.session-compare-toggle.active {
+  background: #446;
+  border-color: #88f;
+}
+
+.session-active-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.5rem;
+  margin-bottom: 0.4rem;
+  border-radius: 4px;
+  background: rgba(40, 120, 40, 0.15);
+  border: 1px solid rgba(80, 200, 80, 0.3);
+  font-size: 0.82rem;
+}
+
+.session-active-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4c4;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.session-active-driver {
+  opacity: 0.7;
+  margin-left: auto;
+}
+
+.session-compare-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.3rem 0.5rem;
+  margin-bottom: 0.4rem;
+  background: rgba(60, 60, 120, 0.2);
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+
+.session-compare-bar button {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+}
+
+.session-compare-bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.session-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--border, #333);
+  cursor: pointer;
+}
+
+.session-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.session-item-active {
+  border-left: 3px solid #4c4;
+}
+
+.session-item-selected {
+  background: rgba(60, 60, 120, 0.15);
+}
+
+.session-item-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.session-item-label {
+  font-weight: 600;
+}
+
+.session-item-date,
+.session-item-driver,
+.session-item-laps {
+  opacity: 0.7;
+  font-size: 0.78rem;
+}
+
+.session-delete-btn {
+  background: none;
+  border: none;
+  color: #a66;
+  cursor: pointer;
+  padding: 0 0.3rem;
+  font-size: 0.9rem;
+}
+
+.session-list-empty {
+  padding: 0.5rem;
+  opacity: 0.5;
+  text-align: center;
+}
+
+.session-detail {
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border, #444);
+  padding-top: 0.5rem;
+}
+
+.session-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.session-detail-header h4 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.session-detail-header button {
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.session-detail-notes {
+  opacity: 0.7;
+  font-size: 0.8rem;
+  margin: 0.3rem 0;
+}
+
+.session-detail-laps {
+  margin-top: 0.5rem;
+}
+
+.session-detail-laps h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+}
+
+.session-detail-laps table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.session-detail-laps th,
+.session-detail-laps td {
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border, #333);
+}
+
+.session-detail-loading {
+  padding: 0.5rem;
+  text-align: center;
+  opacity: 0.5;
+}
+
+.lap-delta-fast {
+  color: #4c4;
+}
+
+.lap-delta-slow {
+  color: #c44;
+}
+
+/* ── Session Modal ────────────────────────────────────── */
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.session-modal {
+  background: var(--bg-primary, #1a1a1a);
+  border: 1px solid var(--border, #555);
+  border-radius: 8px;
+  padding: 1.2rem;
+  width: min(400px, 90vw);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.session-modal h2 {
+  margin: 0 0 0.8rem;
+  font-size: 1.1rem;
+}
+
+.session-modal-error {
+  color: #f88;
+  font-size: 0.82rem;
+  margin-bottom: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  background: rgba(255, 50, 50, 0.1);
+  border-radius: 4px;
+}
+
+.session-modal-field {
+  margin-bottom: 0.7rem;
+}
+
+.session-modal-field label {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 0.2rem;
+  opacity: 0.7;
+}
+
+.session-modal-field input,
+.session-modal-field select,
+.session-modal-field textarea {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.85rem;
+  box-sizing: border-box;
+}
+
+.session-modal-presets {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.3rem;
+}
+
+.session-modal-preset {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.session-modal-preset.active {
+  background: #446;
+  border-color: #88f;
+}
+
+.session-modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.session-modal-actions button {
+  flex: 1;
+  padding: 0.4rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.session-modal-actions button[type="submit"] {
+  background: #335;
+  border-color: #88f;
+}
+
+.session-modal-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── Setup Sheet ──────────────────────────────────────── */
+
+.setup-sheet {
+  margin-top: 0.5rem;
+}
+
+.setup-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.setup-sheet-header h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  flex: 1;
+}
+
+.setup-sheet-toggle {
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+
+.setup-sheet-header button {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.setup-sheet-error {
+  color: #f88;
+  font-size: 0.8rem;
+  margin-bottom: 0.4rem;
+}
+
+.setup-sheet-category {
+  margin-bottom: 0.4rem;
+}
+
+.setup-sheet-category summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 0.2rem 0;
+}
+
+.setup-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.setup-sheet-table th,
+.setup-sheet-table td {
+  padding: 0.15rem 0.3rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border, #333);
+}
+
+.setup-sheet-table input {
+  width: 100%;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--border, #444);
+  border-radius: 3px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  font-size: 0.8rem;
+  box-sizing: border-box;
+}
+
+.setup-unit {
+  opacity: 0.6;
+  font-size: 0.75rem;
+}
+
+.setup-changed td {
+  background: rgba(200, 200, 50, 0.08);
+}
+
+.setup-remove-btn {
+  background: none;
+  border: none;
+  color: #a66;
+  cursor: pointer;
+  padding: 0 0.2rem;
+}
+
+.setup-sheet-empty {
+  opacity: 0.5;
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 0.5rem;
+}
+
+.setup-sheet-add {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.setup-sheet-add select,
+.setup-sheet-add input {
+  padding: 0.2rem 0.3rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 3px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  font-size: 0.78rem;
+}
+
+.setup-sheet-add select {
+  width: 100px;
+}
+
+.setup-sheet-add input {
+  flex: 1;
+  min-width: 60px;
+}
+
+.setup-sheet-add button {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 3px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.setup-sheet-add button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── Driver Manager ───────────────────────────────────── */
+
+.driver-manager {
+  margin-top: 0.5rem;
+}
+
+.driver-manager h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+}
+
+.driver-manager-error {
+  color: #f88;
+  font-size: 0.8rem;
+  margin-bottom: 0.3rem;
+}
+
+.driver-manager-form {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.driver-manager-form input {
+  flex: 1;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  font-size: 0.82rem;
+}
+
+.driver-manager-form button {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.driver-manager-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.driver-manager-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--border, #333);
+  font-size: 0.82rem;
+}
+
+.driver-manager-delete {
+  background: none;
+  border: none;
+  color: #a66;
+  cursor: pointer;
+  padding: 0 0.3rem;
+}
+
+.driver-manager-empty {
+  opacity: 0.5;
+  text-align: center;
+  padding: 0.3rem;
+}
+
+/* ── Session Compare ──────────────────────────────────── */
+
+.session-compare {
+  background: var(--bg-primary, #1a1a1a);
+  border: 1px solid var(--border, #555);
+  border-radius: 8px;
+  padding: 1.2rem;
+  width: min(600px, 95vw);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.session-compare-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.8rem;
+}
+
+.session-compare-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.session-compare-header button {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 4px;
+  background: var(--bg-secondary, #2a2a2a);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.session-compare-warning {
+  padding: 0.4rem 0.6rem;
+  margin-bottom: 0.6rem;
+  background: rgba(200, 150, 50, 0.15);
+  border: 1px solid rgba(200, 150, 50, 0.3);
+  border-radius: 4px;
+  font-size: 0.82rem;
+  color: #eb8;
+}
+
+.session-compare-section {
+  margin-bottom: 0.8rem;
+}
+
+.session-compare-section h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.session-compare-stats,
+.session-compare-diff {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.session-compare-stats th,
+.session-compare-stats td,
+.session-compare-diff th,
+.session-compare-diff td {
+  padding: 0.25rem 0.4rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border, #333);
+}
+
+.session-compare-stats th,
+.session-compare-diff th {
+  opacity: 0.7;
+  font-weight: 600;
+}
+
+.setup-diff-missing {
+  opacity: 0.4;
+  font-style: italic;
+}

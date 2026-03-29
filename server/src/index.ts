@@ -6,6 +6,9 @@ import mqtt from "mqtt";
 import { WebSocketServer, WebSocket } from "ws";
 import { loadConfig, saveConfig, getDefaultConfig } from "./config-store.js";
 import { telemetryRouter } from "./telemetry-api.js";
+import { runMigrations } from "./migrate.js";
+import { driverRouter } from "./driver-api.js";
+import { sessionRouter } from "./session-api.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -85,6 +88,17 @@ app.get("/api/config/defaults", (_req, res) => {
 });
 
 app.use("/api/telemetry", telemetryRouter);
+app.use("/api/drivers", driverRouter);
+app.use("/api/sessions", sessionRouter);
+
+app.post("/api/migrate", async (_req, res) => {
+  try {
+    await runMigrations();
+    res.json({ status: "ok" });
+  } catch (err) {
+    res.status(500).json({ error: "Migration failed", detail: String(err) });
+  }
+});
 
 // ── OTA proxy routes ─────────────────────────────────
 
@@ -213,9 +227,16 @@ if (existsSync(publicDir)) {
 
 // ── Start server ──────────────────────────────────────
 
-const server = app.listen(PORT, HOST, () => {
-  console.log(`VTMS server listening on http://${HOST}:${PORT}`);
-});
+(async () => {
+  try {
+    await runMigrations();
+  } catch (err) {
+    console.warn("[startup] Migration failed (DB may be unavailable):", err);
+  }
+
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`VTMS server listening on http://${HOST}:${PORT}`);
+  });
 
 // ── MQTT WebSocket proxy ─────────────────────────────
 // Proxies browser MQTT-over-WebSocket connections to the real MQTT broker,
@@ -313,3 +334,5 @@ process.on("uncaughtException", (err) => {
   console.error("Uncaught exception:", err);
   process.exit(1);
 });
+
+})();

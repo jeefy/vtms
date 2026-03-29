@@ -10,6 +10,15 @@ export interface FinishLine {
   p2: GpsCoord;
 }
 
+/** GPS trace point recorded during a lap */
+export interface LapGpsTracePoint {
+  lat: number;
+  lng: number;
+  alt: number | null;
+  speed: number | null;
+  ts: number;
+}
+
 /** A completed lap */
 export interface Lap {
   /** Lap number (1-indexed) */
@@ -22,6 +31,8 @@ export interface Lap {
   endTime: number;
   /** Delta from best lap in ms (positive = slower, negative = faster) */
   delta: number | null;
+  /** GPS trace points recorded during this lap (if GPS was available) */
+  gpsTrace?: LapGpsTracePoint[];
 }
 
 /** Lap timer state */

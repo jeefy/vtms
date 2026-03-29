@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { GpsData } from "../types/telemetry";
-import type { GpsCoord, FinishLine, Lap, LapTimerState } from "../types/lap";
+import type { GpsCoord, FinishLine, Lap, LapTimerState, LapGpsTracePoint } from "../types/lap";
 
 /** Minimum time between crossing detections (ms) to prevent GPS noise triggers */
 const MIN_LAP_MS = 10_000;
@@ -67,7 +67,11 @@ export function segmentsIntersect(
  * segment using 2D line-segment intersection. Maintains lap history,
  * best lap, and current-lap elapsed time.
  */
-export function useLapTimer(gps: GpsData, finishLine: FinishLine | null) {
+export function useLapTimer(
+  gps: GpsData,
+  finishLine: FinishLine | null,
+  onLapComplete?: (lap: Lap) => void,
+) {
   const [active, setActive] = useState(false);
   const [currentLapNumber, setCurrentLapNumber] = useState(0);
   const [currentLapTime, setCurrentLapTime] = useState(0);
@@ -79,6 +83,9 @@ export function useLapTimer(gps: GpsData, finishLine: FinishLine | null) {
   const lapStartRef = useRef<number>(0);
   const lastCrossingRef = useRef<number>(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const traceRef = useRef<LapGpsTracePoint[]>([]);
+  const onLapCompleteRef = useRef(onLapComplete);
+  onLapCompleteRef.current = onLapComplete;
 
   // Tick the current lap timer display
   useEffect(() => {
@@ -112,6 +119,17 @@ export function useLapTimer(gps: GpsData, finishLine: FinishLine | null) {
     const prev = prevPosRef.current;
     prevPosRef.current = cur;
 
+    // Buffer GPS trace point while a lap is in progress
+    if (currentLapNumber > 0) {
+      traceRef.current.push({
+        lat: gps.latitude,
+        lng: gps.longitude,
+        alt: gps.altitude ?? null,
+        speed: gps.speed ?? null,
+        ts: Date.now(),
+      });
+    }
+
     if (prev === null) return;
 
     const crossed = segmentsIntersect(prev, cur, finishLine.p1, finishLine.p2);
@@ -128,6 +146,7 @@ export function useLapTimer(gps: GpsData, finishLine: FinishLine | null) {
       lapStartRef.current = now;
       setCurrentLapNumber(1);
       setCurrentLapTime(0);
+      traceRef.current = [];
     } else {
       // Completed a lap
       const duration = now - lapStartRef.current;
@@ -141,6 +160,7 @@ export function useLapTimer(gps: GpsData, finishLine: FinishLine | null) {
         startTime: lapStartRef.current,
         endTime: now,
         delta,
+        gpsTrace: traceRef.current.length > 0 ? [...traceRef.current] : undefined,
       };
 
       setLaps((prev) => [...prev, lap]);
@@ -149,6 +169,10 @@ export function useLapTimer(gps: GpsData, finishLine: FinishLine | null) {
       setCurrentLapNumber((n) => n + 1);
       lapStartRef.current = now;
       setCurrentLapTime(0);
+      traceRef.current = [];
+
+      // Notify caller of completed lap (for persistence)
+      onLapCompleteRef.current?.(lap);
     }
   }, [gps, active, finishLine, currentLapNumber, bestLapTime]);
 
@@ -161,6 +185,7 @@ export function useLapTimer(gps: GpsData, finishLine: FinishLine | null) {
     prevPosRef.current = null;
     lapStartRef.current = 0;
     lastCrossingRef.current = 0;
+    traceRef.current = [];
   }, []);
 
   const state: LapTimerState = {

@@ -1,0 +1,58 @@
+import { pool } from "./db.js";
+
+const MIGRATIONS = `
+CREATE TABLE IF NOT EXISTS drivers (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(255) NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id BIGSERIAL PRIMARY KEY,
+  label VARCHAR(255) NOT NULL,
+  driver_id BIGINT REFERENCES drivers(id),
+  session_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  started_at TIMESTAMPTZ,
+  ended_at TIMESTAMPTZ,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS setup_entries (
+  id BIGSERIAL PRIMARY KEY,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  category VARCHAR(100) NOT NULL,
+  parameter VARCHAR(255) NOT NULL,
+  value VARCHAR(255) NOT NULL,
+  unit VARCHAR(50),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(session_id, category, parameter)
+);
+
+CREATE TABLE IF NOT EXISTS laps (
+  id BIGSERIAL PRIMARY KEY,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  lap_number INTEGER NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  start_time TIMESTAMPTZ NOT NULL,
+  end_time TIMESTAMPTZ NOT NULL,
+  delta_ms INTEGER,
+  gps_trace JSONB,
+  UNIQUE(session_id, lap_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_date ON sessions(session_date DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_driver ON sessions(driver_id);
+CREATE INDEX IF NOT EXISTS idx_laps_session ON laps(session_id);
+CREATE INDEX IF NOT EXISTS idx_setup_entries_session ON setup_entries(session_id);
+`;
+
+export async function runMigrations(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query(MIGRATIONS);
+    console.log("[migrate] Schema migrations complete");
+  } finally {
+    client.release();
+  }
+}

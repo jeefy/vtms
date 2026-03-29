@@ -11,6 +11,9 @@ import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
 import { AlertPanel } from "./components/AlertPanel";
 import { AlertToast } from "./components/AlertToast";
+import { SessionPanel } from "./components/SessionPanel";
+import { SessionModal } from "./components/SessionModal";
+import { SessionCompare } from "./components/SessionCompare";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
@@ -19,11 +22,17 @@ import { useConfig } from "./hooks/useConfig";
 import { useLapTimer } from "./hooks/useLapTimer";
 import { useFirmware } from "./hooks/useFirmware";
 import { useAlerts } from "./hooks/useAlerts";
+import { useDrivers } from "./hooks/useDrivers";
+import { useSession } from "./hooks/useSession";
+import type { Lap } from "./types/lap";
+import type { SessionComparison } from "./types/session";
 import "./App.css";
 
 function AppContent() {
   const { config, loading, saveConfig, resetToDefaults } = useConfig();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sessionModalOpen, setSessionModalOpen] = useState(false);
+  const [comparison, setComparison] = useState<SessionComparison | null>(null);
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
@@ -35,9 +44,28 @@ function AppContent() {
   );
   const sdr = useSDR(config.mqtt.topicPrefix);
 
+  // Drivers and sessions
+  const drivers = useDrivers();
+  const session = useSession();
+
   // Lap timer — driven by live GPS + optional finish line from config
+  // On lap completion, persist to the active session if one exists
   const finishLine = config.finishLine ?? null;
-  const lapTimer = useLapTimer(gps, finishLine);
+  const handleLapComplete = useCallback(
+    (lap: Lap) => {
+      if (!session.activeSession) return;
+      session.persistLap(session.activeSession.id, {
+        lapNumber: lap.number,
+        durationMs: lap.duration,
+        startTime: new Date(lap.startTime).toISOString(),
+        endTime: new Date(lap.endTime).toISOString(),
+        deltaMs: lap.delta,
+        gpsTrace: lap.gpsTrace ?? null,
+      });
+    },
+    [session],
+  );
+  const lapTimer = useLapTimer(gps, finishLine, handleLapComplete);
 
   // Firmware status — tracks device firmware hashes via MQTT
   const firmware = useFirmware(config.mqtt.topicPrefix);
@@ -52,6 +80,16 @@ function AppContent() {
   const handleClearDtcs = useCallback(() => {
     publish(`${config.mqtt.topicPrefix}DTC/clear`, "1");
   }, [publish, config.mqtt.topicPrefix]);
+
+  const handleCompare = useCallback(
+    async (idA: number, idB: number) => {
+      const result = await session.compareSession(idA, idB);
+      if (result.ok) {
+        setComparison(result.comparison);
+      }
+    },
+    [session],
+  );
 
   return (
     <>
@@ -138,6 +176,18 @@ function AppContent() {
             onClear={clearAlerts}
           />
         }
+        sessions={
+          <SessionPanel
+            sessions={session.sessions}
+            activeSession={session.activeSession}
+            onNewSession={() => setSessionModalOpen(true)}
+            onEndSession={session.endSession}
+            onDeleteSession={session.deleteSession}
+            onCompare={handleCompare}
+            onFetchDetail={session.fetchSessionDetail}
+            onSaveSetup={session.saveSetup}
+          />
+        }
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
@@ -146,6 +196,20 @@ function AppContent() {
           onSave={saveConfig}
           onReset={resetToDefaults}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {sessionModalOpen && (
+        <SessionModal
+          drivers={drivers.drivers}
+          sessions={session.sessions}
+          onSave={session.createSession}
+          onClose={() => setSessionModalOpen(false)}
+        />
+      )}
+      {comparison && (
+        <SessionCompare
+          comparison={comparison}
+          onClose={() => setComparison(null)}
         />
       )}
     </>
