@@ -7,6 +7,7 @@ interface StatusBarProps {
   dtcs: DtcEntry[];
   sdrStatus: SDRStatus;
   onOpenSettings: () => void;
+  onPitBoard: () => void;
 }
 
 const statusIndicator: Record<MqttConnectionStatus, { color: string; label: string }> = {
@@ -23,7 +24,7 @@ const sdrIndicator: Record<SDRStatus, { color: string; label: string }> = {
   offline: { color: "#64748b", label: "SDR Offline" },
 };
 
-export function StatusBar({ connectionStatus, hasGpsFix, dtcs, sdrStatus, onOpenSettings }: StatusBarProps) {
+export function StatusBar({ connectionStatus, hasGpsFix, dtcs, sdrStatus, onOpenSettings, onPitBoard }: StatusBarProps) {
   const mqttStatus = statusIndicator[connectionStatus];
   const sdrStat = sdrIndicator[sdrStatus];
 
@@ -59,6 +60,9 @@ export function StatusBar({ connectionStatus, hasGpsFix, dtcs, sdrStatus, onOpen
             {dtcs.map((d) => d.code).join(", ")}
           </span>
         )}
+        <button className="settings-gear-btn" onClick={onPitBoard} aria-label="Pit board mode" title="Pit Board">
+          &#9632;
+        </button>
         <button className="settings-gear-btn" onClick={onOpenSettings} aria-label="Open settings" title="Settings">
           &#9881;
         </button>

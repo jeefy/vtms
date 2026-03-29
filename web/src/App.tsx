@@ -16,6 +16,7 @@ import { SessionModal } from "./components/SessionModal";
 import { SessionCompare } from "./components/SessionCompare";
 import { AnalysisView } from "./components/analysis/AnalysisView";
 import { StrategyPanel } from "./components/StrategyPanel";
+import { PitBoardView } from "./components/PitBoardView";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
@@ -38,6 +39,10 @@ function AppContent() {
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [comparison, setComparison] = useState<SessionComparison | null>(null);
   const [analysisSessionId, setAnalysisSessionId] = useState<number | null>(null);
+  const [pitBoardMode, setPitBoardMode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("pitboard") === "1";
+  });
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
@@ -130,6 +135,25 @@ function AppContent() {
     );
   }
 
+  // If viewing pit board, show full-viewport PitBoardView
+  if (pitBoardMode) {
+    return (
+      <>
+        <PitBoardView
+          lapTimer={{
+            currentLapNumber: lapTimer.currentLapNumber,
+            currentLapTime: lapTimer.currentLapTime,
+            laps: lapTimer.laps,
+          }}
+          strategy={strategy}
+          alerts={alerts}
+          onExit={() => setPitBoardMode(false)}
+        />
+        <AlertToast toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
   return (
     <>
       <Layout
@@ -140,6 +164,7 @@ function AppContent() {
             dtcs={dtcs}
             sdrStatus={sdr.status}
             onOpenSettings={() => setSettingsOpen(true)}
+            onPitBoard={() => setPitBoardMode(true)}
           />
         }
         camera={
