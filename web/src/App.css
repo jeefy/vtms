@@ -2492,3 +2492,551 @@ body,
   opacity: 0.4;
   font-style: italic;
 }
+
+/* ── Analysis View ───────────────────────────────────────── */
+
+.analysis-view {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.analysis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.analysis-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.analysis-driver {
+  font-weight: 400;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.analysis-close-btn {
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.analysis-close-btn:hover {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+
+.analysis-tabs {
+  display: flex;
+  gap: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.analysis-tab {
+  flex: 1;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.analysis-tab:hover {
+  color: var(--text);
+}
+
+.analysis-tab-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.analysis-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+.analysis-loading,
+.analysis-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.analysis-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  color: var(--red);
+  font-size: 14px;
+}
+
+.analysis-error button {
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.analysis-error button:hover {
+  color: var(--text);
+}
+
+/* ── Lap Summary Tab ─────────────────────────────────────── */
+
+.lap-summary-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.summary-stats {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 100px;
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: monospace;
+  color: var(--text);
+}
+
+.lap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lap-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.lap-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.lap-table .lap-time {
+  font-family: monospace;
+  font-weight: 600;
+}
+
+.lap-row-best {
+  background: rgba(74, 222, 128, 0.08);
+}
+
+.lap-row-best .lap-time {
+  color: var(--green);
+}
+
+.lap-delta-fast {
+  color: var(--green);
+  font-family: monospace;
+}
+
+.lap-delta-slow {
+  color: var(--red);
+  font-family: monospace;
+}
+
+.sector-time {
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* ── Telemetry Tab ───────────────────────────────────────── */
+
+.telemetry-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.telemetry-controls {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.channel-selector,
+.lap-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.selector-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.selector-label:hover {
+  color: var(--text);
+}
+
+.selector-label input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+.telemetry-chart {
+  min-height: 400px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.telemetry-empty {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 40px 0;
+  font-size: 14px;
+}
+
+/* ── Track Map Tab ───────────────────────────────────────── */
+
+.track-map-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.track-lap-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.track-canvas-container {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.track-canvas-container canvas {
+  display: block;
+  width: 100%;
+}
+
+/* ── Sector Tab ──────────────────────────────────────────── */
+
+.sector-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sector-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 0;
+  color: var(--text-dim);
+}
+
+.sector-empty button {
+  padding: 8px 20px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sector-empty button:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+
+.sector-empty button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sector-error {
+  color: var(--red);
+  font-size: 12px;
+}
+
+.sector-legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.sector-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sector-color-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.sector-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sector-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sector-bar-label {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: monospace;
+  color: var(--text-dim);
+  min-width: 32px;
+  text-align: right;
+}
+
+.sector-bar-track {
+  flex: 1;
+  display: flex;
+  height: 20px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sector-bar-segment {
+  height: 100%;
+  transition: opacity 0.15s;
+}
+
+.sector-bar-segment:hover {
+  opacity: 1 !important;
+}
+
+.sector-bar-total {
+  font-size: 12px;
+  font-family: monospace;
+  color: var(--text-dim);
+  min-width: 80px;
+  text-align: left;
+}
+
+.sector-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sector-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.sector-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-family: monospace;
+}
+
+.sector-best {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.sector-recompute {
+  align-self: flex-start;
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sector-recompute:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.sector-recompute:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── Trend Tab ───────────────────────────────────────────── */
+
+.trend-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.trend-chart {
+  min-height: 350px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.trend-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.trend-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.trend-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-family: monospace;
+}
+
+.trend-loading,
+.trend-empty {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 40px 0;
+  font-size: 14px;
+}
+
+.trend-error {
+  text-align: center;
+  color: var(--red);
+  padding: 20px 0;
+  font-size: 14px;
+}
+
+/* ── Session Panel: Report Button ────────────────────────── */
+
+.session-report-btn {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.session-report-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}

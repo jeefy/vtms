@@ -14,6 +14,7 @@ import { AlertToast } from "./components/AlertToast";
 import { SessionPanel } from "./components/SessionPanel";
 import { SessionModal } from "./components/SessionModal";
 import { SessionCompare } from "./components/SessionCompare";
+import { AnalysisView } from "./components/analysis/AnalysisView";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
@@ -24,6 +25,7 @@ import { useFirmware } from "./hooks/useFirmware";
 import { useAlerts } from "./hooks/useAlerts";
 import { useDrivers } from "./hooks/useDrivers";
 import { useSession } from "./hooks/useSession";
+import { useTelemetrySampler } from "./hooks/useTelemetrySampler";
 import type { Lap } from "./types/lap";
 import type { SessionComparison } from "./types/session";
 import "./App.css";
@@ -33,6 +35,7 @@ function AppContent() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [comparison, setComparison] = useState<SessionComparison | null>(null);
+  const [analysisSessionId, setAnalysisSessionId] = useState<number | null>(null);
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
@@ -74,6 +77,17 @@ function AppContent() {
   const { alerts, toasts, acknowledgeAlert, dismissToast, clearAlerts } =
     useAlerts(config.alerts ?? [], metrics);
 
+  // Telemetry sampler — samples live metrics during active sessions
+  const sampleChannels = config.analysis?.sampleChannels ?? [
+    "RPM", "SPEED", "COOLANT_TEMP", "OIL_TEMP", "OIL_PRESS", "VOLTAGE", "TPS",
+  ];
+  useTelemetrySampler(
+    metrics,
+    session.activeSession?.id ?? null,
+    null, // lap ID linking TBD — requires lap persistence to return IDs
+    sampleChannels,
+  );
+
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
 
   // DTC clear: publish a command on the MQTT clear topic
@@ -90,6 +104,19 @@ function AppContent() {
     },
     [session],
   );
+
+  // If viewing analysis, show full-page AnalysisView instead of main layout
+  if (analysisSessionId !== null) {
+    return (
+      <>
+        <AnalysisView
+          sessionId={analysisSessionId}
+          onClose={() => setAnalysisSessionId(null)}
+        />
+        <AlertToast toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -186,6 +213,7 @@ function AppContent() {
             onCompare={handleCompare}
             onFetchDetail={session.fetchSessionDetail}
             onSaveSetup={session.saveSetup}
+            onViewReport={(id) => setAnalysisSessionId(id)}
           />
         }
       />

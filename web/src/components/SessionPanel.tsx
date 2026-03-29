@@ -23,6 +23,7 @@ interface SessionPanelProps {
     sessionId: number,
     entries: SetupEntry[],
   ) => Promise<{ ok: boolean; error?: string }>;
+  onViewReport?: (id: number) => void;
 }
 
 export function SessionPanel({
@@ -34,6 +35,7 @@ export function SessionPanel({
   onCompare,
   onFetchDetail,
   onSaveSetup,
+  onViewReport,
 }: SessionPanelProps) {
   const [compareMode, setCompareMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -155,13 +157,24 @@ export function SessionPanel({
               </span>
             </div>
             {!compareMode && (
-              <button
-                className="session-delete-btn"
-                onClick={() => onDeleteSession(s.id)}
-                title="Delete session"
-              >
-                x
-              </button>
+              <div className="session-item-actions">
+                {s.ended_at && onViewReport && (
+                  <button
+                    className="session-report-btn"
+                    onClick={() => onViewReport(s.id)}
+                    title="View Report"
+                  >
+                    Report
+                  </button>
+                )}
+                <button
+                  className="session-delete-btn"
+                  onClick={() => onDeleteSession(s.id)}
+                  title="Delete session"
+                >
+                  x
+                </button>
+              </div>
             )}
           </li>
         ))}

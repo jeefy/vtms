@@ -45,6 +45,33 @@ CREATE INDEX IF NOT EXISTS idx_sessions_date ON sessions(session_date DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_driver ON sessions(driver_id);
 CREATE INDEX IF NOT EXISTS idx_laps_session ON laps(session_id);
 CREATE INDEX IF NOT EXISTS idx_setup_entries_session ON setup_entries(session_id);
+
+CREATE TABLE IF NOT EXISTS session_samples (
+  id BIGSERIAL PRIMARY KEY,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  lap_id BIGINT REFERENCES laps(id) ON DELETE SET NULL,
+  timestamp_ms BIGINT NOT NULL,
+  channel TEXT NOT NULL,
+  value REAL NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_samples_session_channel
+  ON session_samples(session_id, channel);
+CREATE INDEX IF NOT EXISTS idx_samples_lap
+  ON session_samples(lap_id, channel);
+
+CREATE TABLE IF NOT EXISTS sectors (
+  id BIGSERIAL PRIMARY KEY,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  lap_id BIGINT NOT NULL REFERENCES laps(id) ON DELETE CASCADE,
+  sector_num INTEGER NOT NULL,
+  start_ms BIGINT NOT NULL,
+  end_ms BIGINT NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  UNIQUE(lap_id, sector_num)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sectors_session ON sectors(session_id);
 `;
 
 export async function runMigrations(): Promise<void> {

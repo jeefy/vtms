@@ -3,6 +3,37 @@ import { pool } from "./db.js";
 
 export const sessionRouter: RouterType = Router();
 
+// GET /trends — cross-session trend data (must be before /:id)
+sessionRouter.get("/trends", async (req, res) => {
+  const driverIdParam = req.query.driverId as string | undefined;
+  const limitParam = req.query.limit as string | undefined;
+  const driverId = driverIdParam ? parseInt(driverIdParam, 10) : null;
+  const limit = limitParam ? parseInt(limitParam, 10) : 20;
+
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.label, s.session_date, d.name as driver_name,
+              MIN(l.duration_ms) as best_ms,
+              AVG(l.duration_ms)::integer as avg_ms,
+              COUNT(l.id)::integer as lap_count,
+              STDDEV(l.duration_ms)::integer as stddev_ms
+       FROM sessions s
+       LEFT JOIN drivers d ON s.driver_id = d.id
+       LEFT JOIN laps l ON l.session_id = s.id AND l.lap_number > 1
+       WHERE ($1::bigint IS NULL OR s.driver_id = $1)
+       GROUP BY s.id, s.label, s.session_date, d.name
+       HAVING COUNT(l.id) > 0
+       ORDER BY s.session_date DESC
+       LIMIT $2`,
+      [driverId, limit]
+    );
+
+    res.json({ trends: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch trends", detail: String(err) });
+  }
+});
+
 // GET / — list sessions with summary
 sessionRouter.get("/", async (_req, res) => {
   try {
