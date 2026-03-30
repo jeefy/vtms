@@ -28,7 +28,8 @@ import { useTelemetrySampler } from "./hooks/useTelemetrySampler";
 import { useStrategy } from "./hooks/useStrategy";
 import { useEvents } from "./hooks/useEvents";
 import type { Lap } from "./types/lap";
-import "./App.css";
+import "./styles/global.css";
+import "./styles/components.css";
 
 function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }) {
   const { config, loading, saveConfig, resetToDefaults } = useConfig();

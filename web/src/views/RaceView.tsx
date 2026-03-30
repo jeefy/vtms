@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import "../styles/race.css";
 import { useRoute } from "../contexts/RouterContext";
 import type { AlertRule } from "../types/alerts";
 import { AlertRuleEditor } from "../components/AlertRuleEditor";

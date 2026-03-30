@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import "../styles/settings.css";
 import { useRoute } from "../contexts/RouterContext";
 import { DriverManager } from "../components/DriverManager";
 import type {

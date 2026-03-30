@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "../styles/live.css";
 import { Layout } from "../components/Layout";
 
 interface LiveViewProps {

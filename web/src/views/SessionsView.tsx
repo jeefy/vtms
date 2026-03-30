@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import "../styles/sessions.css";
 import { useRoute } from "../contexts/RouterContext";
 import { SessionPanel } from "../components/SessionPanel";
 import { SessionModal } from "../components/SessionModal";

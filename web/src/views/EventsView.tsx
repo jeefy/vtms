@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import "../styles/events.css";
 import { useRoute } from "../contexts/RouterContext";
 import { EventDetail } from "../components/events/EventDetail";
 import { EventModal } from "../components/events/EventModal";
