@@ -1,11 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import type { EventDetail as EventDetailType, ChecklistTemplate } from "../../types/event";
+import type { EventDetail as EventDetailType, ChecklistRun } from "../../types/event";
 import { useEvents } from "../../hooks/useEvents";
 import { useDrivers } from "../../hooks/useDrivers";
 import { useSession } from "../../hooks/useSession";
 import { ScheduleBuilder } from "./ScheduleBuilder";
-import { ChecklistPanel } from "./ChecklistPanel";
-import { ChecklistTemplateManager } from "./ChecklistTemplateManager";
 import { EventModal } from "./EventModal";
 
 type TabId = "schedule" | "checklist" | "sessions";
@@ -26,8 +24,7 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
   const [detail, setDetail] = useState<EventDetailType | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [templates, setTemplates] = useState<ChecklistTemplate[]>([]);
-  const [templateManagerOpen, setTemplateManagerOpen] = useState(false);
+  const [checklistRuns, setChecklistRuns] = useState<ChecklistRun[]>([]);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [linkSessionId, setLinkSessionId] = useState<number | "">(""); 
 
@@ -47,17 +44,23 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
     setLoading(false);
   }, [eventId, events.fetchEventDetail]);
 
-  const loadTemplates = useCallback(async () => {
-    const result = await events.fetchTemplates();
-    if (result.ok) {
-      setTemplates(result.templates);
+  const API = import.meta.env.VITE_GOPRO_API_URL ?? "";
+
+  const loadChecklistRuns = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/api/events/${eventId}/checklist-runs`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setChecklistRuns(data.runs ?? []);
+    } catch {
+      setChecklistRuns([]);
     }
-  }, [events.fetchTemplates]);
+  }, [eventId, API]);
 
   useEffect(() => {
     loadDetail();
-    loadTemplates();
-  }, [loadDetail, loadTemplates]);
+    loadChecklistRuns();
+  }, [loadDetail, loadChecklistRuns]);
 
   // ── Schedule handlers ─────────────────────────────────
 
@@ -156,53 +159,6 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
       return result;
     },
     [eventId, events.deleteDriverPlan, loadDetail],
-  );
-
-  // ── Checklist handlers ────────────────────────────────
-
-  const handleAddChecklistItem = useCallback(
-    async (data: { label: string; category?: string; sortOrder?: number }) => {
-      const result = await events.addChecklistItem(eventId, data);
-      if (result.ok) await loadDetail();
-      return result;
-    },
-    [eventId, events.addChecklistItem, loadDetail],
-  );
-
-  const handleUpdateChecklistItem = useCallback(
-    async (
-      itemId: number,
-      data: Partial<{
-        label: string;
-        category: string;
-        checked: boolean;
-        checkedBy: string;
-        sortOrder: number;
-      }>,
-    ) => {
-      const result = await events.updateChecklistItem(eventId, itemId, data);
-      if (result.ok) await loadDetail();
-      return result;
-    },
-    [eventId, events.updateChecklistItem, loadDetail],
-  );
-
-  const handleDeleteChecklistItem = useCallback(
-    async (itemId: number) => {
-      const result = await events.deleteChecklistItem(eventId, itemId);
-      if (result.ok) await loadDetail();
-      return result;
-    },
-    [eventId, events.deleteChecklistItem, loadDetail],
-  );
-
-  const handlePopulateFromTemplate = useCallback(
-    async (templateId: number) => {
-      const result = await events.populateFromTemplate(eventId, templateId);
-      if (result.ok) await loadDetail();
-      return result;
-    },
-    [eventId, events.populateFromTemplate, loadDetail],
   );
 
   // ── Session linking handlers ──────────────────────────
@@ -329,16 +285,34 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
         )}
 
         {activeTab === "checklist" && (
-          <ChecklistPanel
-            checklist={detail.checklist}
-            eventId={eventId}
-            onAddItem={handleAddChecklistItem}
-            onUpdateItem={handleUpdateChecklistItem}
-            onDeleteItem={handleDeleteChecklistItem}
-            onPopulateFromTemplate={handlePopulateFromTemplate}
-            templates={templates}
-            onManageTemplates={() => setTemplateManagerOpen(true)}
-          />
+          <div className="event-checklist-summary">
+            <p className="event-checklist-hint">
+              Manage checklists from the <strong>Checklists</strong> panel below.
+              Set this event as your active event to start new runs.
+            </p>
+            {checklistRuns.length === 0 ? (
+              <p className="event-checklist-empty">No checklist runs for this event yet.</p>
+            ) : (
+              <ul className="event-checklist-runs">
+                {checklistRuns.map((run) => (
+                  <li key={run.id} className="event-checklist-run-item">
+                    <span className="event-checklist-run-name">{run.template_name}</span>
+                    <span className={`event-checklist-run-status event-checklist-run-status--${run.status}`}>
+                      {run.status === "completed" ? "Signed off" : "In progress"}
+                    </span>
+                    <span className="event-checklist-run-date">
+                      {new Date(run.started_at).toLocaleDateString()}
+                    </span>
+                    {run.signed_off_by && (
+                      <span className="event-checklist-run-signer">
+                        by {run.signed_off_by}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
 
         {activeTab === "sessions" && (
@@ -403,30 +377,6 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
           </div>
         )}
       </div>
-
-      {templateManagerOpen && (
-        <ChecklistTemplateManager
-          templates={templates}
-          onClose={() => {
-            setTemplateManagerOpen(false);
-            loadTemplates();
-          }}
-          onCreateTemplate={async (name) => {
-            const result = await events.createTemplate(name);
-            if (result.ok) await loadTemplates();
-            return result;
-          }}
-          onDeleteTemplate={async (id) => {
-            const result = await events.deleteTemplate(id);
-            if (result.ok) await loadTemplates();
-            return result;
-          }}
-          onFetchDetail={events.fetchTemplateDetail}
-          onAddItem={events.addTemplateItem}
-          onUpdateItem={events.updateTemplateItem}
-          onDeleteItem={events.deleteTemplateItem}
-        />
-      )}
 
       {editModalOpen && (
         <EventModal

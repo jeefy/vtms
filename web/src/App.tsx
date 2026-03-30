@@ -20,7 +20,10 @@ import { PitBoardView } from "./components/PitBoardView";
 import { EventDetail } from "./components/events/EventDetail";
 import { EventListPanel } from "./components/events/EventListPanel";
 import { EventModal } from "./components/events/EventModal";
+import { ChecklistsPanel } from "./components/ChecklistsPanel";
 import { MqttProvider } from "./contexts/MqttContext";
+import { useActiveEvent } from "./contexts/ActiveEventContext";
+import { ActiveEventProvider } from "./contexts/ActiveEventContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
 import { useSDR } from "./hooks/useSDR";
@@ -37,7 +40,7 @@ import type { Lap } from "./types/lap";
 import type { SessionComparison } from "./types/session";
 import "./App.css";
 
-function AppContent() {
+function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }) {
   const { config, loading, saveConfig, resetToDefaults } = useConfig();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
@@ -50,6 +53,8 @@ function AppContent() {
   const [eventViewId, setEventViewId] = useState<number | null>(null);
   const [eventListOpen, setEventListOpen] = useState(false);
   const [eventModalOpen, setEventModalOpen] = useState(false);
+
+  const { activeEvent, setActiveEvent } = useActiveEvent();
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
@@ -64,7 +69,6 @@ function AppContent() {
   // Drivers and sessions
   const drivers = useDrivers();
   const session = useSession();
-  const eventsHook = useEvents();
 
   // Lap timer — driven by live GPS + optional finish line from config
   // On lap completion, persist to the active session if one exists
@@ -184,6 +188,12 @@ function AppContent() {
             onOpenSettings={() => setSettingsOpen(true)}
             onPitBoard={() => setPitBoardMode(true)}
             onEvents={() => setEventListOpen(!eventListOpen)}
+            events={eventsHook.events}
+            activeEventId={activeEvent?.id ?? null}
+            onSetActiveEvent={(id) => {
+              const event = id !== null ? eventsHook.events.find((e) => e.id === id) ?? null : null;
+              setActiveEvent(event);
+            }}
           />
         }
         camera={
@@ -293,6 +303,7 @@ function AppContent() {
             />
           ) : undefined
         }
+        checklists={<ChecklistsPanel />}
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
@@ -333,6 +344,15 @@ function AppContent() {
   );
 }
 
+function AppShell() {
+  const eventsHook = useEvents();
+  return (
+    <ActiveEventProvider events={eventsHook.events}>
+      <AppContent eventsHook={eventsHook} />
+    </ActiveEventProvider>
+  );
+}
+
 function App() {
   const { config } = useConfig();
 
@@ -341,7 +361,7 @@ function App() {
       brokerUrl={config.mqtt.url}
       topicPrefix={config.mqtt.topicPrefix}
     >
-      <AppContent />
+      <AppShell />
     </MqttProvider>
   );
 }

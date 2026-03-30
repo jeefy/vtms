@@ -178,8 +178,23 @@ CREATE INDEX IF NOT EXISTS idx_event_sessions_session ON event_sessions(session_
 CREATE INDEX IF NOT EXISTS idx_schedule_blocks_event ON schedule_blocks(event_id);
 CREATE INDEX IF NOT EXISTS idx_driver_plans_block ON driver_plans(schedule_block_id);
 CREATE INDEX IF NOT EXISTS idx_driver_plans_event ON driver_plans(event_id);
+CREATE TABLE IF NOT EXISTS checklist_runs (
+  id BIGSERIAL PRIMARY KEY,
+  event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  template_id BIGINT REFERENCES checklist_templates(id) ON DELETE SET NULL,
+  template_name VARCHAR(255) NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  signed_off_by VARCHAR(255),
+  signed_off_at TIMESTAMPTZ,
+  status VARCHAR(20) NOT NULL DEFAULT 'in_progress'
+);
+
+ALTER TABLE event_checklist_items ADD COLUMN IF NOT EXISTS run_id BIGINT REFERENCES checklist_runs(id) ON DELETE CASCADE;
+
 CREATE INDEX IF NOT EXISTS idx_checklist_template_items_template ON checklist_template_items(template_id);
 CREATE INDEX IF NOT EXISTS idx_event_checklist_items_event ON event_checklist_items(event_id);
+CREATE INDEX IF NOT EXISTS idx_checklist_runs_event ON checklist_runs(event_id);
+CREATE INDEX IF NOT EXISTS idx_event_checklist_items_run ON event_checklist_items(run_id);
 `;
 
 export async function runMigrations(): Promise<void> {

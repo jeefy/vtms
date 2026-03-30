@@ -1,5 +1,6 @@
 import type { MqttConnectionStatus, DtcEntry } from "../types/telemetry";
 import type { SDRStatus } from "../types/sdr";
+import type { Event } from "../types/event";
 
 interface StatusBarProps {
   connectionStatus: MqttConnectionStatus;
@@ -9,6 +10,9 @@ interface StatusBarProps {
   onOpenSettings: () => void;
   onPitBoard: () => void;
   onEvents: () => void;
+  events: Event[];
+  activeEventId: number | null;
+  onSetActiveEvent: (id: number | null) => void;
 }
 
 const statusIndicator: Record<MqttConnectionStatus, { color: string; label: string }> = {
@@ -25,7 +29,18 @@ const sdrIndicator: Record<SDRStatus, { color: string; label: string }> = {
   offline: { color: "#64748b", label: "SDR Offline" },
 };
 
-export function StatusBar({ connectionStatus, hasGpsFix, dtcs, sdrStatus, onOpenSettings, onPitBoard, onEvents }: StatusBarProps) {
+export function StatusBar({
+  connectionStatus,
+  hasGpsFix,
+  dtcs,
+  sdrStatus,
+  onOpenSettings,
+  onPitBoard,
+  onEvents,
+  events,
+  activeEventId,
+  onSetActiveEvent,
+}: StatusBarProps) {
   const mqttStatus = statusIndicator[connectionStatus];
   const sdrStat = sdrIndicator[sdrStatus];
 
@@ -51,6 +66,22 @@ export function StatusBar({ connectionStatus, hasGpsFix, dtcs, sdrStatus, onOpen
 
       <div className="status-bar-center">
         <span className="app-title">VTMS Live</span>
+        {events.length > 0 && (
+          <select
+            className="active-event-select"
+            value={activeEventId ?? ""}
+            onChange={(e) =>
+              onSetActiveEvent(e.target.value ? parseInt(e.target.value, 10) : null)
+            }
+          >
+            <option value="">No Active Event</option>
+            {events.map((ev) => (
+              <option key={ev.id} value={ev.id}>
+                {ev.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <div className="status-bar-right">

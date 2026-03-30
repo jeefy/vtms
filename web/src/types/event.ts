@@ -59,6 +59,22 @@ export interface EventChecklistItem {
   checked_by: string | null;
   sort_order: number;
   source_template_id: number | null;
+  run_id: number | null;
+}
+
+export interface ChecklistRun {
+  id: number;
+  event_id: number;
+  template_id: number | null;
+  template_name: string;
+  started_at: string;
+  signed_off_by: string | null;
+  signed_off_at: string | null;
+  status: "in_progress" | "completed";
+}
+
+export interface ChecklistRunDetail extends ChecklistRun {
+  items: EventChecklistItem[];
 }
 
 export interface ChecklistTemplate {
