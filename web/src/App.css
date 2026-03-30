@@ -5325,3 +5325,26 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Sessions View ───────────────────────────────────────── */
+.sessions-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.sessions-view__header h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+
+.sessions-view__analysis {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 8px;
+}

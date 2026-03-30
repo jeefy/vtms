@@ -11,10 +11,6 @@ import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
 import { AlertPanel } from "./components/AlertPanel";
 import { AlertToast } from "./components/AlertToast";
-import { SessionPanel } from "./components/SessionPanel";
-import { SessionModal } from "./components/SessionModal";
-import { SessionCompare } from "./components/SessionCompare";
-import { AnalysisView } from "./components/analysis/AnalysisView";
 import { StrategyPanel } from "./components/StrategyPanel";
 import { EventDetail } from "./components/events/EventDetail";
 import { ChecklistsPanel } from "./components/ChecklistsPanel";
@@ -35,15 +31,11 @@ import { useTelemetrySampler } from "./hooks/useTelemetrySampler";
 import { useStrategy } from "./hooks/useStrategy";
 import { useEvents } from "./hooks/useEvents";
 import type { Lap } from "./types/lap";
-import type { SessionComparison } from "./types/session";
 import "./App.css";
 
 function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }) {
   const { config, loading, saveConfig, resetToDefaults } = useConfig();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sessionModalOpen, setSessionModalOpen] = useState(false);
-  const [comparison, setComparison] = useState<SessionComparison | null>(null);
-  const [analysisSessionId, setAnalysisSessionId] = useState<number | null>(null);
   const [eventViewId, setEventViewId] = useState<number | null>(null);
 
   const { activeEventId, setActiveEventId } = useActiveEvent();
@@ -116,34 +108,11 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
     publish(`${config.mqtt.topicPrefix}DTC/clear`, "1");
   }, [publish, config.mqtt.topicPrefix]);
 
-  const handleCompare = useCallback(
-    async (idA: number, idB: number) => {
-      const result = await session.compareSession(idA, idB);
-      if (result.ok) {
-        setComparison(result.comparison);
-      }
-    },
-    [session],
-  );
-
   // If viewing an event, show full-page EventDetail instead of main layout
   if (eventViewId !== null) {
     return (
       <>
         <EventDetail eventId={eventViewId} onClose={() => setEventViewId(null)} />
-        <AlertToast toasts={toasts} onDismiss={dismissToast} />
-      </>
-    );
-  }
-
-  // If viewing analysis, show full-page AnalysisView instead of main layout
-  if (analysisSessionId !== null) {
-    return (
-      <>
-        <AnalysisView
-          sessionId={analysisSessionId}
-          onClose={() => setAnalysisSessionId(null)}
-        />
         <AlertToast toasts={toasts} onDismiss={dismissToast} />
       </>
     );
@@ -238,19 +207,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             onClear={clearAlerts}
           />
         }
-        sessions={
-          <SessionPanel
-            sessions={session.sessions}
-            activeSession={session.activeSession}
-            onNewSession={() => setSessionModalOpen(true)}
-            onEndSession={session.endSession}
-            onDeleteSession={session.deleteSession}
-            onCompare={handleCompare}
-            onFetchDetail={session.fetchSessionDetail}
-            onSaveSetup={session.saveSetup}
-            onViewReport={(id) => setAnalysisSessionId(id)}
-          />
-        }
         strategy={
           <StrategyPanel
             state={strategy}
@@ -273,6 +229,8 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         }}
         pitBoardStrategy={strategy}
         pitBoardAlerts={alerts}
+        sessionHook={session}
+        drivers={drivers.drivers}
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
@@ -291,20 +249,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             setSettingsOpen(false);
             setEventViewId(id);
           }}
-        />
-      )}
-      {sessionModalOpen && (
-        <SessionModal
-          drivers={drivers.drivers}
-          sessions={session.sessions}
-          onSave={session.createSession}
-          onClose={() => setSessionModalOpen(false)}
-        />
-      )}
-      {comparison && (
-        <SessionCompare
-          comparison={comparison}
-          onClose={() => setComparison(null)}
         />
       )}
     </>

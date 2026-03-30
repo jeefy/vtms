@@ -8,7 +8,6 @@ interface LiveViewProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
-  sessions?: ReactNode;
   checklists?: ReactNode;
 }
 
