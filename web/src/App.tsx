@@ -261,6 +261,11 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
           />
         }
         checklists={<ChecklistsPanel events={eventsHook.events} />}
+        alertRules={config.alerts ?? []}
+        onAlertRulesChange={(alerts) => {
+          saveConfig({ ...config, alerts });
+        }}
+        connectionStatus={connectionStatus}
         pitBoardLapTimer={{
           currentLapNumber: lapTimer.currentLapNumber,
           currentLapTime: lapTimer.currentLapTime,

@@ -7,11 +7,7 @@ interface LayoutProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
-  dtc?: ReactNode;
-  firmware?: ReactNode;
-  alerts?: ReactNode;
   sessions?: ReactNode;
-  strategy?: ReactNode;
   checklists?: ReactNode;
 }
 
@@ -22,14 +18,10 @@ export function Layout({
   gauges,
   sdr,
   lapTimer,
-  dtc,
-  firmware,
-  alerts,
   sessions,
-  strategy,
   checklists,
 }: LayoutProps) {
-  const hasBottomPanels = lapTimer || dtc || firmware || alerts || sessions || strategy || checklists;
+  const hasBottomPanels = lapTimer || sessions || checklists;
 
   return (
     <div className="layout">
@@ -49,20 +41,8 @@ export function Layout({
           {lapTimer && (
             <section className="layout-bottom-panel">{lapTimer}</section>
           )}
-          {dtc && (
-            <section className="layout-bottom-panel">{dtc}</section>
-          )}
-          {firmware && (
-            <section className="layout-bottom-panel">{firmware}</section>
-          )}
-          {alerts && (
-            <section className="layout-bottom-panel">{alerts}</section>
-          )}
           {sessions && (
             <section className="layout-bottom-panel">{sessions}</section>
-          )}
-          {strategy && (
-            <section className="layout-bottom-panel">{strategy}</section>
           )}
           {checklists && (
             <section className="layout-bottom-panel">{checklists}</section>

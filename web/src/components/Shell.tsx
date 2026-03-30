@@ -9,7 +9,7 @@ import { SettingsView } from "../views/SettingsView";
 import { PitBoardView } from "./PitBoardView";
 import type { Lap } from "../types/lap";
 import type { StrategyState } from "../types/strategy";
-import type { FiredAlert } from "../types/alerts";
+import type { AlertRule, FiredAlert } from "../types/alerts";
 
 interface ShellProps {
   /** StatusBar rendered element */
@@ -20,12 +20,16 @@ interface ShellProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
+  sessions?: ReactNode;
+  checklists?: ReactNode;
+  /** RaceView pass-through props */
   dtc?: ReactNode;
   firmware?: ReactNode;
   alerts?: ReactNode;
-  sessions?: ReactNode;
   strategy?: ReactNode;
-  checklists?: ReactNode;
+  alertRules?: AlertRule[];
+  onAlertRulesChange?: (rules: AlertRule[]) => void;
+  connectionStatus?: string;
   /** PitBoard data */
   pitBoardLapTimer: {
     currentLapNumber: number;
@@ -49,6 +53,9 @@ export function Shell({
   sessions,
   strategy,
   checklists,
+  alertRules,
+  onAlertRulesChange,
+  connectionStatus,
   pitBoardLapTimer,
   pitBoardStrategy,
   pitBoardAlerts,
@@ -62,7 +69,7 @@ export function Shell({
         lapTimer={pitBoardLapTimer}
         strategy={pitBoardStrategy}
         alerts={pitBoardAlerts}
-        onExit={() => navigate({ view: "live" })}
+        onExit={() => navigate({ view: "race" })}
       />
     );
   }
@@ -78,16 +85,22 @@ export function Shell({
             gauges={gauges}
             sdr={sdr}
             lapTimer={lapTimer}
-            dtc={dtc}
-            firmware={firmware}
-            alerts={alerts}
             sessions={sessions}
-            strategy={strategy}
             checklists={checklists}
           />
         );
       case "race":
-        return <RaceView />;
+        return (
+          <RaceView
+            strategy={strategy}
+            alerts={alerts}
+            dtc={dtc}
+            firmware={firmware}
+            alertRules={alertRules}
+            onAlertRulesChange={onAlertRulesChange}
+            connectionStatus={connectionStatus}
+          />
+        );
       case "sessions":
         return <SessionsView />;
       case "events":
@@ -103,11 +116,7 @@ export function Shell({
             gauges={gauges}
             sdr={sdr}
             lapTimer={lapTimer}
-            dtc={dtc}
-            firmware={firmware}
-            alerts={alerts}
             sessions={sessions}
-            strategy={strategy}
             checklists={checklists}
           />
         );

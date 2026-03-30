@@ -5213,3 +5213,115 @@ body,
     display: none;
   }
 }
+
+/* ── Race View ───────────────────────────────────────────── */
+
+.race-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.race-view__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.race-view__header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.race-view__pitboard-btn {
+  padding: 8px 16px;
+  background: var(--accent, #2563eb);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.race-view__pitboard-btn:hover {
+  background: var(--accent-hover, #1d4ed8);
+}
+
+.race-view__main {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.race-view__strategy {
+  min-height: 200px;
+}
+
+.race-view__alerts {
+  min-height: 200px;
+}
+
+/* Collapsible sections */
+.race-view__section {
+  border: 1px solid var(--border, #333);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.race-view__section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--surface, #1a1a2e);
+  border: none;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.race-view__section-header:hover {
+  background: var(--surface-hover, #252540);
+}
+
+.race-view__arrow {
+  display: inline-block;
+  font-size: 10px;
+  transition: transform 0.15s;
+}
+
+.race-view__arrow--open {
+  transform: rotate(90deg);
+}
+
+.race-view__status-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  background: var(--warning-bg, #78350f);
+  color: var(--warning-text, #fbbf24);
+}
+
+.race-view__section-body {
+  padding: 12px 14px;
+}
+
+/* Responsive: stack strategy/alerts on narrow screens */
+@media (max-width: 900px) {
+  .race-view__main {
+    grid-template-columns: 1fr;
+  }
+}
