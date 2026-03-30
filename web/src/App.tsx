@@ -12,8 +12,6 @@ import { FirmwarePanel } from "./components/FirmwarePanel";
 import { AlertPanel } from "./components/AlertPanel";
 import { AlertToast } from "./components/AlertToast";
 import { StrategyPanel } from "./components/StrategyPanel";
-import { EventDetail } from "./components/events/EventDetail";
-import { ChecklistsPanel } from "./components/ChecklistsPanel";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useActiveEvent } from "./contexts/ActiveEventContext";
 import { ActiveEventProvider } from "./contexts/ActiveEventContext";
@@ -36,7 +34,6 @@ import "./App.css";
 function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }) {
   const { config, loading, saveConfig, resetToDefaults } = useConfig();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [eventViewId, setEventViewId] = useState<number | null>(null);
 
   const { activeEventId, setActiveEventId } = useActiveEvent();
 
@@ -107,16 +104,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
   const handleClearDtcs = useCallback(() => {
     publish(`${config.mqtt.topicPrefix}DTC/clear`, "1");
   }, [publish, config.mqtt.topicPrefix]);
-
-  // If viewing an event, show full-page EventDetail instead of main layout
-  if (eventViewId !== null) {
-    return (
-      <>
-        <EventDetail eventId={eventViewId} onClose={() => setEventViewId(null)} />
-        <AlertToast toasts={toasts} onDismiss={dismissToast} />
-      </>
-    );
-  }
 
   const statusBarElement = (
     <StatusBar
@@ -216,7 +203,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             onUpdateConfig={strategy.updateConfig}
           />
         }
-        checklists={<ChecklistsPanel events={eventsHook.events} />}
         alertRules={config.alerts ?? []}
         onAlertRulesChange={(alerts) => {
           saveConfig({ ...config, alerts });
@@ -231,6 +217,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         pitBoardAlerts={alerts}
         sessionHook={session}
         drivers={drivers.drivers}
+        eventsHook={eventsHook}
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
@@ -247,7 +234,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
           onDeleteEvent={eventsHook.deleteEvent}
           onViewEvent={(id) => {
             setSettingsOpen(false);
-            setEventViewId(id);
+            window.location.hash = `#/events/${id}`;
           }}
         />
       )}

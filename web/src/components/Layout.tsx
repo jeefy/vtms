@@ -7,7 +7,6 @@ interface LayoutProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
-  checklists?: ReactNode;
 }
 
 export function Layout({
@@ -17,10 +16,7 @@ export function Layout({
   gauges,
   sdr,
   lapTimer,
-  checklists,
 }: LayoutProps) {
-  const hasBottomPanels = lapTimer || checklists;
-
   return (
     <div className="layout">
       <header className="layout-header">{statusBar}</header>
@@ -34,14 +30,9 @@ export function Layout({
         <aside className="layout-sdr">{sdr}</aside>
       </main>
 
-      {hasBottomPanels && (
+      {lapTimer && (
         <footer className="layout-bottom">
-          {lapTimer && (
-            <section className="layout-bottom-panel">{lapTimer}</section>
-          )}
-          {checklists && (
-            <section className="layout-bottom-panel">{checklists}</section>
-          )}
+          <section className="layout-bottom-panel">{lapTimer}</section>
         </footer>
       )}
     </div>

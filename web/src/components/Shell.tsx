@@ -11,6 +11,7 @@ import type { Lap } from "../types/lap";
 import type { StrategyState } from "../types/strategy";
 import type { AlertRule, FiredAlert } from "../types/alerts";
 import type { useSession } from "../hooks/useSession";
+import type { useEvents } from "../hooks/useEvents";
 import type { Driver } from "../types/session";
 
 interface ShellProps {
@@ -22,7 +23,6 @@ interface ShellProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
-  checklists?: ReactNode;
   /** RaceView pass-through props */
   dtc?: ReactNode;
   firmware?: ReactNode;
@@ -42,6 +42,8 @@ interface ShellProps {
   /** Session data for SessionsView */
   sessionHook: ReturnType<typeof useSession>;
   drivers: Driver[];
+  /** Events data for EventsView */
+  eventsHook: ReturnType<typeof useEvents>;
 }
 
 export function Shell({
@@ -55,7 +57,6 @@ export function Shell({
   firmware,
   alerts,
   strategy,
-  checklists,
   alertRules,
   onAlertRulesChange,
   connectionStatus,
@@ -64,6 +65,7 @@ export function Shell({
   pitBoardAlerts,
   sessionHook,
   drivers,
+  eventsHook,
 }: ShellProps) {
   const { route, navigate } = useRoute();
 
@@ -90,7 +92,6 @@ export function Shell({
             gauges={gauges}
             sdr={sdr}
             lapTimer={lapTimer}
-            checklists={checklists}
           />
         );
       case "race":
@@ -108,7 +109,7 @@ export function Shell({
       case "sessions":
         return <SessionsView sessionHook={sessionHook} drivers={drivers} />;
       case "events":
-        return <EventsView />;
+        return <EventsView eventsHook={eventsHook} />;
       case "settings":
         return <SettingsView />;
       default:
@@ -120,7 +121,6 @@ export function Shell({
             gauges={gauges}
             sdr={sdr}
             lapTimer={lapTimer}
-            checklists={checklists}
           />
         );
     }
