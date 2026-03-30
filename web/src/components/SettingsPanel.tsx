@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import type { AppConfig, CalibrationEntry, CameraConfig, GaugeConfigEntry, MqttConfig, SDRConfig } from "../types/config";
+import type { AlertRule, AlertCondition, AlertSeverity, ComparisonOp, ThresholdCondition, RateCondition, SessionRelativeCondition } from "../types/alerts";
 import type { Driver } from "../types/session";
 import { DriverManager } from "./DriverManager";
 
@@ -78,7 +79,9 @@ export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCre
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"connection" | "gauges" | "calibration" | "finishLine" | "drivers">("connection");
+  const [activeTab, setActiveTab] = useState<
+    "connection" | "gauges" | "calibration" | "finishLine" | "drivers" | "alerts"
+  >("connection");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = useCallback(() => {
@@ -304,6 +307,45 @@ export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCre
     });
   };
 
+  // ── Alert rule helpers ──────────────────────────────────────────
+
+  const addAlertRule = () => {
+    const id = `alert_${Date.now()}`;
+    const newRule: AlertRule = {
+      id,
+      name: "New Alert",
+      metric: "",
+      enabled: true,
+      condition: { type: "threshold", op: "gt", value: 0 },
+      severity: "warning",
+      cooldownMs: 30000,
+    };
+    setDraft((d) => ({ ...d, alerts: [...(d.alerts ?? []), newRule] }));
+  };
+
+  const removeAlertRule = (index: number) => {
+    setDraft((d) => ({
+      ...d,
+      alerts: (d.alerts ?? []).filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateAlertRule = (index: number, field: keyof AlertRule, value: unknown) => {
+    setDraft((d) => {
+      const alerts = [...(d.alerts ?? [])];
+      alerts[index] = { ...alerts[index], [field]: value } as AlertRule;
+      return { ...d, alerts };
+    });
+  };
+
+  const updateAlertCondition = (index: number, condition: AlertCondition) => {
+    setDraft((d) => {
+      const alerts = [...(d.alerts ?? [])];
+      alerts[index] = { ...alerts[index], condition };
+      return { ...d, alerts };
+    });
+  };
+
   return (
     <div className="settings-backdrop" onClick={onClose}>
       <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
@@ -344,6 +386,12 @@ export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCre
             onClick={() => setActiveTab("drivers")}
           >
             Drivers
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "alerts" ? "active" : ""}`}
+            onClick={() => setActiveTab("alerts")}
+          >
+            Alerts
           </button>
         </div>
 
@@ -735,6 +783,204 @@ export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCre
                 onCreateDriver={onCreateDriver}
                 onDeleteDriver={onDeleteDriver}
               />
+            </div>
+          )}
+
+          {activeTab === "alerts" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Define alert rules that fire when sensor values meet specific conditions.
+                Alerts are published to MQTT at <code>{"{prefix}"}alerts/{"{metric}"}</code>.
+              </p>
+              {(draft.alerts ?? []).map((rule, i) => (
+                <div key={rule.id} className="settings-gauge-card">
+                  <div className="settings-gauge-header">
+                    <strong>{rule.name || "Untitled"}</strong>
+                    <div className="settings-gauge-actions">
+                      <label className="settings-toggle">
+                        <input
+                          type="checkbox"
+                          checked={rule.enabled}
+                          onChange={(e) => updateAlertRule(i, "enabled", e.target.checked)}
+                        />
+                        <span className="settings-toggle-label">
+                          {rule.enabled ? "On" : "Off"}
+                        </span>
+                      </label>
+                      <button
+                        onClick={() => removeAlertRule(i)}
+                        className="settings-remove-btn"
+                        aria-label="Remove alert rule"
+                        title="Remove"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+                  <div className="settings-gauge-fields">
+                    <label className="settings-field">
+                      <span>Name</span>
+                      <input
+                        type="text"
+                        value={rule.name}
+                        onChange={(e) => updateAlertRule(i, "name", e.target.value)}
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Metric / Topic Suffix</span>
+                      <input
+                        type="text"
+                        value={rule.metric}
+                        onChange={(e) => updateAlertRule(i, "metric", e.target.value)}
+                        placeholder="COOLANT_TEMP"
+                      />
+                    </label>
+                    <div className="settings-field-row">
+                      <label className="settings-field">
+                        <span>Severity</span>
+                        <select
+                          value={rule.severity}
+                          onChange={(e) =>
+                            updateAlertRule(i, "severity", e.target.value as AlertSeverity)
+                          }
+                        >
+                          <option value="info">Info</option>
+                          <option value="warning">Warning</option>
+                          <option value="critical">Critical</option>
+                        </select>
+                      </label>
+                      <label className="settings-field">
+                        <span>Cooldown (seconds)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={rule.cooldownMs / 1000}
+                          onChange={(e) =>
+                            updateAlertRule(i, "cooldownMs", Number(e.target.value) * 1000)
+                          }
+                        />
+                      </label>
+                    </div>
+                    <label className="settings-field">
+                      <span>Custom Message (optional)</span>
+                      <input
+                        type="text"
+                        value={rule.message ?? ""}
+                        onChange={(e) =>
+                          updateAlertRule(i, "message", e.target.value || undefined)
+                        }
+                        placeholder="Auto-generated if blank"
+                      />
+                    </label>
+                    <fieldset className="settings-condition">
+                      <legend>Condition</legend>
+                      <div className="settings-field-row">
+                        <label className="settings-field">
+                          <span>Type</span>
+                          <select
+                            value={rule.condition.type}
+                            onChange={(e) => {
+                              const t = e.target.value as AlertCondition["type"];
+                              if (t === "threshold") {
+                                updateAlertCondition(i, { type: "threshold", op: "gt", value: 0 });
+                              } else if (t === "rate") {
+                                updateAlertCondition(i, { type: "rate", op: "gt", perSecond: 1 });
+                              } else {
+                                updateAlertCondition(i, {
+                                  type: "session_relative",
+                                  op: "gt",
+                                  percent: 10,
+                                });
+                              }
+                            }}
+                          >
+                            <option value="threshold">Threshold</option>
+                            <option value="rate">Rate of Change</option>
+                            <option value="session_relative">Session Relative</option>
+                          </select>
+                        </label>
+                        <label className="settings-field">
+                          <span>Operator</span>
+                          <select
+                            value={rule.condition.op}
+                            onChange={(e) => {
+                              const op = e.target.value as ComparisonOp | "gt" | "lt";
+                              updateAlertCondition(i, { ...rule.condition, op } as AlertCondition);
+                            }}
+                          >
+                            {rule.condition.type === "threshold" ? (
+                              <>
+                                <option value="gt">&gt;</option>
+                                <option value="lt">&lt;</option>
+                                <option value="gte">&ge;</option>
+                                <option value="lte">&le;</option>
+                              </>
+                            ) : (
+                              <>
+                                <option value="gt">&gt;</option>
+                                <option value="lt">&lt;</option>
+                              </>
+                            )}
+                          </select>
+                        </label>
+                        {rule.condition.type === "threshold" && (
+                          <label className="settings-field">
+                            <span>Value</span>
+                            <input
+                              type="number"
+                              value={rule.condition.value}
+                              onChange={(e) =>
+                                updateAlertCondition(i, {
+                                  type: "threshold",
+                                  op: rule.condition.op as ThresholdCondition["op"],
+                                  value: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                        {rule.condition.type === "rate" && (
+                          <label className="settings-field">
+                            <span>Per Second</span>
+                            <input
+                              type="number"
+                              step={0.1}
+                              value={rule.condition.perSecond}
+                              onChange={(e) =>
+                                updateAlertCondition(i, {
+                                  type: "rate",
+                                  op: rule.condition.op as RateCondition["op"],
+                                  perSecond: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                        {rule.condition.type === "session_relative" && (
+                          <label className="settings-field">
+                            <span>Percent</span>
+                            <input
+                              type="number"
+                              step={0.5}
+                              value={rule.condition.percent}
+                              onChange={(e) =>
+                                updateAlertCondition(i, {
+                                  type: "session_relative",
+                                  op: rule.condition.op as SessionRelativeCondition["op"],
+                                  percent: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </fieldset>
+                  </div>
+                </div>
+              ))}
+              <button className="settings-add-btn" onClick={addAlertRule}>
+                + Add Alert Rule
+              </button>
             </div>
           )}
         </div>
