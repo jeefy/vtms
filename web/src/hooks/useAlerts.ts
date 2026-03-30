@@ -13,6 +13,8 @@ const MAX_HISTORY = 100;
 export function useAlerts(
   rules: AlertRule[],
   metrics: Map<string, TelemetryValue>,
+  publish?: (topic: string, payload: string) => boolean,
+  topicPrefix?: string,
 ) {
   const [alerts, setAlerts] = useState<FiredAlert[]>([]);
   const [toasts, setToasts] = useState<FiredAlert[]>([]);
@@ -26,6 +28,10 @@ export function useAlerts(
   metricsRef.current = metrics;
   const rulesRef = useRef(rules);
   rulesRef.current = rules;
+  const publishRef = useRef(publish);
+  publishRef.current = publish;
+  const prefixRef = useRef(topicPrefix);
+  prefixRef.current = topicPrefix;
 
   // Update rolling windows whenever metrics change
   useEffect(() => {
@@ -75,6 +81,27 @@ export function useAlerts(
             timestamp: now,
             acknowledged: false,
           };
+
+          // Publish fired alert to MQTT for edge devices
+          if (publishRef.current) {
+            try {
+              const prefix = prefixRef.current ?? "";
+              const mqttPayload = JSON.stringify({
+                ruleId: rule.id,
+                name: rule.name,
+                severity: rule.severity,
+                message: alert.message,
+                value: tv.value,
+                timestamp: now,
+              });
+              publishRef.current(
+                `${prefix}alerts/${rule.severity}`,
+                mqttPayload,
+              );
+            } catch {
+              // Publish failed — alert still fires locally
+            }
+          }
 
           setAlerts((prev) => {
             const next = [alert, ...prev];

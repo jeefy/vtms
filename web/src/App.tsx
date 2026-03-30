@@ -90,7 +90,7 @@ function AppContent() {
 
   // Alert engine — evaluates rules against live telemetry
   const { alerts, toasts, acknowledgeAlert, dismissToast, clearAlerts } =
-    useAlerts(config.alerts ?? [], metrics);
+    useAlerts(config.alerts ?? [], metrics, publish, config.mqtt.topicPrefix);
 
   // Telemetry sampler — samples live metrics during active sessions
   const sampleChannels = config.analysis?.sampleChannels ?? [
