@@ -1,14 +1,13 @@
 import type { MqttConnectionStatus, DtcEntry } from "../types/telemetry";
 import type { SDRStatus } from "../types/sdr";
 import type { Event } from "../types/event";
+import { useRoute } from "../contexts/RouterContext";
 
 interface StatusBarProps {
   connectionStatus: MqttConnectionStatus;
   hasGpsFix: boolean;
   dtcs: DtcEntry[];
   sdrStatus: SDRStatus;
-  onOpenSettings: () => void;
-  onPitBoard: () => void;
   events: Event[];
   activeEventId: number | null;
   onSetActiveEvent: (id: number | null) => void;
@@ -33,12 +32,11 @@ export function StatusBar({
   hasGpsFix,
   dtcs,
   sdrStatus,
-  onOpenSettings,
-  onPitBoard,
   events,
   activeEventId,
   onSetActiveEvent,
 }: StatusBarProps) {
+  const { navigate } = useRoute();
   const mqttStatus = statusIndicator[connectionStatus];
   const sdrStat = sdrIndicator[sdrStatus];
 
@@ -90,11 +88,13 @@ export function StatusBar({
             {dtcs.map((d) => d.code).join(", ")}
           </span>
         )}
-        <button className="settings-gear-btn" onClick={onPitBoard} aria-label="Pit board mode" title="Pit Board">
+        <button
+          className="pitboard-btn"
+          onClick={() => navigate({ view: "pitboard" })}
+          aria-label="Pit board mode"
+          title="Pit Board"
+        >
           &#9632;
-        </button>
-        <button className="settings-gear-btn" onClick={onOpenSettings} aria-label="Open settings" title="Settings">
-          &#9881;
         </button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
-import { Layout } from "./components/Layout";
 import { StatusBar } from "./components/StatusBar";
+import { Shell } from "./components/Shell";
 import { MapView } from "./components/MapView";
 import { GaugePanel } from "./components/GaugePanel";
 import { CameraView } from "./components/CameraView";
@@ -16,12 +16,12 @@ import { SessionModal } from "./components/SessionModal";
 import { SessionCompare } from "./components/SessionCompare";
 import { AnalysisView } from "./components/analysis/AnalysisView";
 import { StrategyPanel } from "./components/StrategyPanel";
-import { PitBoardView } from "./components/PitBoardView";
 import { EventDetail } from "./components/events/EventDetail";
 import { ChecklistsPanel } from "./components/ChecklistsPanel";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useActiveEvent } from "./contexts/ActiveEventContext";
 import { ActiveEventProvider } from "./contexts/ActiveEventContext";
+import { RouterProvider } from "./contexts/RouterContext";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { useCamera } from "./hooks/useCamera";
 import { useSDR } from "./hooks/useSDR";
@@ -44,10 +44,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [comparison, setComparison] = useState<SessionComparison | null>(null);
   const [analysisSessionId, setAnalysisSessionId] = useState<number | null>(null);
-  const [pitBoardMode, setPitBoardMode] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("pitboard") === "1";
-  });
   const [eventViewId, setEventViewId] = useState<number | null>(null);
 
   const { activeEventId, setActiveEventId } = useActiveEvent();
@@ -153,41 +149,22 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
     );
   }
 
-  // If viewing pit board, show full-viewport PitBoardView
-  if (pitBoardMode) {
-    return (
-      <>
-        <PitBoardView
-          lapTimer={{
-            currentLapNumber: lapTimer.currentLapNumber,
-            currentLapTime: lapTimer.currentLapTime,
-            laps: lapTimer.laps,
-          }}
-          strategy={strategy}
-          alerts={alerts}
-          onExit={() => setPitBoardMode(false)}
-        />
-        <AlertToast toasts={toasts} onDismiss={dismissToast} />
-      </>
-    );
-  }
+  const statusBarElement = (
+    <StatusBar
+      connectionStatus={connectionStatus}
+      hasGpsFix={hasGpsFix}
+      dtcs={dtcs}
+      sdrStatus={sdr.status}
+      events={eventsHook.events}
+      activeEventId={activeEventId}
+      onSetActiveEvent={setActiveEventId}
+    />
+  );
 
   return (
     <>
-      <Layout
-        statusBar={
-          <StatusBar
-            connectionStatus={connectionStatus}
-            hasGpsFix={hasGpsFix}
-            dtcs={dtcs}
-            sdrStatus={sdr.status}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onPitBoard={() => setPitBoardMode(true)}
-            events={eventsHook.events}
-            activeEventId={activeEventId}
-            onSetActiveEvent={setActiveEventId}
-          />
-        }
+      <Shell
+        statusBar={statusBarElement}
         camera={
           <CameraView
             videoRef={camera.videoRef}
@@ -284,6 +261,13 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
           />
         }
         checklists={<ChecklistsPanel events={eventsHook.events} />}
+        pitBoardLapTimer={{
+          currentLapNumber: lapTimer.currentLapNumber,
+          currentLapTime: lapTimer.currentLapTime,
+          laps: lapTimer.laps,
+        }}
+        pitBoardStrategy={strategy}
+        pitBoardAlerts={alerts}
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
@@ -326,7 +310,9 @@ function AppShell() {
   const eventsHook = useEvents();
   return (
     <ActiveEventProvider>
-      <AppContent eventsHook={eventsHook} />
+      <RouterProvider>
+        <AppContent eventsHook={eventsHook} />
+      </RouterProvider>
     </ActiveEventProvider>
   );
 }
