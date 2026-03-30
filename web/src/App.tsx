@@ -12,16 +12,15 @@ import { AlertPanel } from "./components/AlertPanel";
 import { AlertToast } from "./components/AlertToast";
 import { StrategyPanel } from "./components/StrategyPanel";
 import { MqttProvider } from "./contexts/MqttContext";
-import { useActiveEvent } from "./contexts/ActiveEventContext";
-import { ActiveEventProvider } from "./contexts/ActiveEventContext";
+import { useActiveEvent, ActiveEventProvider } from "./contexts/ActiveEventContext";
 import { RouterProvider } from "./contexts/RouterContext";
-import { useTelemetry } from "./hooks/useTelemetry";
+import { TelemetryProvider, useTelemetryContext } from "./contexts/TelemetryContext";
+import { LapTimerProvider, useLapTimerContext } from "./contexts/LapTimerContext";
+import { AlertProvider, useAlertContext } from "./contexts/AlertContext";
 import { useCamera } from "./hooks/useCamera";
 import { useSDR } from "./hooks/useSDR";
 import { useConfig } from "./hooks/useConfig";
-import { useLapTimer } from "./hooks/useLapTimer";
 import { useFirmware } from "./hooks/useFirmware";
-import { useAlerts } from "./hooks/useAlerts";
 import { useDrivers } from "./hooks/useDrivers";
 import { useSession } from "./hooks/useSession";
 import { useTelemetrySampler } from "./hooks/useTelemetrySampler";
@@ -31,50 +30,31 @@ import type { Lap } from "./types/lap";
 import "./styles/global.css";
 import "./styles/components.css";
 
+/**
+ * Inner content that consumes telemetry, lap timer, and alert contexts.
+ * This component owns the remaining view-specific hooks (camera, SDR,
+ * firmware, strategy, session, drivers) and threads them to Shell.
+ */
 function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }) {
   const { config, loading, saveConfig, resetToDefaults } = useConfig();
 
   const { activeEventId, setActiveEventId } = useActiveEvent();
 
+  // ── Pull shared state from contexts ──────────────────────────
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
-    useTelemetry(config.mqtt.topicPrefix, config.calibration);
-  // Don't attempt WHEP connection until server config has loaded;
-  // the default config has localhost URLs that will fail from remote browsers.
-  // Also skip WHEP entirely in MJPEG mode.
+    useTelemetryContext();
+  const lapTimer = useLapTimerContext();
+  const { alerts, toasts, acknowledgeAlert, dismissToast, clearAlerts } =
+    useAlertContext();
+
+  // ── View-specific hooks ──────────────────────────────────────
   const camera = useCamera(
-    loading || config.camera.mode !== "webrtc" ? "" : config.camera.whepUrl
+    loading || config.camera.mode !== "webrtc" ? "" : config.camera.whepUrl,
   );
   const sdr = useSDR(config.mqtt.topicPrefix);
-
-  // Drivers and sessions
   const drivers = useDrivers();
   const session = useSession();
-
-  // Lap timer — driven by live GPS + optional finish line from config
-  // On lap completion, persist to the active session if one exists
-  const finishLine = config.finishLine ?? null;
-  const handleLapComplete = useCallback(
-    (lap: Lap) => {
-      if (!session.activeSession) return;
-      session.persistLap(session.activeSession.id, {
-        lapNumber: lap.number,
-        durationMs: lap.duration,
-        startTime: new Date(lap.startTime).toISOString(),
-        endTime: new Date(lap.endTime).toISOString(),
-        deltaMs: lap.delta,
-        gpsTrace: lap.gpsTrace ?? null,
-      });
-    },
-    [session],
-  );
-  const lapTimer = useLapTimer(gps, finishLine, handleLapComplete);
-
-  // Firmware status — tracks device firmware hashes via MQTT
   const firmware = useFirmware(config.mqtt.topicPrefix);
-
-  // Alert engine — evaluates rules against live telemetry
-  const { alerts, toasts, acknowledgeAlert, dismissToast, clearAlerts } =
-    useAlerts(config.alerts ?? [], metrics, publish, config.mqtt.topicPrefix);
 
   // Telemetry sampler — samples live metrics during active sessions
   const sampleChannels = config.analysis?.sampleChannels ?? [
@@ -83,7 +63,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
   useTelemetrySampler(
     metrics,
     session.activeSession?.id ?? null,
-    null, // lap ID linking TBD — requires lap persistence to return IDs
+    null,
     sampleChannels,
   );
 
@@ -99,7 +79,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
 
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
 
-  // DTC clear: publish a command on the MQTT clear topic
   const handleClearDtcs = useCallback(() => {
     publish(`${config.mqtt.topicPrefix}DTC/clear`, "1");
   }, [publish, config.mqtt.topicPrefix]);
@@ -169,7 +148,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             }}
             onReset={lapTimer.reset}
             onToggleActive={lapTimer.setActive}
-            hasFinishLine={finishLine !== null}
+            hasFinishLine={config.finishLine !== null && config.finishLine !== undefined}
             onOpenSettings={() => {
               window.location.hash = "#/settings/finishLine";
             }}
@@ -230,12 +209,51 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
   );
 }
 
-function AppShell() {
+/**
+ * Sets up contexts (telemetry, lap timer, alerts) and renders AppContent.
+ * The session hook is needed here so the lap-complete callback can persist laps.
+ */
+function AppProviders() {
+  const { config } = useConfig();
   const eventsHook = useEvents();
+  const session = useSession();
+
+  const finishLine = config.finishLine ?? null;
+
+  const handleLapComplete = useCallback(
+    (lap: Lap) => {
+      if (!session.activeSession) return;
+      session.persistLap(session.activeSession.id, {
+        lapNumber: lap.number,
+        durationMs: lap.duration,
+        startTime: new Date(lap.startTime).toISOString(),
+        endTime: new Date(lap.endTime).toISOString(),
+        deltaMs: lap.delta,
+        gpsTrace: lap.gpsTrace ?? null,
+      });
+    },
+    [session],
+  );
+
   return (
     <ActiveEventProvider>
       <RouterProvider>
-        <AppContent eventsHook={eventsHook} />
+        <TelemetryProvider
+          topicPrefix={config.mqtt.topicPrefix}
+          calibration={config.calibration}
+        >
+          <LapTimerProvider
+            finishLine={finishLine}
+            onLapComplete={handleLapComplete}
+          >
+            <AlertProvider
+              rules={config.alerts ?? []}
+              topicPrefix={config.mqtt.topicPrefix}
+            >
+              <AppContent eventsHook={eventsHook} />
+            </AlertProvider>
+          </LapTimerProvider>
+        </TelemetryProvider>
       </RouterProvider>
     </ActiveEventProvider>
   );
@@ -249,7 +267,7 @@ function App() {
       brokerUrl={config.mqtt.url}
       topicPrefix={config.mqtt.topicPrefix}
     >
-      <AppShell />
+      <AppProviders />
     </MqttProvider>
   );
 }
