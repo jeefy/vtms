@@ -1,8 +1,875 @@
-export function SettingsView() {
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useRoute } from "../contexts/RouterContext";
+import { DriverManager } from "../components/DriverManager";
+import type {
+  AppConfig,
+  CalibrationEntry,
+  CameraConfig,
+  GaugeConfigEntry,
+  MqttConfig,
+  SDRConfig,
+} from "../types/config";
+import type { Driver } from "../types/session";
+
+type SettingsTab =
+  | "connection"
+  | "gauges"
+  | "calibration"
+  | "finishLine"
+  | "drivers";
+
+const TAB_LABELS: { key: SettingsTab; label: string }[] = [
+  { key: "connection", label: "Connection" },
+  { key: "gauges", label: "Gauges" },
+  { key: "calibration", label: "Calibration" },
+  { key: "finishLine", label: "Finish Line" },
+  { key: "drivers", label: "Drivers" },
+];
+
+/**
+ * Validate that a parsed JSON value has the shape of an AppConfig.
+ * Returns null on success or an error message string.
+ */
+function validateImportedConfig(value: unknown): string | null {
+  if (typeof value !== "object" || value === null) return "Config must be a JSON object";
+  const c = value as Record<string, unknown>;
+
+  if (!c.mqtt || typeof c.mqtt !== "object") return "Missing 'mqtt' section";
+  const mqtt = c.mqtt as Record<string, unknown>;
+  if (typeof mqtt.url !== "string") return "mqtt.url must be a string";
+  if (typeof mqtt.topicPrefix !== "string") return "mqtt.topicPrefix must be a string";
+
+  if (c.camera) {
+    const cam = c.camera as Record<string, unknown>;
+    if (typeof cam.whepUrl !== "string") return "camera.whepUrl must be a string";
+    if (cam.mjpegUrl !== undefined && typeof cam.mjpegUrl !== "string") return "camera.mjpegUrl must be a string";
+    if (cam.mode !== undefined && cam.mode !== "webrtc" && cam.mode !== "mjpeg") return "camera.mode must be 'webrtc' or 'mjpeg'";
+  }
+
+  if (c.sdr !== undefined) {
+    if (typeof c.sdr !== "object" || c.sdr === null) return "sdr must be an object";
+    const sdr = c.sdr as Record<string, unknown>;
+    if (typeof sdr.audioWsUrl !== "string") return "sdr.audioWsUrl must be a string";
+  }
+
+  if (!Array.isArray(c.gauges)) return "gauges must be an array";
+  for (let i = 0; i < c.gauges.length; i++) {
+    const g = c.gauges[i];
+    if (typeof g !== "object" || g === null) return `gauges[${i}] must be an object`;
+    const gauge = g as Record<string, unknown>;
+    if (typeof gauge.id !== "string") return `gauges[${i}].id must be a string`;
+    if (typeof gauge.topic !== "string") return `gauges[${i}].topic must be a string`;
+    if (typeof gauge.label !== "string") return `gauges[${i}].label must be a string`;
+    if (typeof gauge.min !== "number") return `gauges[${i}].min must be a number`;
+    if (typeof gauge.max !== "number") return `gauges[${i}].max must be a number`;
+    if (gauge.min >= gauge.max) return `gauges[${i}]: min must be less than max`;
+    if (typeof gauge.unit !== "string") return `gauges[${i}].unit must be a string`;
+    if (gauge.zones !== undefined) {
+      if (!Array.isArray(gauge.zones)) return `gauges[${i}].zones must be an array`;
+      for (let zi = 0; zi < gauge.zones.length; zi++) {
+        const z = gauge.zones[zi];
+        if (typeof z !== "object" || z === null) return `gauges[${i}].zones[${zi}] must be an object`;
+        if (typeof z.from !== "number") return `gauges[${i}].zones[${zi}].from must be a number`;
+        if (typeof z.to !== "number") return `gauges[${i}].zones[${zi}].to must be a number`;
+        if (typeof z.color !== "string") return `gauges[${i}].zones[${zi}].color must be a string`;
+      }
+    }
+    if (gauge.decimals !== undefined && typeof gauge.decimals !== "number") {
+      return `gauges[${i}].decimals must be a number`;
+    }
+  }
+
+  return null;
+}
+
+export interface SettingsViewProps {
+  config: AppConfig;
+  onSave: (config: AppConfig) => Promise<{ ok: boolean; error?: string }>;
+  onReset: () => Promise<{ ok: boolean; error?: string; config?: AppConfig }>;
+  drivers: Driver[];
+  onCreateDriver: (name: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteDriver: (id: number) => Promise<{ ok: boolean; error?: string }>;
+}
+
+export function SettingsView({
+  config,
+  onSave,
+  onReset,
+  drivers,
+  onCreateDriver,
+  onDeleteDriver,
+}: SettingsViewProps) {
+  const { route, navigate } = useRoute();
+
+  // Deep-link: read tab from route
+  const routeTab =
+    route.view === "settings" && "tab" in route ? route.tab : undefined;
+  const initialTab: SettingsTab =
+    routeTab && TAB_LABELS.some((t) => t.key === routeTab)
+      ? (routeTab as SettingsTab)
+      : "connection";
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [draft, setDraft] = useState<AppConfig>(structuredClone(config));
+  const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync tab changes to URL
+  const switchTab = useCallback(
+    (tab: SettingsTab) => {
+      setActiveTab(tab);
+      navigate({ view: "settings", tab });
+    },
+    [navigate],
+  );
+
+  // Respond to external URL changes (e.g. back/forward)
+  useEffect(() => {
+    if (routeTab && TAB_LABELS.some((t) => t.key === routeTab)) {
+      setActiveTab(routeTab as SettingsTab);
+    }
+  }, [routeTab]);
+
+  // ── Draft updaters ──────────────────────────────────────────────
+
+  const updateMqtt = (field: keyof MqttConfig, value: string) => {
+    setDraft((d) => ({ ...d, mqtt: { ...d.mqtt, [field]: value } }));
+  };
+
+  const updateCamera = (field: keyof CameraConfig, value: string) => {
+    setDraft((d) => ({ ...d, camera: { ...d.camera, [field]: value } }));
+  };
+
+  const updateSDR = (field: keyof SDRConfig, value: string) => {
+    setDraft((d) => ({ ...d, sdr: { ...d.sdr, [field]: value } }));
+  };
+
+  const updateFinishLine = (
+    point: "p1" | "p2",
+    coord: "lat" | "lng",
+    value: number,
+  ) => {
+    setDraft((d) => {
+      const fl = d.finishLine ?? {
+        p1: { lat: 0, lng: 0 },
+        p2: { lat: 0, lng: 0 },
+      };
+      return {
+        ...d,
+        finishLine: {
+          ...fl,
+          [point]: { ...fl[point], [coord]: value },
+        },
+      };
+    });
+  };
+
+  const clearFinishLine = () => {
+    setDraft((d) => ({ ...d, finishLine: null }));
+  };
+
+  const updateGauge = (
+    index: number,
+    field: string,
+    value: string | number,
+  ) => {
+    setDraft((d) => {
+      const gauges = [...d.gauges];
+      gauges[index] = { ...gauges[index], [field]: value };
+      return { ...d, gauges };
+    });
+  };
+
+  const addGauge = () => {
+    const id = `gauge_${Date.now()}`;
+    const newGauge: GaugeConfigEntry = {
+      id,
+      topic: "",
+      label: "New Gauge",
+      min: 0,
+      max: 100,
+      unit: "",
+    };
+    setDraft((d) => ({ ...d, gauges: [...d.gauges, newGauge] }));
+  };
+
+  const removeGauge = (index: number) => {
+    setDraft((d) => ({
+      ...d,
+      gauges: d.gauges.filter((_, i) => i !== index),
+    }));
+  };
+
+  const moveGauge = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= draft.gauges.length) return;
+    setDraft((d) => {
+      const gauges = [...d.gauges];
+      [gauges[index], gauges[target]] = [gauges[target], gauges[index]];
+      return { ...d, gauges };
+    });
+  };
+
+  const addZone = (gaugeIndex: number) => {
+    setDraft((d) => {
+      const gauges = [...d.gauges];
+      const gauge = { ...gauges[gaugeIndex] };
+      const zones = [...(gauge.zones ?? [])];
+      zones.push({ from: gauge.min, to: gauge.max, color: "#4ade80" });
+      gauge.zones = zones;
+      gauges[gaugeIndex] = gauge;
+      return { ...d, gauges };
+    });
+  };
+
+  const removeZone = (gaugeIndex: number, zoneIndex: number) => {
+    setDraft((d) => {
+      const gauges = [...d.gauges];
+      const gauge = { ...gauges[gaugeIndex] };
+      const zones = [...(gauge.zones ?? [])];
+      zones.splice(zoneIndex, 1);
+      gauge.zones = zones.length > 0 ? zones : undefined;
+      gauges[gaugeIndex] = gauge;
+      return { ...d, gauges };
+    });
+  };
+
+  const updateZone = (
+    gaugeIndex: number,
+    zoneIndex: number,
+    field: string,
+    value: string | number,
+  ) => {
+    setDraft((d) => {
+      const gauges = [...d.gauges];
+      const gauge = { ...gauges[gaugeIndex] };
+      const zones = [...(gauge.zones ?? [])];
+      zones[zoneIndex] = { ...zones[zoneIndex], [field]: value };
+      gauge.zones = zones;
+      gauges[gaugeIndex] = gauge;
+      return { ...d, gauges };
+    });
+  };
+
+  // ── Calibration helpers ─────────────────────────────────────────
+
+  const addCalibration = () => {
+    const entry: CalibrationEntry = { topic: "", scale: 1, offset: 0 };
+    setDraft((d) => ({
+      ...d,
+      calibration: [...(d.calibration ?? []), entry],
+    }));
+  };
+
+  const removeCalibration = (index: number) => {
+    setDraft((d) => ({
+      ...d,
+      calibration: (d.calibration ?? []).filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateCalibration = (
+    index: number,
+    field: keyof CalibrationEntry,
+    value: string | number | undefined,
+  ) => {
+    setDraft((d) => {
+      const cal = [...(d.calibration ?? [])];
+      cal[index] = { ...cal[index], [field]: value };
+      return { ...d, calibration: cal };
+    });
+  };
+
+  // ── Import / Export ─────────────────────────────────────────────
+
+  const handleExport = useCallback(() => {
+    const json = JSON.stringify(draft, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "vtms-config.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [draft]);
+
+  const handleImport = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result as string);
+          const validationError = validateImportedConfig(parsed);
+          if (validationError) {
+            setError(`Invalid config file: ${validationError}`);
+            return;
+          }
+
+          const imported = parsed as AppConfig;
+          const summary = [
+            `MQTT: ${imported.mqtt.url}`,
+            `Camera: ${imported.camera?.whepUrl ?? "not set"}`,
+            `Gauges: ${imported.gauges.length} (${imported.gauges.map((g) => g.label).join(", ")})`,
+          ].join("\n");
+
+          if (
+            window.confirm(
+              `Import this config?\n\n${summary}\n\nThis will replace the current settings in the form. You can review and Save, or Cancel to discard.`,
+            )
+          ) {
+            setDraft(structuredClone(imported));
+            setError(null);
+          }
+        } catch {
+          setError("Failed to parse config file: invalid JSON");
+        } finally {
+          e.target.value = "";
+        }
+      };
+      reader.readAsText(file);
+    },
+    [],
+  );
+
+  // ── Save / Reset ────────────────────────────────────────────────
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const result = await onSave(draft);
+      if (result.ok) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
+      } else {
+        setError(result.error ?? "Save failed");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unexpected error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setResetting(true);
+    setError(null);
+    try {
+      const result = await onReset();
+      if (result.ok && result.config) {
+        setDraft(structuredClone(result.config));
+      } else {
+        setError(result.error ?? "Reset failed");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unexpected error");
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  // ── Render ──────────────────────────────────────────────────────
+
   return (
-    <div className="view-placeholder">
-      <h2>Settings</h2>
-      <p>Settings view — coming in Phase 5</p>
+    <div className="settings-view">
+      <div className="settings-tabs">
+        {TAB_LABELS.map(({ key, label }) => (
+          <button
+            key={key}
+            className={`settings-tab ${activeTab === key ? "active" : ""}`}
+            onClick={() => switchTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="settings-body">
+        {activeTab === "connection" && (
+          <div className="settings-section">
+            <h3>MQTT</h3>
+            <label className="settings-field">
+              <span>Broker URL</span>
+              <input
+                type="text"
+                value={draft.mqtt.url}
+                onChange={(e) => updateMqtt("url", e.target.value)}
+                placeholder="ws://host:port"
+              />
+            </label>
+            <label className="settings-field">
+              <span>Topic Prefix</span>
+              <input
+                type="text"
+                value={draft.mqtt.topicPrefix}
+                onChange={(e) => updateMqtt("topicPrefix", e.target.value)}
+                placeholder="lemons/"
+              />
+            </label>
+
+            <h3>Camera</h3>
+            <label className="settings-field">
+              <span>Mode</span>
+              <select
+                value={draft.camera.mode}
+                onChange={(e) => updateCamera("mode", e.target.value)}
+              >
+                <option value="webrtc">WebRTC (WHEP)</option>
+                <option value="mjpeg">MJPEG Stream</option>
+              </select>
+            </label>
+            <label className="settings-field">
+              <span>WHEP URL</span>
+              <input
+                type="text"
+                value={draft.camera.whepUrl}
+                onChange={(e) => updateCamera("whepUrl", e.target.value)}
+                placeholder="http://host:1984/api/webrtc?src=cam"
+              />
+            </label>
+            <label className="settings-field">
+              <span>MJPEG URL</span>
+              <input
+                type="text"
+                value={draft.camera.mjpegUrl}
+                onChange={(e) => updateCamera("mjpegUrl", e.target.value)}
+                placeholder="http://host:1984/api/stream.mjpeg?src=cam"
+              />
+            </label>
+
+            <h3>SDR</h3>
+            <label className="settings-field">
+              <span>Audio WS URL</span>
+              <input
+                type="text"
+                value={draft.sdr.audioWsUrl}
+                onChange={(e) => updateSDR("audioWsUrl", e.target.value)}
+                placeholder="ws://host:port"
+              />
+            </label>
+          </div>
+        )}
+
+        {activeTab === "gauges" && (
+          <div className="settings-section">
+            {draft.gauges.map((gauge, i) => (
+              <div key={gauge.id} className="settings-gauge-card">
+                <div className="settings-gauge-header">
+                  <strong>{gauge.label || "Untitled"}</strong>
+                  <div className="settings-gauge-actions">
+                    <button
+                      onClick={() => moveGauge(i, -1)}
+                      disabled={i === 0}
+                      aria-label="Move up"
+                      title="Move up"
+                    >
+                      &uarr;
+                    </button>
+                    <button
+                      onClick={() => moveGauge(i, 1)}
+                      disabled={i === draft.gauges.length - 1}
+                      aria-label="Move down"
+                      title="Move down"
+                    >
+                      &darr;
+                    </button>
+                    <button
+                      onClick={() => removeGauge(i)}
+                      className="settings-remove-btn"
+                      aria-label="Remove gauge"
+                      title="Remove"
+                    >
+                      &times;
+                    </button>
+                  </div>
+                </div>
+                <div className="settings-gauge-fields">
+                  <label className="settings-field">
+                    <span>Label</span>
+                    <input
+                      type="text"
+                      value={gauge.label}
+                      onChange={(e) => updateGauge(i, "label", e.target.value)}
+                    />
+                  </label>
+                  <label className="settings-field">
+                    <span>MQTT Topic</span>
+                    <input
+                      type="text"
+                      value={gauge.topic}
+                      onChange={(e) => updateGauge(i, "topic", e.target.value)}
+                      placeholder="lemons/RPM"
+                    />
+                  </label>
+                  <div className="settings-field-row">
+                    <label className="settings-field">
+                      <span>Min</span>
+                      <input
+                        type="number"
+                        value={gauge.min}
+                        onChange={(e) =>
+                          updateGauge(i, "min", Number(e.target.value))
+                        }
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Max</span>
+                      <input
+                        type="number"
+                        value={gauge.max}
+                        onChange={(e) =>
+                          updateGauge(i, "max", Number(e.target.value))
+                        }
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Unit</span>
+                      <input
+                        type="text"
+                        value={gauge.unit}
+                        onChange={(e) =>
+                          updateGauge(i, "unit", e.target.value)
+                        }
+                        placeholder="rpm"
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Decimals</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={3}
+                        value={gauge.decimals ?? 0}
+                        onChange={(e) =>
+                          updateGauge(i, "decimals", Number(e.target.value))
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+                <div className="settings-zones">
+                  <div className="settings-zones-header">
+                    <span className="settings-zones-label">Color Zones</span>
+                    <button
+                      className="settings-zone-add-btn"
+                      onClick={() => addZone(i)}
+                      type="button"
+                    >
+                      + Zone
+                    </button>
+                  </div>
+                  {(gauge.zones ?? []).map((zone, zi) => (
+                    <div key={zi} className="settings-zone-row">
+                      <label className="settings-field">
+                        <span>From</span>
+                        <input
+                          type="number"
+                          value={zone.from}
+                          onChange={(e) =>
+                            updateZone(i, zi, "from", Number(e.target.value))
+                          }
+                        />
+                      </label>
+                      <label className="settings-field">
+                        <span>To</span>
+                        <input
+                          type="number"
+                          value={zone.to}
+                          onChange={(e) =>
+                            updateZone(i, zi, "to", Number(e.target.value))
+                          }
+                        />
+                      </label>
+                      <label className="settings-field settings-field-color">
+                        <span>Color</span>
+                        <div className="settings-color-input">
+                          <input
+                            type="color"
+                            value={zone.color}
+                            onChange={(e) =>
+                              updateZone(i, zi, "color", e.target.value)
+                            }
+                          />
+                          <input
+                            type="text"
+                            value={zone.color}
+                            onChange={(e) =>
+                              updateZone(i, zi, "color", e.target.value)
+                            }
+                            placeholder="#4ade80"
+                            className="settings-color-text"
+                          />
+                        </div>
+                      </label>
+                      <button
+                        className="settings-zone-remove-btn"
+                        onClick={() => removeZone(i, zi)}
+                        aria-label="Remove zone"
+                        title="Remove zone"
+                        type="button"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <button className="settings-add-btn" onClick={addGauge}>
+              + Add Gauge
+            </button>
+          </div>
+        )}
+
+        {activeTab === "calibration" && (
+          <div className="settings-section">
+            <p className="settings-calibration-hint">
+              Calibration transforms raw sensor values:{" "}
+              <code>calibrated = (raw &times; scale) + offset</code>. Optional
+              clamp bounds restrict the output range.
+            </p>
+            {(draft.calibration ?? []).map((entry, i) => (
+              <div key={i} className="settings-gauge-card">
+                <div className="settings-gauge-header">
+                  <strong>{entry.topic || "New Entry"}</strong>
+                  <div className="settings-gauge-actions">
+                    <button
+                      onClick={() => removeCalibration(i)}
+                      className="settings-remove-btn"
+                      aria-label="Remove calibration entry"
+                      title="Remove"
+                    >
+                      &times;
+                    </button>
+                  </div>
+                </div>
+                <div className="settings-gauge-fields">
+                  <label className="settings-field">
+                    <span>MQTT Topic</span>
+                    <input
+                      type="text"
+                      value={entry.topic}
+                      onChange={(e) =>
+                        updateCalibration(i, "topic", e.target.value)
+                      }
+                      placeholder="lemons/analog/fuel_level"
+                    />
+                  </label>
+                  <div className="settings-field-row">
+                    <label className="settings-field">
+                      <span>Scale</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={entry.scale}
+                        onChange={(e) =>
+                          updateCalibration(i, "scale", Number(e.target.value))
+                        }
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Offset</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={entry.offset}
+                        onChange={(e) =>
+                          updateCalibration(i, "offset", Number(e.target.value))
+                        }
+                      />
+                    </label>
+                  </div>
+                  <div className="settings-field-row">
+                    <label className="settings-field">
+                      <span>Clamp Min</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={entry.clampMin ?? ""}
+                        onChange={(e) =>
+                          updateCalibration(
+                            i,
+                            "clampMin",
+                            e.target.value === ""
+                              ? undefined
+                              : Number(e.target.value),
+                          )
+                        }
+                        placeholder="none"
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Clamp Max</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={entry.clampMax ?? ""}
+                        onChange={(e) =>
+                          updateCalibration(
+                            i,
+                            "clampMax",
+                            e.target.value === ""
+                              ? undefined
+                              : Number(e.target.value),
+                          )
+                        }
+                        placeholder="none"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            ))}
+            <button className="settings-add-btn" onClick={addCalibration}>
+              + Add Calibration Entry
+            </button>
+          </div>
+        )}
+
+        {activeTab === "finishLine" && (
+          <div className="settings-section">
+            <p className="settings-calibration-hint">
+              Define a start/finish line using two GPS points. The lap timer will
+              detect crossings between these points.
+            </p>
+            {draft.finishLine ? (
+              <>
+                <h3>Point 1</h3>
+                <div className="settings-field-row">
+                  <label className="settings-field">
+                    <span>Latitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.finishLine.p1.lat}
+                      onChange={(e) =>
+                        updateFinishLine("p1", "lat", Number(e.target.value))
+                      }
+                    />
+                  </label>
+                  <label className="settings-field">
+                    <span>Longitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.finishLine.p1.lng}
+                      onChange={(e) =>
+                        updateFinishLine("p1", "lng", Number(e.target.value))
+                      }
+                    />
+                  </label>
+                </div>
+                <h3>Point 2</h3>
+                <div className="settings-field-row">
+                  <label className="settings-field">
+                    <span>Latitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.finishLine.p2.lat}
+                      onChange={(e) =>
+                        updateFinishLine("p2", "lat", Number(e.target.value))
+                      }
+                    />
+                  </label>
+                  <label className="settings-field">
+                    <span>Longitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.finishLine.p2.lng}
+                      onChange={(e) =>
+                        updateFinishLine("p2", "lng", Number(e.target.value))
+                      }
+                    />
+                  </label>
+                </div>
+                <button
+                  className="settings-remove-btn"
+                  onClick={clearFinishLine}
+                >
+                  Clear Finish Line
+                </button>
+              </>
+            ) : (
+              <button
+                className="settings-add-btn"
+                onClick={() => updateFinishLine("p1", "lat", 0)}
+              >
+                + Set Finish Line
+              </button>
+            )}
+          </div>
+        )}
+
+        {activeTab === "drivers" && (
+          <div className="settings-section">
+            <p className="settings-calibration-hint">
+              Manage the drivers for your team. Drivers are used for session
+              tracking and event weekend planning.
+            </p>
+            <DriverManager
+              drivers={drivers}
+              onCreateDriver={onCreateDriver}
+              onDeleteDriver={onDeleteDriver}
+            />
+          </div>
+        )}
+      </div>
+
+      {error && <div className="settings-error">{error}</div>}
+
+      <div className="settings-footer">
+        <div className="settings-footer-left">
+          <button
+            className="settings-btn settings-btn-secondary"
+            onClick={handleReset}
+            disabled={saving || resetting}
+          >
+            {resetting ? "Resetting..." : "Reset to Defaults"}
+          </button>
+          <button
+            className="settings-btn settings-btn-secondary"
+            onClick={handleExport}
+            disabled={saving || resetting}
+          >
+            Export
+          </button>
+          <button
+            className="settings-btn settings-btn-secondary"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={saving || resetting}
+          >
+            Import
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            onChange={handleImport}
+            style={{ display: "none" }}
+            aria-label="Import config file"
+          />
+        </div>
+        <div className="settings-footer-right">
+          <button
+            className="settings-btn settings-btn-primary"
+            onClick={handleSave}
+            disabled={saving || resetting}
+          >
+            {saving ? "Saving..." : saved ? "Saved!" : "Save"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

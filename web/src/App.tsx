@@ -1,11 +1,10 @@
-import { useState, useCallback } from "react";
+import { useCallback } from "react";
 import { StatusBar } from "./components/StatusBar";
 import { Shell } from "./components/Shell";
 import { MapView } from "./components/MapView";
 import { GaugePanel } from "./components/GaugePanel";
 import { CameraView } from "./components/CameraView";
 import { SDRPanel } from "./components/SDRPanel";
-import { SettingsPanel } from "./components/SettingsPanel";
 import { LapTimerPanel } from "./components/LapTimerPanel";
 import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
@@ -33,7 +32,6 @@ import "./App.css";
 
 function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }) {
   const { config, loading, saveConfig, resetToDefaults } = useConfig();
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const { activeEventId, setActiveEventId } = useActiveEvent();
 
@@ -171,7 +169,9 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             onReset={lapTimer.reset}
             onToggleActive={lapTimer.setActive}
             hasFinishLine={finishLine !== null}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => {
+              window.location.hash = "#/settings/finishLine";
+            }}
           />
         }
         dtc={
@@ -218,26 +218,13 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         sessionHook={session}
         drivers={drivers.drivers}
         eventsHook={eventsHook}
+        config={config}
+        onSaveConfig={saveConfig}
+        onResetConfig={resetToDefaults}
+        onCreateDriver={drivers.createDriver}
+        onDeleteDriver={drivers.deleteDriver}
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
-      {settingsOpen && (
-        <SettingsPanel
-          config={config}
-          onSave={saveConfig}
-          onReset={resetToDefaults}
-          onClose={() => setSettingsOpen(false)}
-          drivers={drivers.drivers}
-          onCreateDriver={drivers.createDriver}
-          onDeleteDriver={drivers.deleteDriver}
-          events={eventsHook.events}
-          onCreateEvent={eventsHook.createEvent}
-          onDeleteEvent={eventsHook.deleteEvent}
-          onViewEvent={(id) => {
-            setSettingsOpen(false);
-            window.location.hash = `#/events/${id}`;
-          }}
-        />
-      )}
     </>
   );
 }

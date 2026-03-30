@@ -10,6 +10,7 @@ import { PitBoardView } from "./PitBoardView";
 import type { Lap } from "../types/lap";
 import type { StrategyState } from "../types/strategy";
 import type { AlertRule, FiredAlert } from "../types/alerts";
+import type { AppConfig } from "../types/config";
 import type { useSession } from "../hooks/useSession";
 import type { useEvents } from "../hooks/useEvents";
 import type { Driver } from "../types/session";
@@ -44,6 +45,12 @@ interface ShellProps {
   drivers: Driver[];
   /** Events data for EventsView */
   eventsHook: ReturnType<typeof useEvents>;
+  /** Settings data for SettingsView */
+  config: AppConfig;
+  onSaveConfig: (config: AppConfig) => Promise<{ ok: boolean; error?: string }>;
+  onResetConfig: () => Promise<{ ok: boolean; error?: string; config?: AppConfig }>;
+  onCreateDriver: (name: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteDriver: (id: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function Shell({
@@ -66,6 +73,11 @@ export function Shell({
   sessionHook,
   drivers,
   eventsHook,
+  config,
+  onSaveConfig,
+  onResetConfig,
+  onCreateDriver,
+  onDeleteDriver,
 }: ShellProps) {
   const { route, navigate } = useRoute();
 
@@ -111,7 +123,16 @@ export function Shell({
       case "events":
         return <EventsView eventsHook={eventsHook} />;
       case "settings":
-        return <SettingsView />;
+        return (
+          <SettingsView
+            config={config}
+            onSave={onSaveConfig}
+            onReset={onResetConfig}
+            drivers={drivers}
+            onCreateDriver={onCreateDriver}
+            onDeleteDriver={onDeleteDriver}
+          />
+        );
       default:
         return (
           <LiveView
