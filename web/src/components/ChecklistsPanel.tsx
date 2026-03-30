@@ -96,7 +96,8 @@ export function ChecklistsPanel({ events }: ChecklistsPanelProps) {
 
       {templates.length === 0 && !loading && (
         <div className="checklists-no-templates">
-          No checklist templates found. Create templates in Event Detail &gt; Manage Templates.
+          No checklist templates found. Open an event from Settings &gt; Events,
+          then use the Checklist tab &gt; Manage Templates to create them.
         </div>
       )}
 

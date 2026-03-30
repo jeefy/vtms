@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
-import type { EventDetail as EventDetailType, ChecklistRun } from "../../types/event";
+import type { EventDetail as EventDetailType, ChecklistRun, ChecklistTemplate } from "../../types/event";
 import { useEvents } from "../../hooks/useEvents";
 import { useDrivers } from "../../hooks/useDrivers";
 import { useSession } from "../../hooks/useSession";
 import { ScheduleBuilder } from "./ScheduleBuilder";
 import { EventModal } from "./EventModal";
+import { ChecklistTemplateManager } from "./ChecklistTemplateManager";
 
 type TabId = "schedule" | "checklist" | "sessions";
 
@@ -26,6 +27,8 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
   const [error, setError] = useState<string | null>(null);
   const [checklistRuns, setChecklistRuns] = useState<ChecklistRun[]>([]);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [templateManagerOpen, setTemplateManagerOpen] = useState(false);
+  const [templates, setTemplates] = useState<ChecklistTemplate[]>([]);
   const [linkSessionId, setLinkSessionId] = useState<number | "">(""); 
 
   const events = useEvents();
@@ -57,10 +60,16 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
     }
   }, [eventId, API]);
 
+  const loadTemplates = useCallback(async () => {
+    const result = await events.fetchTemplates();
+    if (result.ok) setTemplates(result.templates);
+  }, [events.fetchTemplates]);
+
   useEffect(() => {
     loadDetail();
     loadChecklistRuns();
-  }, [loadDetail, loadChecklistRuns]);
+    loadTemplates();
+  }, [loadDetail, loadChecklistRuns, loadTemplates]);
 
   // ── Schedule handlers ─────────────────────────────────
 
@@ -202,6 +211,26 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
     if (result.ok) onClose();
   }, [eventId, events.deleteEvent, onClose]);
 
+  // ── Template management callbacks ─────────────────────
+
+  const handleCreateTemplate = useCallback(
+    async (name: string) => {
+      const result = await events.createTemplate(name);
+      if (result.ok) await loadTemplates();
+      return result;
+    },
+    [events.createTemplate, loadTemplates],
+  );
+
+  const handleDeleteTemplate = useCallback(
+    async (id: number) => {
+      const result = await events.deleteTemplate(id);
+      if (result.ok) await loadTemplates();
+      return result;
+    },
+    [events.deleteTemplate, loadTemplates],
+  );
+
   // ── Render ────────────────────────────────────────────
 
   if (loading) {
@@ -286,9 +315,15 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
 
         {activeTab === "checklist" && (
           <div className="event-checklist-summary">
+            <div className="event-checklist-actions">
+              <button onClick={() => setTemplateManagerOpen(true)}>
+                Manage Templates
+              </button>
+            </div>
             <p className="event-checklist-hint">
-              Manage checklists from the <strong>Checklists</strong> panel below.
-              Set this event as your active event to start new runs.
+              Create checklist templates above, then set this event as your
+              active event in the status bar to start runs from the
+              dashboard <strong>Checklists</strong> panel.
             </p>
             {checklistRuns.length === 0 ? (
               <p className="event-checklist-empty">No checklist runs for this event yet.</p>
@@ -383,6 +418,19 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
           event={detail}
           onSave={handleEditEvent}
           onClose={() => setEditModalOpen(false)}
+        />
+      )}
+
+      {templateManagerOpen && (
+        <ChecklistTemplateManager
+          templates={templates}
+          onClose={() => setTemplateManagerOpen(false)}
+          onCreateTemplate={handleCreateTemplate}
+          onDeleteTemplate={handleDeleteTemplate}
+          onFetchDetail={events.fetchTemplateDetail}
+          onAddItem={events.addTemplateItem}
+          onUpdateItem={events.updateTemplateItem}
+          onDeleteItem={events.deleteTemplateItem}
         />
       )}
     </div>
