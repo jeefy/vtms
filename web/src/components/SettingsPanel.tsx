@@ -2,6 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import type { AppConfig, CalibrationEntry, CameraConfig, GaugeConfigEntry, MqttConfig, SDRConfig } from "../types/config";
 import type { AlertRule, AlertCondition, AlertSeverity, ComparisonOp, ThresholdCondition, RateCondition, SessionRelativeCondition } from "../types/alerts";
 import type { Driver } from "../types/session";
+import type { Event } from "../types/event";
 import { DriverManager } from "./DriverManager";
 
 /**
@@ -72,15 +73,25 @@ interface SettingsPanelProps {
   drivers: Driver[];
   onCreateDriver: (name: string) => Promise<{ ok: boolean; error?: string }>;
   onDeleteDriver: (id: number) => Promise<{ ok: boolean; error?: string }>;
+  events: Event[];
+  onCreateEvent: (data: {
+    name: string;
+    track?: string;
+    startDate: string;
+    endDate: string;
+    notes?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteEvent: (id: number) => Promise<{ ok: boolean; error?: string }>;
+  onViewEvent: (id: number) => void;
 }
 
-export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCreateDriver, onDeleteDriver }: SettingsPanelProps) {
+export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCreateDriver, onDeleteDriver, events, onCreateEvent, onDeleteEvent, onViewEvent }: SettingsPanelProps) {
   const [draft, setDraft] = useState<AppConfig>(structuredClone(config));
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "connection" | "gauges" | "calibration" | "finishLine" | "drivers" | "alerts"
+    "connection" | "gauges" | "calibration" | "finishLine" | "drivers" | "alerts" | "events"
   >("connection");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -392,6 +403,12 @@ export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCre
             onClick={() => setActiveTab("alerts")}
           >
             Alerts
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "events" ? "active" : ""}`}
+            onClick={() => setActiveTab("events")}
+          >
+            Events
           </button>
         </div>
 
@@ -983,6 +1000,21 @@ export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCre
               </button>
             </div>
           )}
+
+          {activeTab === "events" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Manage race weekend events. Click an event to view its full
+                detail including schedule, sessions, and checklists.
+              </p>
+              <EventManager
+                events={events}
+                onCreateEvent={onCreateEvent}
+                onDeleteEvent={onDeleteEvent}
+                onViewEvent={onViewEvent}
+              />
+            </div>
+          )}
         </div>
 
         {error && <div className="settings-error">{error}</div>}
@@ -1017,6 +1049,177 @@ export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCre
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── Event Manager (inline, reuses settings card styling) ──────────
+
+function EventManager({
+  events,
+  onCreateEvent,
+  onDeleteEvent,
+  onViewEvent,
+}: {
+  events: Event[];
+  onCreateEvent: (data: {
+    name: string;
+    track?: string;
+    startDate: string;
+    endDate: string;
+    notes?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteEvent: (id: number) => Promise<{ ok: boolean; error?: string }>;
+  onViewEvent: (id: number) => void;
+}) {
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newTrack, setNewTrack] = useState("");
+  const [newStart, setNewStart] = useState("");
+  const [newEnd, setNewEnd] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCreate = async () => {
+    if (!newName.trim() || !newStart || !newEnd) return;
+    setBusy(true);
+    setError(null);
+    const result = await onCreateEvent({
+      name: newName.trim(),
+      track: newTrack.trim() || undefined,
+      startDate: newStart,
+      endDate: newEnd,
+    });
+    if (!result.ok) {
+      setError(result.error ?? "Failed to create event");
+    } else {
+      setNewName("");
+      setNewTrack("");
+      setNewStart("");
+      setNewEnd("");
+      setCreating(false);
+    }
+    setBusy(false);
+  };
+
+  const handleDelete = async (id: number, name: string) => {
+    if (!window.confirm(`Delete event "${name}"? This cannot be undone.`)) return;
+    setBusy(true);
+    setError(null);
+    const result = await onDeleteEvent(id);
+    if (!result.ok) {
+      setError(result.error ?? "Failed to delete event");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="event-manager">
+      {events.length === 0 && !creating && (
+        <div className="checklists-no-templates">
+          No events yet. Create one to get started.
+        </div>
+      )}
+
+      {events.map((ev) => (
+        <div key={ev.id} className="settings-gauge-card">
+          <div className="settings-gauge-header">
+            <strong>{ev.name}</strong>
+            <div className="settings-gauge-actions">
+              <button
+                onClick={() => onViewEvent(ev.id)}
+                title="View event detail"
+              >
+                Open
+              </button>
+              <button
+                onClick={() => handleDelete(ev.id, ev.name)}
+                className="settings-remove-btn"
+                disabled={busy}
+                title="Delete event"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+          <div className="settings-gauge-fields">
+            {ev.track && (
+              <span className="event-manager-meta">Track: {ev.track}</span>
+            )}
+            <span className="event-manager-meta">
+              {new Date(ev.start_date).toLocaleDateString()} &ndash;{" "}
+              {new Date(ev.end_date).toLocaleDateString()}
+            </span>
+          </div>
+        </div>
+      ))}
+
+      {creating ? (
+        <div className="settings-gauge-card">
+          <div className="settings-gauge-fields">
+            <label className="settings-field">
+              <span>Event Name</span>
+              <input
+                type="text"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Weekend at Thunderhill"
+              />
+            </label>
+            <label className="settings-field">
+              <span>Track (optional)</span>
+              <input
+                type="text"
+                value={newTrack}
+                onChange={(e) => setNewTrack(e.target.value)}
+                placeholder="Thunderhill Raceway"
+              />
+            </label>
+            <div className="settings-field-row">
+              <label className="settings-field">
+                <span>Start Date</span>
+                <input
+                  type="date"
+                  value={newStart}
+                  onChange={(e) => setNewStart(e.target.value)}
+                />
+              </label>
+              <label className="settings-field">
+                <span>End Date</span>
+                <input
+                  type="date"
+                  value={newEnd}
+                  onChange={(e) => setNewEnd(e.target.value)}
+                />
+              </label>
+            </div>
+            {error && <div className="settings-error">{error}</div>}
+            <div className="settings-field-row">
+              <button
+                className="settings-btn settings-btn-primary"
+                onClick={handleCreate}
+                disabled={busy || !newName.trim() || !newStart || !newEnd}
+              >
+                {busy ? "Creating..." : "Create"}
+              </button>
+              <button
+                className="settings-btn settings-btn-secondary"
+                onClick={() => {
+                  setCreating(false);
+                  setError(null);
+                }}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button className="settings-add-btn" onClick={() => setCreating(true)}>
+          + Add Event
+        </button>
+      )}
     </div>
   );
 }

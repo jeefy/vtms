@@ -9,7 +9,6 @@ interface StatusBarProps {
   sdrStatus: SDRStatus;
   onOpenSettings: () => void;
   onPitBoard: () => void;
-  onEvents: () => void;
   events: Event[];
   activeEventId: number | null;
   onSetActiveEvent: (id: number | null) => void;
@@ -36,7 +35,6 @@ export function StatusBar({
   sdrStatus,
   onOpenSettings,
   onPitBoard,
-  onEvents,
   events,
   activeEventId,
   onSetActiveEvent,
@@ -92,9 +90,6 @@ export function StatusBar({
             {dtcs.map((d) => d.code).join(", ")}
           </span>
         )}
-        <button className="settings-gear-btn" onClick={onEvents} aria-label="Events" title="Events">
-          &#9776;
-        </button>
         <button className="settings-gear-btn" onClick={onPitBoard} aria-label="Pit board mode" title="Pit Board">
           &#9632;
         </button>

@@ -1,50 +1,38 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
-import type { Event } from "../types/event";
+import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
 
 interface ActiveEventContextValue {
-  activeEvent: Event | null;
-  setActiveEvent: (event: Event | null) => void;
+  activeEventId: number | null;
+  setActiveEventId: (id: number | null) => void;
 }
 
 const ActiveEventContext = createContext<ActiveEventContextValue>({
-  activeEvent: null,
-  setActiveEvent: () => {},
+  activeEventId: null,
+  setActiveEventId: () => {},
 });
 
 const STORAGE_KEY = "vtms-active-event-id";
 
-interface ActiveEventProviderProps {
-  events: Event[];
-  children: ReactNode;
-}
-
-export function ActiveEventProvider({ events, children }: ActiveEventProviderProps) {
-  const [activeEvent, setActiveEventState] = useState<Event | null>(null);
-
-  // On mount, try to restore from localStorage
-  useEffect(() => {
-    const storedId = localStorage.getItem(STORAGE_KEY);
-    if (storedId !== null) {
-      const id = parseInt(storedId, 10);
-      const found = events.find((e) => e.id === id) ?? null;
-      setActiveEventState(found);
+export function ActiveEventProvider({ children }: { children: ReactNode }) {
+  const [activeEventId, setActiveEventIdState] = useState<number | null>(() => {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored !== null) {
+      const id = parseInt(stored, 10);
+      return Number.isNaN(id) ? null : id;
     }
-  }, [events]);
+    return null;
+  });
 
-  const setActiveEvent = useCallback(
-    (event: Event | null) => {
-      setActiveEventState(event);
-      if (event) {
-        localStorage.setItem(STORAGE_KEY, String(event.id));
-      } else {
-        localStorage.removeItem(STORAGE_KEY);
-      }
-    },
-    [],
-  );
+  const setActiveEventId = useCallback((id: number | null) => {
+    setActiveEventIdState(id);
+    if (id !== null) {
+      localStorage.setItem(STORAGE_KEY, String(id));
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }, []);
 
   return (
-    <ActiveEventContext.Provider value={{ activeEvent, setActiveEvent }}>
+    <ActiveEventContext.Provider value={{ activeEventId, setActiveEventId }}>
       {children}
     </ActiveEventContext.Provider>
   );

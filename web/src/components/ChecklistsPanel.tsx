@@ -1,16 +1,25 @@
 import { useState } from "react";
 import { useActiveEvent } from "../contexts/ActiveEventContext";
 import { useChecklists } from "../hooks/useChecklists";
+import type { Event } from "../types/event";
 import type { ChecklistRunDetail, EventChecklistItem } from "../types/event";
 
-export function ChecklistsPanel() {
-  const { activeEvent } = useActiveEvent();
+interface ChecklistsPanelProps {
+  events: Event[];
+}
+
+export function ChecklistsPanel({ events }: ChecklistsPanelProps) {
+  const { activeEventId } = useActiveEvent();
   const { runs, templates, loading, startRun, toggleItem, signOff, deleteRun, refresh } =
-    useChecklists(activeEvent?.id ?? null);
+    useChecklists(activeEventId);
   const [signOffName, setSignOffName] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
 
-  if (!activeEvent) {
+  const activeEventName = activeEventId
+    ? events.find((e) => e.id === activeEventId)?.name ?? "Unknown Event"
+    : null;
+
+  if (!activeEventId) {
     return (
       <div className="checklists-panel">
         <h4>Checklists</h4>
@@ -58,7 +67,7 @@ export function ChecklistsPanel() {
   return (
     <div className="checklists-panel">
       <div className="checklists-panel-header">
-        <h4>Checklists — {activeEvent.name}</h4>
+        <h4>Checklists — {activeEventName}</h4>
         <button className="checklists-refresh-btn" onClick={refresh} title="Refresh">
           &#8635;
         </button>

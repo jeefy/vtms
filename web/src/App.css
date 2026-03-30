@@ -1065,8 +1065,8 @@ body,
 .transcription-log-container {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 80px;
+  flex: 0 0 auto;
+  min-height: 0;
 }
 
 .transcription-log__header {
@@ -1103,7 +1103,8 @@ body,
 
 .transcription-log {
   flex: 1;
-  min-height: 80px;
+  max-height: 120px;
+  min-height: 0;
   overflow-y: auto;
   background: rgba(0, 0, 0, 0.2);
   border: 1px solid var(--border);

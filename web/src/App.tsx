@@ -18,8 +18,6 @@ import { AnalysisView } from "./components/analysis/AnalysisView";
 import { StrategyPanel } from "./components/StrategyPanel";
 import { PitBoardView } from "./components/PitBoardView";
 import { EventDetail } from "./components/events/EventDetail";
-import { EventListPanel } from "./components/events/EventListPanel";
-import { EventModal } from "./components/events/EventModal";
 import { ChecklistsPanel } from "./components/ChecklistsPanel";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useActiveEvent } from "./contexts/ActiveEventContext";
@@ -51,10 +49,8 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
     return params.get("pitboard") === "1";
   });
   const [eventViewId, setEventViewId] = useState<number | null>(null);
-  const [eventListOpen, setEventListOpen] = useState(false);
-  const [eventModalOpen, setEventModalOpen] = useState(false);
 
-  const { activeEvent, setActiveEvent } = useActiveEvent();
+  const { activeEventId, setActiveEventId } = useActiveEvent();
 
   const { metrics, gps, trail, dtcs, connectionStatus, publish } =
     useTelemetry(config.mqtt.topicPrefix, config.calibration);
@@ -187,13 +183,9 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             sdrStatus={sdr.status}
             onOpenSettings={() => setSettingsOpen(true)}
             onPitBoard={() => setPitBoardMode(true)}
-            onEvents={() => setEventListOpen(!eventListOpen)}
             events={eventsHook.events}
-            activeEventId={activeEvent?.id ?? null}
-            onSetActiveEvent={(id) => {
-              const event = id !== null ? eventsHook.events.find((e) => e.id === id) ?? null : null;
-              setActiveEvent(event);
-            }}
+            activeEventId={activeEventId}
+            onSetActiveEvent={setActiveEventId}
           />
         }
         camera={
@@ -291,19 +283,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             onUpdateConfig={strategy.updateConfig}
           />
         }
-        events={
-          eventListOpen ? (
-            <EventListPanel
-              events={eventsHook.events}
-              onNewEvent={() => setEventModalOpen(true)}
-              onSelectEvent={(id) => {
-                setEventViewId(id);
-                setEventListOpen(false);
-              }}
-            />
-          ) : undefined
-        }
-        checklists={<ChecklistsPanel />}
+        checklists={<ChecklistsPanel events={eventsHook.events} />}
       />
       <AlertToast toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
@@ -315,6 +295,13 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
           drivers={drivers.drivers}
           onCreateDriver={drivers.createDriver}
           onDeleteDriver={drivers.deleteDriver}
+          events={eventsHook.events}
+          onCreateEvent={eventsHook.createEvent}
+          onDeleteEvent={eventsHook.deleteEvent}
+          onViewEvent={(id) => {
+            setSettingsOpen(false);
+            setEventViewId(id);
+          }}
         />
       )}
       {sessionModalOpen && (
@@ -323,15 +310,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
           sessions={session.sessions}
           onSave={session.createSession}
           onClose={() => setSessionModalOpen(false)}
-        />
-      )}
-      {eventModalOpen && (
-        <EventModal
-          onSave={async (data) => {
-            const result = await eventsHook.createEvent(data);
-            return result;
-          }}
-          onClose={() => setEventModalOpen(false)}
         />
       )}
       {comparison && (
@@ -347,7 +325,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
 function AppShell() {
   const eventsHook = useEvents();
   return (
-    <ActiveEventProvider events={eventsHook.events}>
+    <ActiveEventProvider>
       <AppContent eventsHook={eventsHook} />
     </ActiveEventProvider>
   );
