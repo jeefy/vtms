@@ -202,6 +202,7 @@ class FrequencyScanner:
         self._gain = gain
         self._ppm = ppm
         self._stopped = False
+        self._last_freq: int = 0
 
     def measure_power(self, freq_hz: int) -> float:
         """Measure signal power at a given frequency.
@@ -221,8 +222,10 @@ class FrequencyScanner:
             ppm=self._ppm,
         )
 
-        # Discard first read for PLL settling
-        self.sdr.read_samples(self.dwell_samples)
+        # Discard first read for PLL settling, unless frequency delta is small
+        if abs(freq_hz - self._last_freq) >= 100_000:
+            self.sdr.read_samples(self.dwell_samples)
+        self._last_freq = freq_hz
 
         # Measurement read
         samples = self.sdr.read_samples(self.dwell_samples)
@@ -380,6 +383,9 @@ class FrequencyScanner:
                     elapsed = time.time() - start_time
                     if elapsed >= duration_sec:
                         break
+
+                    if freq in ever_active:
+                        continue
 
                     power_db = self.measure_power(freq)
 

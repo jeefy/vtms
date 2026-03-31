@@ -134,6 +134,11 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             onPublish={sdr.publish}
             audioWsUrl={config.sdr.audioWsUrl}
             onClearTranscriptions={sdr.clearTranscriptions}
+            scanStatus={sdr.scanStatus}
+            scanProgress={sdr.scanProgress}
+            scanResults={sdr.scanResults}
+            onStartScan={sdr.startScan}
+            onCancelScan={sdr.cancelScan}
           />
         }
         lapTimer={

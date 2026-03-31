@@ -1000,3 +1000,233 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* ── Scan Dialog & Results ──────────────────────────────── */
+.sdr-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.sdr-panel__header .sdr-panel__title {
+  padding: 0;
+  border-bottom: none;
+  background: none;
+  font-size: 14px;
+}
+
+.sdr-panel__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sdr-panel__scan-btn {
+  background: var(--accent);
+  color: var(--text);
+  border: none;
+  padding: 4px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sdr-panel__scan-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.sdr-panel__scan-btn:disabled {
+  background: var(--surface-hover);
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+.sdr-panel__scan-btn--cancel {
+  background: var(--red);
+}
+
+.sdr-panel__scan-btn--cancel:hover {
+  background: #dc2626;
+}
+
+.scan-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.scan-dialog__content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+}
+
+.scan-dialog__title {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.scan-dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scan-dialog__row {
+  display: flex;
+  gap: 12px;
+}
+
+.scan-dialog__row .scan-dialog__field {
+  flex: 1;
+}
+
+.scan-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scan-dialog__field label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.scan-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.scan-dialog__btn {
+  padding: 6px 16px;
+  border-radius: 4px;
+  border: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.scan-dialog__btn--start {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.scan-dialog__btn--start:hover {
+  background: var(--accent-hover);
+}
+
+.scan-dialog__btn--cancel {
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+.scan-dialog__btn--cancel:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.scan-results {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.scan-results__header {
+  padding: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.scan-results__table-container {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.scan-results__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.scan-results__table th,
+.scan-results__table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.scan-results__table th {
+  color: var(--text-dim);
+  font-weight: normal;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+
+.scan-results__row--active {
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.scan-results__freq {
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.scan-results__freq:hover {
+  color: var(--accent-hover);
+}
+
+.scan-results__empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.scan-results__progress-container {
+  height: 4px;
+  background: var(--bg);
+  width: 100%;
+}
+
+.scan-results__progress {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.scan-results__status--active {
+  color: var(--green);
+}
+
+.scan-results__status--clear {
+  color: var(--text-dim);
+}

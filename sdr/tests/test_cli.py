@@ -1546,3 +1546,106 @@ class TestRecordDCSOption:
         )
         # Should get past CLI parsing without DCS errors
         assert "dcs_code" not in (result.output or "").lower() or result.exit_code == 0
+
+
+class TestRecordMultiCommand:
+    def test_record_multi_help(self, runner):
+        result = runner.invoke(main, ["record-multi", "--help"])
+        assert result.exit_code == 0
+        assert "--channel" in result.output or "-c" in result.output
+        assert "--gain" in result.output
+        assert "--squelch" in result.output
+        assert "--duration" in result.output
+
+    def test_record_multi_requires_at_least_two_channels(
+        self, runner, mock_sdr, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "462.5625M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0
+        assert "2" in result.output or "channel" in result.output.lower()
+
+    def test_record_multi_invalid_freq_format(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "notafreq:fm", "-c", "462.6125M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0
+
+    def test_record_multi_invalid_mod(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "462.5625M:cw", "-c", "462.6125M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0
+
+    def test_record_multi_channels_too_far_apart(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            [
+                "record-multi",
+                "-c",
+                "144M:fm",
+                "-c",
+                "462M:fm",
+                "-d",
+                "0.1",
+            ],
+        )
+        assert result.exit_code != 0
+        assert (
+            "too far" in result.output.lower()
+            or "bandwidth" in result.output.lower()
+            or "offset" in result.output.lower()
+        )
+
+    def test_record_multi_valid_channels(self, runner, mock_sdr, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            [
+                "record-multi",
+                "-c",
+                "462.5625M:fm",
+                "-c",
+                "462.6125M:fm",
+                "-d",
+                "0.5",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        assert "Recording complete" in result.output
+
+    def test_record_multi_creates_recordings_dir(
+        self, runner, mock_sdr, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            [
+                "record-multi",
+                "-c",
+                "462.5625M:fm",
+                "-c",
+                "462.6125M:fm",
+                "-d",
+                "0.5",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        recordings_dir = tmp_path / "recordings"
+        assert recordings_dir.is_dir()
+
+    def test_record_multi_missing_colon_in_channel(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "462.5625Mfm", "-c", "462.6125M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0

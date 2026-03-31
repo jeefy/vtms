@@ -1,10 +1,12 @@
-import { useEffect } from "react";
-import type { SDRState, TranscriptionLine, SDRControlAction } from "../types/sdr";
+import { useState, useEffect } from "react";
+import type { SDRState, TranscriptionLine, SDRControlAction, ScanResultItem, ScanConfig } from "../types/sdr";
 import type { MqttConnectionStatus } from "../types/telemetry";
 import { SignalMeter } from "./SignalMeter";
 import { SDRControls } from "./SDRControls";
 import { TranscriptionLog } from "./TranscriptionLog";
 import { SDRAudioPlayer } from "./SDRAudioPlayer";
+import { ScanDialog } from "./ScanDialog";
+import { ScanResults } from "./ScanResults";
 
 interface SDRPanelProps {
   /** SDR state from useSDR hook */
@@ -19,11 +21,18 @@ interface SDRPanelProps {
   audioWsUrl: string;
   /** Callback to clear transcription log */
   onClearTranscriptions?: () => void;
+  
+  // Scan props
+  scanStatus: "idle" | "scanning" | "complete" | "error";
+  scanProgress: number | null;
+  scanResults: ScanResultItem[];
+  onStartScan: (config: ScanConfig) => void;
+  onCancelScan: () => void;
 }
 
 /**
  * SDR panel container that assembles SignalMeter, SDRControls,
- * TranscriptionLog, and SDRAudioPlayer.
+ * TranscriptionLog, SDRAudioPlayer, and Scan UI.
  *
  * Shows "SDR Offline" overlay when the session is not active.
  */
@@ -34,9 +43,17 @@ export function SDRPanel({
   onPublish,
   audioWsUrl,
   onClearTranscriptions,
+  scanStatus,
+  scanProgress,
+  scanResults,
+  onStartScan,
+  onCancelScan,
 }: SDRPanelProps) {
+  const [showScanDialog, setShowScanDialog] = useState(false);
+  
   const isActive = state.status === "recording" && connectionStatus === "connected";
   const isReconnecting = state.status === "reconnecting" && connectionStatus === "connected";
+  const isScanning = scanStatus === "scanning";
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -76,8 +93,28 @@ export function SDRPanel({
 
   return (
     <div className="sdr-panel">
-      <h2 className="sdr-panel__title">SDR Radio</h2>
-      <span className="sdr-panel__kbd-hint" title="Keyboard: +/- gain, s/S squelch, a autotune, Space rec">⌨</span>
+      <div className="sdr-panel__header">
+        <h2 className="sdr-panel__title">SDR Radio</h2>
+        <div className="sdr-panel__header-actions">
+          <span className="sdr-panel__kbd-hint" title="Keyboard: +/- gain, s/S squelch, a autotune, Space rec">⌨</span>
+          {isScanning ? (
+            <button 
+              className="sdr-panel__scan-btn sdr-panel__scan-btn--cancel" 
+              onClick={onCancelScan}
+            >
+              Stop Scan {scanProgress !== null ? `(${scanProgress}%)` : ""}
+            </button>
+          ) : (
+            <button 
+              className="sdr-panel__scan-btn" 
+              onClick={() => setShowScanDialog(true)}
+              disabled={connectionStatus !== "connected"}
+            >
+              Scan
+            </button>
+          )}
+        </div>
+      </div>
 
       {isReconnecting && (
         <div className="sdr-panel__reconnecting">
@@ -98,6 +135,15 @@ export function SDRPanel({
         squelchOpen={state.squelch_open}
       />
 
+      {isScanning && scanProgress !== null && (
+        <div className="scan-results__progress-container">
+          <div 
+            className="scan-results__progress signal-meter__track" 
+            style={{ width: `${scanProgress}%` }} 
+          />
+        </div>
+      )}
+
       <SDRControls
         freq={state.freq}
         mod={state.mod}
@@ -113,6 +159,21 @@ export function SDRPanel({
       <SDRAudioPlayer wsUrl={audioWsUrl} isActive={isActive} />
 
       <TranscriptionLog lines={transcriptions} onClear={onClearTranscriptions} />
+
+      {scanResults.length > 0 && (
+        <ScanResults 
+          results={scanResults} 
+          onTune={(freq) => onPublish("set_freq", freq)} 
+        />
+      )}
+
+      {showScanDialog && (
+        <ScanDialog 
+          initialFreqHz={state.freq || 144000000}
+          onClose={() => setShowScanDialog(false)}
+          onStart={onStartScan}
+        />
+      )}
     </div>
   );
 }

@@ -43,3 +43,25 @@ export type SDRControlAction =
   | "set_recording"
   | "set_config"
   | "autotune";
+
+export interface ScanResultItem {
+  frequency_hz: number;
+  frequency_str: string;
+  power_db: number;
+  active: boolean;
+  active_count?: number;
+  total_passes?: number;
+  score?: number;
+  status?: string;
+}
+
+export type ScanMode = "active" | "clear" | "recommend";
+
+export interface ScanConfig {
+  mode: ScanMode;
+  start_hz: number;
+  end_hz: number;
+  step_hz: number;
+  threshold_db: number;
+  duration_sec?: number;
+}
