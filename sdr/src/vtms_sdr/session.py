@@ -379,6 +379,7 @@ class RecordingSession:
                 ppm=cfg.ppm,
                 sdr_device=sdr_device,
                 recorder=recorder,
+                state_manager=cfg.state_manager,
             )
 
             # Wire callbacks after both objects are created
@@ -408,10 +409,16 @@ class RecordingSession:
                             # Apply gain
                             sdr_device.set_gain(result.gain)
                             monitor_ui.gain = result.gain
+                            if cfg.state_manager:
+                                cfg.state_manager.update("gain", result.gain)
 
                             # Apply squelch
                             recorder.squelch_db = result.squelch_db
                             monitor_ui.squelch_db = result.squelch_db
+                            if cfg.state_manager:
+                                cfg.state_manager.update(
+                                    "squelch_db", result.squelch_db
+                                )
 
                             # Swap demodulator if modulation changed
                             if result.modulation != monitor_ui.mod:
@@ -420,6 +427,8 @@ class RecordingSession:
                                     sample_rate=sdr_device.sample_rate,
                                 )
                                 monitor_ui.mod = result.modulation
+                                if cfg.state_manager:
+                                    cfg.state_manager.update("mod", result.modulation)
 
                             monitor_ui.set_autotune_status(result.summary())
                             logger.info("Auto-tune applied: %s", result.summary())

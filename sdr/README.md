@@ -13,7 +13,6 @@ Part of the [VTMS monorepo](../README.md). Can also be used standalone.
 | Package | Required for | Install (Fedora) | Install (Debian/Ubuntu) |
 |---------|-------------|-------------------|------------------------|
 | `librtlsdr` | All SDR operations | `dnf install rtl-sdr` | `apt install librtlsdr-dev` |
-| `ffmpeg` | MP3 output only | `dnf install ffmpeg` | `apt install ffmpeg` |
 | `portaudio` | Live audio monitor | `dnf install portaudio-devel` | `apt install libportaudio2` |
 
 ### Python
@@ -57,7 +56,7 @@ vtms-sdr transcribe recording.wav
 
 ### `vtms-sdr record` -- Record audio
 
-Records demodulated audio from a single frequency to a WAV or MP3 file. Press `Ctrl+C` to stop gracefully (partial recordings are preserved).
+Records demodulated audio from a single frequency to a WAV file. Press `Ctrl+C` to stop gracefully (partial recordings are preserved).
 
 ```bash
 # Basic FM recording (auto-generated filename, records until Ctrl+C)
@@ -68,9 +67,6 @@ vtms-sdr record -f 462.5625M -m fm -o gmrs.wav -d 60
 
 # Record SSB (sideband) with squelch disabled
 vtms-sdr record -f 7.2M -m ssb --squelch -100
-
-# Record to MP3 format
-vtms-sdr record -f 462.5625M -m fm --format mp3 -o channel.mp3
 
 # Set manual gain (dB) instead of automatic
 vtms-sdr record -f 146.52M -m fm -g 40
@@ -93,7 +89,6 @@ vtms-sdr record -f 146.52M -m fm --monitor --volume 0.8
 | `-f, --freq` | Frequency (e.g. `146.52M`, `7200k`, `462.5625M`) | required* |
 | `-m, --mod` | Modulation: `fm`, `am`, `ssb` | `fm` |
 | `-o, --output` | Output filename | auto-generated |
-| `--format` | Output format: `wav`, `mp3` | `wav` |
 | `-d, --duration` | Duration in seconds | until Ctrl+C |
 | `-g, --gain` | SDR gain in dB or `auto` | `auto` |
 | `--squelch` | Squelch threshold in dB | `-40` |
@@ -250,7 +245,7 @@ The RTL-SDR supports frequencies from **24 MHz to 1.766 GHz**.
 RTL-SDR dongle
   --> SDRDevice.stream()          IQ samples at 2.4 Msps
   --> Demodulator.demodulate()    Audio at 48 kHz (FM/AM/SSB)
-  --> AudioRecorder               Squelch-gated WAV/MP3 writing
+  --> AudioRecorder               Squelch-gated WAV writing
       --> Transcriber              Live speech-to-text (optional)
       --> AudioMonitor.feed()      Live speaker output (optional)
 ```

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .sdr import SDRDevice
     from .recorder import AudioRecorder
+    from .state import StateManager
 
 try:
     import sounddevice as sd
@@ -185,6 +186,7 @@ class MonitorUI:
         ppm: int | None = None,
         sdr_device: SDRDevice | None = None,
         recorder: AudioRecorder | None = None,
+        state_manager: StateManager | None = None,
     ) -> None:
         self.freq = freq
         self.mod = mod
@@ -196,6 +198,7 @@ class MonitorUI:
         self.ppm = ppm
         self.sdr_device = sdr_device
         self.recorder = recorder
+        self._state_manager = state_manager
         self.stopped = False
         self._has_colors = False
         self._autotune_requested = False
@@ -286,10 +289,14 @@ class MonitorUI:
             self.squelch_db -= self.SQUELCH_STEP
             if self.recorder is not None:
                 self.recorder.squelch_db = self.squelch_db
+            if self._state_manager is not None:
+                self._state_manager.update("squelch_db", self.squelch_db)
         elif key == ord("S"):
             self.squelch_db += self.SQUELCH_STEP
             if self.recorder is not None:
                 self.recorder.squelch_db = self.squelch_db
+            if self._state_manager is not None:
+                self._state_manager.update("squelch_db", self.squelch_db)
         elif key == ord("g"):
             if self.gain is not None:
                 if self.gain == "auto":
@@ -297,6 +304,8 @@ class MonitorUI:
                 self.gain = max(self.GAIN_MIN, self.gain - self.GAIN_STEP)
                 if self.sdr_device is not None:
                     self.sdr_device.set_gain(self.gain)
+                if self._state_manager is not None:
+                    self._state_manager.update("gain", self.gain)
         elif key == ord("G"):
             if self.gain is not None:
                 if self.gain == "auto":
@@ -304,16 +313,22 @@ class MonitorUI:
                 self.gain = min(self.GAIN_MAX, self.gain + self.GAIN_STEP)
                 if self.sdr_device is not None:
                     self.sdr_device.set_gain(self.gain)
+                if self._state_manager is not None:
+                    self._state_manager.update("gain", self.gain)
         elif key == ord("p"):
             if self.ppm is not None:
                 self.ppm -= self.PPM_STEP
                 if self.sdr_device is not None:
                     self.sdr_device.set_ppm(self.ppm)
+                if self._state_manager is not None:
+                    self._state_manager.update("ppm", self.ppm)
         elif key == ord("P"):
             if self.ppm is not None:
                 self.ppm += self.PPM_STEP
                 if self.sdr_device is not None:
                     self.sdr_device.set_ppm(self.ppm)
+                if self._state_manager is not None:
+                    self._state_manager.update("ppm", self.ppm)
         elif key == ord("a") or key == ord("A"):
             self._autotune_requested = True
         elif key == ord("q") or key == ord("Q"):
