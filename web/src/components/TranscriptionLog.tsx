@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import type { TranscriptionLine } from "../types/sdr";
 
 interface TranscriptionLogProps {
@@ -16,23 +16,45 @@ function formatTime(ts: number): string {
 /**
  * Scrolling log of transcription lines with timestamps.
  *
- * Auto-scrolls to bottom when new entries arrive.
+ * Auto-scrolls to bottom when new entries arrive (unless the user has scrolled up).
+ * Shows a "Scroll to bottom" button and line count when auto-scroll is paused.
  * Uses `role="log"` for accessibility.
  */
 export function TranscriptionLog({ lines, onClear }: TranscriptionLogProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [autoScroll, setAutoScroll] = useState(true);
 
-  useEffect(() => {
+  const scrollToBottom = useCallback(() => {
     const el = containerRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [lines.length]);
+    setAutoScroll(true);
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+    setAutoScroll(atBottom);
+  }, []);
+
+  useEffect(() => {
+    if (autoScroll) {
+      const el = containerRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  }, [lines.length, autoScroll]);
 
   return (
     <div className="transcription-log-container">
       <div className="transcription-log__header">
         <span className="transcription-log__title">Transcriptions</span>
+        <span className="transcription-log__count">
+          {lines.length > 0 ? `${lines.length} line${lines.length !== 1 ? "s" : ""}` : ""}
+        </span>
         {onClear && lines.length > 0 && (
           <button
             className="transcription-log__clear-btn"
@@ -49,6 +71,7 @@ export function TranscriptionLog({ lines, onClear }: TranscriptionLogProps) {
         role="log"
         aria-label="Radio transcriptions"
         ref={containerRef}
+        onScroll={handleScroll}
       >
         {lines.length === 0 ? (
           <div className="transcription-log__empty">No transcriptions yet</div>
@@ -61,6 +84,15 @@ export function TranscriptionLog({ lines, onClear }: TranscriptionLogProps) {
           ))
         )}
       </div>
+      {!autoScroll && (
+        <button
+          className="transcription-log__scroll-btn"
+          onClick={scrollToBottom}
+          aria-label="Scroll to bottom"
+        >
+          ↓ Scroll to bottom
+        </button>
+      )}
     </div>
   );
 }

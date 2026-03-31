@@ -3,7 +3,7 @@ import type { SDRState, SDRStatus, TranscriptionLine, SDRControlAction } from ".
 import { useMqttContext } from "../contexts/MqttContext";
 
 /** Maximum transcription lines to keep in memory */
-const MAX_TRANSCRIPTION_LINES = 200;
+const MAX_TRANSCRIPTION_LINES = 1000;
 
 const initialState: SDRState = {
   freq: null,

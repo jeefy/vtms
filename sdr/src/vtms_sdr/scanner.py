@@ -92,6 +92,35 @@ class ChannelScore:
             return "INTERMITTENT"
 
 
+class ScanProgress:
+    """Progress tracker with ETA for scan operations."""
+
+    def __init__(self, total_steps: int, label: str) -> None:
+        self._start = time.monotonic()
+        self._total = total_steps
+        self._label = label
+
+    def update(self, current: int) -> None:
+        """Print progress with ETA to stderr."""
+        elapsed = time.monotonic() - self._start
+        if current > 0 and elapsed > 0:
+            rate = current / elapsed
+            remaining = (self._total - current) / rate
+            eta = f"ETA: {remaining:.0f}s"
+        else:
+            eta = "ETA: --"
+        pct = current / self._total * 100 if self._total > 0 else 0
+        print(
+            f"\r{self._label}: {pct:.0f}% ({current}/{self._total}) {eta}    ",
+            end="",
+            file=sys.stderr,
+        )
+
+    def finish(self) -> None:
+        """Clear the progress line."""
+        print(file=sys.stderr)  # newline to finish
+
+
 def compute_channel_scores(report: ScanReport) -> list[ChannelScore]:
     """Compute quality scores for all channels and return sorted best-first.
 
@@ -252,6 +281,7 @@ class FrequencyScanner:
         )
 
         start_time = time.time()
+        progress = ScanProgress(num_channels, "Scanning")
 
         try:
             for i, freq in enumerate(frequencies):
@@ -269,20 +299,13 @@ class FrequencyScanner:
                     )
                 )
 
-                # Progress indicator
-                pct = (i + 1) / num_channels * 100
-                status = "ACTIVE" if is_active else "      "
-                sys.stderr.write(
-                    f"\r[{pct:5.1f}%] {format_frequency(freq)}: "
-                    f"{power_db:6.1f} dB {status}"
-                )
-                sys.stderr.flush()
+                progress.update(i + 1)
 
         finally:
             self._restore_signal_handler()
 
         report.duration_sec = time.time() - start_time
-        sys.stderr.write("\n")  # Newline after progress
+        progress.finish()
 
         return report
 
@@ -339,6 +362,8 @@ class FrequencyScanner:
 
         start_time = time.time()
         scan_passes = 0
+        total_steps = num_channels * est_passes
+        progress = ScanProgress(total_steps, "Scanning clear")
 
         try:
             while not self._stopped:
@@ -347,17 +372,8 @@ class FrequencyScanner:
                     break
 
                 scan_passes += 1
-                remaining = duration_sec - elapsed
 
-                sys.stderr.write(
-                    f"\rPass {scan_passes} | "
-                    f"{elapsed:.0f}/{duration_sec:.0f}s | "
-                    f"Active: {len(ever_active)}/{num_channels} | "
-                    f"Clear: {num_channels - len(ever_active)}"
-                )
-                sys.stderr.flush()
-
-                for freq in frequencies:
+                for ch_idx, freq in enumerate(frequencies):
                     if self._stopped:
                         break
 
@@ -373,10 +389,12 @@ class FrequencyScanner:
                     if power_db > self.threshold_db:
                         ever_active.add(freq)
 
+                    progress.update((scan_passes - 1) * num_channels + ch_idx + 1)
+
         finally:
             self._restore_signal_handler()
 
-        sys.stderr.write("\n")  # Newline after progress
+        progress.finish()
 
         report = ScanReport(
             mode="clear",
@@ -449,6 +467,8 @@ class FrequencyScanner:
 
         start_time = time.time()
         scan_passes = 0
+        total_steps = num_channels * est_passes
+        progress = ScanProgress(total_steps, "Scanning recommend")
 
         try:
             while not self._stopped:
@@ -457,16 +477,8 @@ class FrequencyScanner:
                     break
 
                 scan_passes += 1
-                clear_count = sum(1 for f in frequencies if active_count[f] == 0)
 
-                sys.stderr.write(
-                    f"\rPass {scan_passes} | "
-                    f"{elapsed:.0f}/{duration_sec:.0f}s | "
-                    f"Clear: {clear_count}/{num_channels}"
-                )
-                sys.stderr.flush()
-
-                for freq in frequencies:
+                for ch_idx, freq in enumerate(frequencies):
                     if self._stopped:
                         break
 
@@ -482,10 +494,12 @@ class FrequencyScanner:
                     if power_db > self.threshold_db:
                         active_count[freq] += 1
 
+                    progress.update((scan_passes - 1) * num_channels + ch_idx + 1)
+
         finally:
             self._restore_signal_handler()
 
-        sys.stderr.write("\n")
+        progress.finish()
 
         report = ScanReport(
             mode="recommend",

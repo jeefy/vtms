@@ -154,7 +154,7 @@ class MonitorUI:
     Thread-safe: update methods can be called from any thread.
     """
 
-    MAX_TRANSCRIPTION_LINES = 100
+    MAX_TRANSCRIPTION_LINES = 1000
     VOLUME_STEP = 0.05
     SQUELCH_STEP = 1.0
     GAIN_STEP = 1.0
@@ -204,6 +204,8 @@ class MonitorUI:
         self._autotune_requested = False
         self._autotune_status: str | None = None
         self._autotune_status_time: float = 0.0
+        self._scroll_offset: int = 0
+        self._scroll_half_page: int = 5
 
         self._lock = threading.Lock()
         self._state: dict = {
@@ -335,6 +337,14 @@ class MonitorUI:
             self.stopped = True
             if self.recorder is not None:
                 self.recorder._stopped.set()
+        elif key == curses.KEY_PPAGE or key == ord("k"):
+            self._scroll_offset += self._scroll_half_page
+        elif key == curses.KEY_NPAGE or key == ord("j"):
+            self._scroll_offset = max(0, self._scroll_offset - self._scroll_half_page)
+        elif key == curses.KEY_HOME:
+            self._scroll_offset = self.MAX_TRANSCRIPTION_LINES
+        elif key == curses.KEY_END:
+            self._scroll_offset = 0
 
     def _format_freq(self) -> str:
         """Format frequency in MHz."""
@@ -500,7 +510,14 @@ class MonitorUI:
         available_rows = height - row - 2  # Leave room for footer
         transcriptions = state["transcriptions"]
         if available_rows > 0:
-            visible = transcriptions[-available_rows:]
+            self._scroll_half_page = max(1, available_rows // 2)
+            total = len(transcriptions)
+            max_offset = max(0, total - available_rows)
+            self._scroll_offset = min(self._scroll_offset, max_offset)
+            offset = self._scroll_offset
+            end_idx = total - offset
+            start_idx = max(0, end_idx - available_rows)
+            visible = transcriptions[start_idx:end_idx]
             for ts, label, text in visible:
                 if row >= height - 2:
                     break
@@ -510,10 +527,15 @@ class MonitorUI:
                     line = f"  [{ts}] {text}"
                 stdscr.addstr(row, 0, line[: width - 1], attr_transcription)
                 row += 1
+            if offset > 0:
+                hidden = total - end_idx
+                indicator = f"  \u2193 {hidden} more" if hidden > 0 else "  \u2193 end"
+                if row < height - 2:
+                    stdscr.addstr(row, 0, indicator[: width - 1], attr_footer)
 
         # Footer (updated with all key hints)
         footer_row = height - 1
-        footer = "  q quit | +/- vol | s/S squelch | g/G gain | p/P ppm | a auto-tune"
+        footer = "  q quit | +/- vol | s/S squelch | g/G gain | p/P ppm | a auto-tune | PgUp/k \u2191 PgDn/j \u2193 Home/End"
         try:
             stdscr.addstr(footer_row, 0, footer[: width - 1], attr_footer)
         except curses.error:
@@ -551,6 +573,22 @@ class MonitorUI:
         stdscr.nodelay(True)  # Non-blocking input
         stdscr.timeout(100)  # Refresh at ~10Hz
         self._init_colors()
+
+        min_lines, min_cols = 24, 80
+        actual_lines, actual_cols = stdscr.getmaxyx()
+        if actual_lines < min_lines or actual_cols < min_cols:
+            stdscr.clear()
+            msg = (
+                f"Terminal too small: {actual_cols}x{actual_lines}. "
+                f"Minimum required: {min_cols}x{min_lines}."
+            )
+            try:
+                stdscr.addstr(0, 0, msg[: actual_cols - 1])
+            except curses.error:
+                pass
+            stdscr.refresh()
+            curses.napms(3000)
+            return {}
 
         result = [None]
         error = [None]
