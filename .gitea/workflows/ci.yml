@@ -14,24 +14,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Configure Nexus apt proxy
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+
       - name: Install uv
         run: |
-          set -euo pipefail
-          installed=false
-          for i in 1 2 3; do
-            if curl -LsSf --connect-timeout 30 --max-time 120 https://astral.sh/uv/install.sh | sh; then
-              installed=true
-              break
-            fi
-            echo "::warning::uv install attempt $i/3 failed, retrying in 10s..."
-            sleep 10
-          done
-          if [ "$installed" = false ]; then
-            echo "::error::All 3 uv install attempts failed"
-            exit 1
-          fi
+          # Install pip via apt (local Nexus), then uv via pip (Nexus PyPI proxy)
+          # All traffic stays on LAN — no direct internet fetch for uv
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
           echo "$HOME/.local/bin" >> $GITHUB_PATH
-        timeout-minutes: 8
+        timeout-minutes: 5
 
       - name: Set up Python
         run: uv python install 3.13
@@ -58,39 +57,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install uv
+      - name: Configure Nexus apt proxy
         run: |
-          set -euo pipefail
-          installed=false
-          for i in 1 2 3; do
-            if curl -LsSf --connect-timeout 30 --max-time 120 https://astral.sh/uv/install.sh | sh; then
-              installed=true
-              break
-            fi
-            echo "::warning::uv install attempt $i/3 failed, retrying in 10s..."
-            sleep 10
-          done
-          if [ "$installed" = false ]; then
-            echo "::error::All 3 uv install attempts failed"
-            exit 1
-          fi
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-        timeout-minutes: 8
-
-      - name: Set up Python
-        run: uv python install 3.13
-        timeout-minutes: 5
-
-      - name: Install system dependencies
-        run: |
-          # Route apt through Nexus proxy (same as Dockerfiles) to avoid flaky upstream mirrors
           echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
           echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
           echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
           echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
           rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
           apt-get update
-          apt-get install -y --no-install-recommends librtlsdr-dev libsndfile1
+
+      - name: Install uv
+        run: |
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 5
+
+      - name: Set up Python
+        run: uv python install 3.13
+        timeout-minutes: 5
+
+      - name: Install system dependencies
+        run: apt-get install -y --no-install-recommends librtlsdr-dev libsndfile1
         timeout-minutes: 5
 
       - name: Install dependencies
