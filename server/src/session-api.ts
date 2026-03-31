@@ -1,5 +1,6 @@
 import { Router, type Router as RouterType } from "express";
 import { pool } from "./db.js";
+import { computeLapStats } from "./lap-stats.js";
 
 export const sessionRouter: RouterType = Router();
 
@@ -7,8 +8,10 @@ export const sessionRouter: RouterType = Router();
 sessionRouter.get("/trends", async (req, res) => {
   const driverIdParam = req.query.driverId as string | undefined;
   const limitParam = req.query.limit as string | undefined;
+  const offsetParam = req.query.offset as string | undefined;
   const driverId = driverIdParam ? parseInt(driverIdParam, 10) : null;
-  const limit = limitParam ? parseInt(limitParam, 10) : 20;
+  const limit = Math.min(Math.max(limitParam ? parseInt(limitParam, 10) : 100, 1), 1000);
+  const offset = Math.max(offsetParam ? parseInt(offsetParam, 10) : 0, 0);
 
   try {
     const result = await pool.query(
@@ -24,19 +27,25 @@ sessionRouter.get("/trends", async (req, res) => {
        GROUP BY s.id, s.label, s.session_date, d.name
        HAVING COUNT(l.id) > 0
        ORDER BY s.session_date DESC
-       LIMIT $2`,
-      [driverId, limit]
+       LIMIT $2 OFFSET $3`,
+      [driverId, limit, offset]
     );
 
     res.json({ trends: result.rows });
   } catch (err) {
-    res.status(500).json({ error: "Failed to fetch trends", detail: String(err) });
+    console.error("[session-api] Failed to fetch trends:", err);
+    res.status(500).json({ error: "Failed to fetch trends" });
   }
 });
 
 // GET / — list sessions with summary
-sessionRouter.get("/", async (_req, res) => {
+sessionRouter.get("/", async (req, res) => {
   try {
+    const limitParam = parseInt(req.query.limit as string, 10);
+    const offsetParam = parseInt(req.query.offset as string, 10);
+    const limit = Math.min(Math.max(limitParam || 100, 1), 1000);
+    const offset = Math.max(offsetParam || 0, 0);
+
     const result = await pool.query(`
       SELECT s.id, s.label, s.session_date, s.started_at, s.ended_at, s.notes, s.created_at,
              d.id as driver_id, d.name as driver_name,
@@ -49,10 +58,12 @@ sessionRouter.get("/", async (_req, res) => {
         FROM laps WHERE session_id = s.id
       ) l ON true
       ORDER BY s.session_date DESC, s.created_at DESC
-    `);
+      LIMIT $1 OFFSET $2
+    `, [limit, offset]);
     res.json({ sessions: result.rows });
   } catch (err) {
-    res.status(500).json({ error: "Failed to list sessions", detail: String(err) });
+    console.error("[session-api] Failed to list sessions:", err);
+    res.status(500).json({ error: "Failed to list sessions" });
   }
 });
 
@@ -98,7 +109,8 @@ sessionRouter.post("/", async (req, res) => {
     res.status(201).json(session);
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: "Failed to create session", detail: String(err) });
+    console.error("[session-api] Failed to create session:", err);
+    res.status(500).json({ error: "Failed to create session" });
   } finally {
     client.release();
   }
@@ -145,7 +157,8 @@ sessionRouter.get("/:id", async (req, res) => {
       laps: lapResult.rows,
     });
   } catch (err) {
-    res.status(500).json({ error: "Failed to get session", detail: String(err) });
+    console.error("[session-api] Failed to get session:", err);
+    res.status(500).json({ error: "Failed to get session" });
   }
 });
 
@@ -209,7 +222,8 @@ sessionRouter.put("/:id", async (req, res) => {
 
     res.json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to update session", detail: String(err) });
+    console.error("[session-api] Failed to update session:", err);
+    res.status(500).json({ error: "Failed to update session" });
   }
 });
 
@@ -229,7 +243,8 @@ sessionRouter.delete("/:id", async (req, res) => {
     }
     res.json({ status: "deleted" });
   } catch (err) {
-    res.status(500).json({ error: "Failed to delete session", detail: String(err) });
+    console.error("[session-api] Failed to delete session:", err);
+    res.status(500).json({ error: "Failed to delete session" });
   }
 });
 
@@ -298,7 +313,8 @@ sessionRouter.put("/:id/setup", async (req, res) => {
     res.json({ setup_entries: result.rows });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: "Failed to save setup", detail: String(err) });
+    console.error("[session-api] Failed to save setup:", err);
+    res.status(500).json({ error: "Failed to save setup" });
   } finally {
     client.release();
   }
@@ -343,7 +359,8 @@ sessionRouter.post("/:id/laps", async (req, res) => {
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to insert lap", detail: String(err) });
+    console.error("[session-api] Failed to insert lap:", err);
+    res.status(500).json({ error: "Failed to insert lap" });
   }
 });
 
@@ -368,6 +385,11 @@ sessionRouter.post("/:id/laps/bulk", async (req, res) => {
 
   if (!Array.isArray(laps) || laps.length === 0) {
     res.status(400).json({ error: "Missing or empty 'laps' array" });
+    return;
+  }
+
+  if (laps.length > 500) {
+    res.status(400).json({ error: "Too many laps in bulk insert (max 500)" });
     return;
   }
 
@@ -404,44 +426,14 @@ sessionRouter.post("/:id/laps/bulk", async (req, res) => {
     res.status(201).json({ laps: inserted });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: "Failed to bulk insert laps", detail: String(err) });
+    console.error("[session-api] Failed to bulk insert laps:", err);
+    res.status(500).json({ error: "Failed to bulk insert laps" });
   } finally {
     client.release();
   }
 });
 
 // ── Comparison ────────────────────────────────────────
-
-// Helper: compute filtered lap stats for a session
-async function computeLapStats(sessionId: number) {
-  const result = await pool.query(
-    `WITH filtered AS (
-      SELECT duration_ms,
-             ROW_NUMBER() OVER (ORDER BY lap_number) as rn
-      FROM laps WHERE session_id = $1
-    ),
-    no_outlap AS (
-      SELECT duration_ms FROM filtered WHERE rn > 1
-    ),
-    stats AS (
-      SELECT AVG(duration_ms) as avg_ms, STDDEV(duration_ms) as stddev_ms
-      FROM no_outlap
-    ),
-    clean AS (
-      SELECT n.duration_ms FROM no_outlap n, stats s
-      WHERE s.stddev_ms IS NULL
-         OR n.duration_ms BETWEEN s.avg_ms - 2*s.stddev_ms AND s.avg_ms + 2*s.stddev_ms
-    )
-    SELECT COUNT(*)::integer as lap_count,
-           MIN(duration_ms) as best_ms,
-           AVG(duration_ms)::integer as avg_ms,
-           PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms)::integer as median_ms,
-           STDDEV(duration_ms)::integer as stddev_ms
-    FROM clean`,
-    [sessionId]
-  );
-  return result.rows[0];
-}
 
 // GET /:id/compare/:otherId — compare two sessions
 sessionRouter.get("/:id/compare/:otherId", async (req, res) => {
@@ -548,6 +540,7 @@ sessionRouter.get("/:id/compare/:otherId", async (req, res) => {
 
     res.json({ setupDiff, statsA, statsB, driverMismatch });
   } catch (err) {
-    res.status(500).json({ error: "Failed to compare sessions", detail: String(err) });
+    console.error("[session-api] Failed to compare sessions:", err);
+    res.status(500).json({ error: "Failed to compare sessions" });
   }
 });

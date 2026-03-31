@@ -219,7 +219,8 @@ export function createSectorRouter(): RouterType {
 
       res.json({ sectors, sectorCount: numSectors });
     } catch (err) {
-      res.status(500).json({ error: "Failed to compute sectors", detail: String(err) });
+      console.error("[sector-api] Failed to compute sectors:", err);
+      res.status(500).json({ error: "Failed to compute sectors" });
     }
   });
 
@@ -253,7 +254,8 @@ export function createSectorRouter(): RouterType {
 
       res.json({ sectors });
     } catch (err) {
-      res.status(500).json({ error: "Failed to fetch sectors", detail: String(err) });
+      console.error("[sector-api] Failed to fetch sectors:", err);
+      res.status(500).json({ error: "Failed to fetch sectors" });
     }
   });
 

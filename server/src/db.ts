@@ -6,8 +6,14 @@ const pool = new pg.Pool({
   database: process.env.POSTGRES_DATABASE ?? "vtms",
   user: process.env.POSTGRES_USER,
   password: process.env.POSTGRES_PASSWORD,
-  max: 5,
-  idleTimeoutMillis: 30000,
+  max: 20,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
 });
 
-export { pool };
+/** Drain the pool — call during graceful shutdown. */
+async function shutdownPool(): Promise<void> {
+  await pool.end();
+}
+
+export { pool, shutdownPool };

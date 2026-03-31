@@ -1,5 +1,6 @@
 import { Router, type Router as RouterType } from "express";
 import { pool } from "./db.js";
+import { computeLapStats } from "./lap-stats.js";
 
 export const reportRouter: RouterType = Router();
 
@@ -29,7 +30,7 @@ reportRouter.get("/:id/report", async (req, res) => {
     const session = sessionResult.rows[0];
 
     // 2. Fetch laps, distinct channels, all samples, sectors, and stats in parallel
-    const [lapResult, channelResult, sampleResult, sectorResult, statsResult] = await Promise.all([
+    const [lapResult, channelResult, sampleResult, sectorResult, stats] = await Promise.all([
       pool.query(
         "SELECT * FROM laps WHERE session_id = $1 ORDER BY lap_number ASC",
         [sessionId]
@@ -52,31 +53,7 @@ reportRouter.get("/:id/report", async (req, res) => {
          ORDER BY lap_id, sector_num`,
         [sessionId]
       ),
-      pool.query(
-        `WITH filtered AS (
-          SELECT duration_ms, ROW_NUMBER() OVER (ORDER BY lap_number) as rn
-          FROM laps WHERE session_id = $1
-        ),
-        no_outlap AS (
-          SELECT duration_ms FROM filtered WHERE rn > 1
-        ),
-        stats AS (
-          SELECT AVG(duration_ms) as avg_ms, STDDEV(duration_ms) as stddev_ms
-          FROM no_outlap
-        ),
-        clean AS (
-          SELECT n.duration_ms FROM no_outlap n, stats s
-          WHERE s.stddev_ms IS NULL
-             OR n.duration_ms BETWEEN s.avg_ms - 2*s.stddev_ms AND s.avg_ms + 2*s.stddev_ms
-        )
-        SELECT COUNT(*)::integer as lap_count,
-               MIN(duration_ms) as best_ms,
-               AVG(duration_ms)::integer as avg_ms,
-               PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms)::integer as median_ms,
-               STDDEV(duration_ms)::integer as stddev_ms
-        FROM clean`,
-        [sessionId]
-      ),
+      computeLapStats(sessionId),
     ]);
 
     // 3. Group samples by channel into { timestamps, values } arrays
@@ -112,15 +89,10 @@ reportRouter.get("/:id/report", async (req, res) => {
       channels,
       samples,
       sectors,
-      stats: statsResult.rows[0] ?? {
-        lap_count: 0,
-        best_ms: null,
-        avg_ms: null,
-        median_ms: null,
-        stddev_ms: null,
-      },
+      stats,
     });
   } catch (err) {
-    res.status(500).json({ error: "Failed to generate report", detail: String(err) });
+    console.error("[report-api] Failed to generate report:", err);
+    res.status(500).json({ error: "Failed to generate report" });
   }
 });

@@ -1,6 +1,23 @@
 import { pool } from "./db.js";
 
-const MIGRATIONS = `
+/* ------------------------------------------------------------------ *
+ *  Versioned migrations                                               *
+ *                                                                     *
+ *  Each entry is [version, description, sql].  `runMigrations` will   *
+ *  execute only those whose version is > the currently‑recorded max.  *
+ * ------------------------------------------------------------------ */
+
+interface Migration {
+  version: number;
+  description: string;
+  sql: string;
+}
+
+const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    description: "initial schema — drivers, sessions, laps, samples, sectors, stints, pit_stops",
+    sql: `
 CREATE TABLE IF NOT EXISTS drivers (
   id BIGSERIAL PRIMARY KEY,
   name VARCHAR(255) NOT NULL UNIQUE,
@@ -103,7 +120,12 @@ CREATE TABLE IF NOT EXISTS pit_stops (
 
 CREATE INDEX IF NOT EXISTS idx_stints_session ON stints(session_id);
 CREATE INDEX IF NOT EXISTS idx_pit_stops_session ON pit_stops(session_id);
-
+`,
+  },
+  {
+    version: 2,
+    description: "events, event_sessions, schedule_blocks, driver_plans",
+    sql: `
 CREATE TABLE IF NOT EXISTS events (
   id BIGSERIAL PRIMARY KEY,
   name VARCHAR(255) NOT NULL,
@@ -146,6 +168,18 @@ CREATE TABLE IF NOT EXISTS driver_plans (
   UNIQUE(schedule_block_id, stint_order)
 );
 
+CREATE INDEX IF NOT EXISTS idx_events_date ON events(start_date DESC);
+CREATE INDEX IF NOT EXISTS idx_event_sessions_event ON event_sessions(event_id);
+CREATE INDEX IF NOT EXISTS idx_event_sessions_session ON event_sessions(session_id);
+CREATE INDEX IF NOT EXISTS idx_schedule_blocks_event ON schedule_blocks(event_id);
+CREATE INDEX IF NOT EXISTS idx_driver_plans_block ON driver_plans(schedule_block_id);
+CREATE INDEX IF NOT EXISTS idx_driver_plans_event ON driver_plans(event_id);
+`,
+  },
+  {
+    version: 3,
+    description: "checklist templates, event checklist items, checklist runs",
+    sql: `
 CREATE TABLE IF NOT EXISTS checklist_templates (
   id BIGSERIAL PRIMARY KEY,
   name VARCHAR(255) NOT NULL UNIQUE,
@@ -160,24 +194,6 @@ CREATE TABLE IF NOT EXISTS checklist_template_items (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS event_checklist_items (
-  id BIGSERIAL PRIMARY KEY,
-  event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-  label VARCHAR(255) NOT NULL,
-  category VARCHAR(100),
-  checked BOOLEAN NOT NULL DEFAULT FALSE,
-  checked_at TIMESTAMPTZ,
-  checked_by VARCHAR(255),
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  source_template_id BIGINT REFERENCES checklist_templates(id) ON DELETE SET NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_events_date ON events(start_date DESC);
-CREATE INDEX IF NOT EXISTS idx_event_sessions_event ON event_sessions(event_id);
-CREATE INDEX IF NOT EXISTS idx_event_sessions_session ON event_sessions(session_id);
-CREATE INDEX IF NOT EXISTS idx_schedule_blocks_event ON schedule_blocks(event_id);
-CREATE INDEX IF NOT EXISTS idx_driver_plans_block ON driver_plans(schedule_block_id);
-CREATE INDEX IF NOT EXISTS idx_driver_plans_event ON driver_plans(event_id);
 CREATE TABLE IF NOT EXISTS checklist_runs (
   id BIGSERIAL PRIMARY KEY,
   event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -189,19 +205,67 @@ CREATE TABLE IF NOT EXISTS checklist_runs (
   status VARCHAR(20) NOT NULL DEFAULT 'in_progress'
 );
 
-ALTER TABLE event_checklist_items ADD COLUMN IF NOT EXISTS run_id BIGINT REFERENCES checklist_runs(id) ON DELETE CASCADE;
+CREATE TABLE IF NOT EXISTS event_checklist_items (
+  id BIGSERIAL PRIMARY KEY,
+  event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  label VARCHAR(255) NOT NULL,
+  category VARCHAR(100),
+  checked BOOLEAN NOT NULL DEFAULT FALSE,
+  checked_at TIMESTAMPTZ,
+  checked_by VARCHAR(255),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  source_template_id BIGINT REFERENCES checklist_templates(id) ON DELETE SET NULL,
+  run_id BIGINT REFERENCES checklist_runs(id) ON DELETE CASCADE
+);
 
 CREATE INDEX IF NOT EXISTS idx_checklist_template_items_template ON checklist_template_items(template_id);
 CREATE INDEX IF NOT EXISTS idx_event_checklist_items_event ON event_checklist_items(event_id);
 CREATE INDEX IF NOT EXISTS idx_checklist_runs_event ON checklist_runs(event_id);
 CREATE INDEX IF NOT EXISTS idx_event_checklist_items_run ON event_checklist_items(run_id);
-`;
+`,
+  },
+];
 
 export async function runMigrations(): Promise<void> {
   const client = await pool.connect();
   try {
-    await client.query(MIGRATIONS);
-    console.log("[migrate] Schema migrations complete");
+    // Ensure the version-tracking table exists
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_version (
+        version INTEGER PRIMARY KEY,
+        description TEXT NOT NULL,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+
+    const { rows } = await client.query(
+      "SELECT COALESCE(MAX(version), 0) AS current FROM schema_version",
+    );
+    const current = rows[0].current as number;
+
+    const pending = MIGRATIONS.filter((m) => m.version > current);
+    if (pending.length === 0) {
+      console.log(`[migrate] Schema is up to date (v${current})`);
+      return;
+    }
+
+    for (const m of pending) {
+      await client.query("BEGIN");
+      try {
+        await client.query(m.sql);
+        await client.query(
+          "INSERT INTO schema_version (version, description) VALUES ($1, $2)",
+          [m.version, m.description],
+        );
+        await client.query("COMMIT");
+        console.log(`[migrate] Applied v${m.version}: ${m.description}`);
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      }
+    }
+
+    console.log(`[migrate] Migrations complete (v${current} → v${pending[pending.length - 1].version})`);
   } finally {
     client.release();
   }

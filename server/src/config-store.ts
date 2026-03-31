@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const CONFIG_DIR = join(__dirname, "..", "data");
+const CONFIG_DIR = process.env.VTMS_DATA_DIR ?? join(__dirname, "..", "data");
 const CONFIG_PATH = join(CONFIG_DIR, "config.json");
 
 export interface GaugeZone {
@@ -221,6 +221,15 @@ export function getDefaultConfig(): AppConfig {
   return structuredClone(DEFAULT_CONFIG);
 }
 
+function isValidUrl(value: string, protocols: string[] = ["http:", "https:", "ws:", "wss:", "mqtt:"]): boolean {
+  try {
+    const u = new URL(value);
+    return protocols.includes(u.protocol);
+  } catch {
+    return false;
+  }
+}
+
 function validateConfig(config: unknown): asserts config is AppConfig {
   if (typeof config !== "object" || config === null) {
     throw new Error("Config must be an object");
@@ -234,6 +243,7 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.sdr !== "object" || c.sdr === null) throw new Error("sdr must be an object");
     const sdr = c.sdr as Record<string, unknown>;
     if (typeof sdr.audioWsUrl !== "string") throw new Error("sdr.audioWsUrl must be a string");
+    if (!isValidUrl(sdr.audioWsUrl, ["ws:", "wss:"])) throw new Error("sdr.audioWsUrl must be a valid ws URL");
   }
 
   // Server config is optional for backward compatibility
@@ -241,6 +251,7 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.server !== "object" || c.server === null) throw new Error("server must be an object");
     const server = c.server as Record<string, unknown>;
     if (typeof server.url !== "string") throw new Error("server.url must be a string");
+    if (!isValidUrl(server.url, ["http:", "https:"])) throw new Error("server.url must be a valid http(s) URL");
   }
 
   // Camera config is optional for backward compatibility
@@ -248,7 +259,9 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.camera !== "object" || c.camera === null) throw new Error("camera must be an object");
     const camera = c.camera as Record<string, unknown>;
     if (typeof camera.whepUrl !== "string") throw new Error("camera.whepUrl must be a string");
+    if (!isValidUrl(camera.whepUrl, ["http:", "https:"])) throw new Error("camera.whepUrl must be a valid http(s) URL");
     if (camera.mjpegUrl !== undefined && typeof camera.mjpegUrl !== "string") throw new Error("camera.mjpegUrl must be a string");
+    if (typeof camera.mjpegUrl === "string" && !isValidUrl(camera.mjpegUrl, ["http:", "https:"])) throw new Error("camera.mjpegUrl must be a valid http(s) URL");
     if (camera.mode !== undefined && camera.mode !== "webrtc" && camera.mode !== "mjpeg") throw new Error("camera.mode must be 'webrtc' or 'mjpeg'");
   }
 
@@ -257,7 +270,9 @@ function validateConfig(config: unknown): asserts config is AppConfig {
     if (typeof c.ota !== "object" || c.ota === null) throw new Error("ota must be an object");
     const ota = c.ota as Record<string, unknown>;
     if (typeof ota.serverUrl !== "string") throw new Error("ota.serverUrl must be a string");
+    if (!isValidUrl(ota.serverUrl, ["http:", "https:"])) throw new Error("ota.serverUrl must be a valid http(s) URL");
     if (ota.mqttUrl !== undefined && typeof ota.mqttUrl !== "string") throw new Error("ota.mqttUrl must be a string");
+    if (typeof ota.mqttUrl === "string" && !isValidUrl(ota.mqttUrl, ["mqtt:", "mqtts:", "ws:", "wss:"])) throw new Error("ota.mqttUrl must be a valid mqtt/ws URL");
   }
 
   // finishLine is optional
@@ -321,6 +336,7 @@ function validateConfig(config: unknown): asserts config is AppConfig {
 
   const mqtt = c.mqtt as Record<string, unknown>;
   if (typeof mqtt.url !== "string") throw new Error("mqtt.url must be a string");
+  if (!isValidUrl(mqtt.url, ["ws:", "wss:", "mqtt:", "mqtts:"])) throw new Error("mqtt.url must be a valid ws/mqtt URL");
   if (typeof mqtt.topicPrefix !== "string") throw new Error("mqtt.topicPrefix must be a string");
 
   for (const g of c.gauges as unknown[]) {

@@ -4,14 +4,21 @@ import { pool } from "./db.js";
 export const driverRouter: RouterType = Router();
 
 // GET / — list all drivers
-driverRouter.get("/", async (_req, res) => {
+driverRouter.get("/", async (req, res) => {
   try {
+    const limitParam = parseInt(req.query.limit as string, 10);
+    const offsetParam = parseInt(req.query.offset as string, 10);
+    const limit = Math.min(Math.max(limitParam || 200, 1), 1000);
+    const offset = Math.max(offsetParam || 0, 0);
+
     const result = await pool.query(
-      "SELECT id, name, created_at FROM drivers ORDER BY name ASC"
+      "SELECT id, name, created_at FROM drivers ORDER BY name ASC LIMIT $1 OFFSET $2",
+      [limit, offset]
     );
     res.json({ drivers: result.rows });
   } catch (err) {
-    res.status(500).json({ error: "Failed to list drivers", detail: String(err) });
+    console.error("[driver-api] Failed to list drivers:", err);
+    res.status(500).json({ error: "Failed to list drivers" });
   }
 });
 
@@ -28,12 +35,13 @@ driverRouter.post("/", async (req, res) => {
       [name.trim()]
     );
     res.status(201).json(result.rows[0]);
-  } catch (err: any) {
-    if (err.code === "23505") {
+  } catch (err) {
+    if (err instanceof Error && "code" in err && (err as Record<string, unknown>).code === "23505") {
       res.status(409).json({ error: "Driver already exists" });
       return;
     }
-    res.status(500).json({ error: "Failed to create driver", detail: String(err) });
+    console.error("[driver-api] Failed to create driver:", err);
+    res.status(500).json({ error: "Failed to create driver" });
   }
 });
 
@@ -52,6 +60,7 @@ driverRouter.delete("/:id", async (req, res) => {
     }
     res.json({ status: "deleted" });
   } catch (err) {
-    res.status(500).json({ error: "Failed to delete driver", detail: String(err) });
+    console.error("[driver-api] Failed to delete driver:", err);
+    res.status(500).json({ error: "Failed to delete driver" });
   }
 });

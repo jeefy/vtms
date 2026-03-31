@@ -12,14 +12,21 @@ export const eventRouter: RouterType = Router();
 // ── Event CRUD ────────────────────────────────────────
 
 // GET / — list all events
-eventRouter.get("/", async (_req, res) => {
+eventRouter.get("/", async (req, res) => {
   try {
+    const limitParam = parseInt(req.query.limit as string, 10);
+    const offsetParam = parseInt(req.query.offset as string, 10);
+    const limit = Math.min(Math.max(limitParam || 100, 1), 1000);
+    const offset = Math.max(offsetParam || 0, 0);
+
     const result = await pool.query(
-      "SELECT id, name, track, start_date, end_date, notes, created_at FROM events ORDER BY start_date DESC"
+      "SELECT id, name, track, start_date, end_date, notes, created_at FROM events ORDER BY start_date DESC LIMIT $1 OFFSET $2",
+      [limit, offset]
     );
     res.json({ events: result.rows });
   } catch (err) {
-    res.status(500).json({ error: "Failed to list events", detail: String(err) });
+    console.error("[event-api] Failed to list events:", err);
+    res.status(500).json({ error: "Failed to list events" });
   }
 });
 
@@ -47,7 +54,8 @@ eventRouter.post("/", async (req, res) => {
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to create event", detail: String(err) });
+    console.error("[event-api] Failed to create event:", err);
+    res.status(500).json({ error: "Failed to create event" });
   }
 });
 
@@ -124,7 +132,8 @@ eventRouter.get("/:id", async (req: Request<EventParams>, res) => {
       checklist: checklistResult.rows,
     });
   } catch (err) {
-    res.status(500).json({ error: "Failed to get event", detail: String(err) });
+    console.error("[event-api] Failed to get event:", err);
+    res.status(500).json({ error: "Failed to get event" });
   }
 });
 
@@ -172,7 +181,8 @@ eventRouter.put("/:id", async (req: Request<EventParams>, res) => {
     }
     res.json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to update event", detail: String(err) });
+    console.error("[event-api] Failed to update event:", err);
+    res.status(500).json({ error: "Failed to update event" });
   }
 });
 
@@ -192,7 +202,8 @@ eventRouter.delete("/:id", async (req: Request<EventParams>, res) => {
     }
     res.json({ status: "deleted" });
   } catch (err) {
-    res.status(500).json({ error: "Failed to delete event", detail: String(err) });
+    console.error("[event-api] Failed to delete event:", err);
+    res.status(500).json({ error: "Failed to delete event" });
   }
 });
 
@@ -235,7 +246,8 @@ eventRouter.post("/:id/schedule", async (req: Request<EventParams>, res) => {
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to create schedule block", detail: String(err) });
+    console.error("[event-api] Failed to create schedule block:", err);
+    res.status(500).json({ error: "Failed to create schedule block" });
   }
 });
 
@@ -291,7 +303,8 @@ eventRouter.put("/:id/schedule/:blockId", async (req: Request<BlockParams>, res)
     }
     res.json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to update schedule block", detail: String(err) });
+    console.error("[event-api] Failed to update schedule block:", err);
+    res.status(500).json({ error: "Failed to update schedule block" });
   }
 });
 
@@ -315,7 +328,8 @@ eventRouter.delete("/:id/schedule/:blockId", async (req: Request<BlockParams>, r
     }
     res.json({ status: "deleted" });
   } catch (err) {
-    res.status(500).json({ error: "Failed to delete schedule block", detail: String(err) });
+    console.error("[event-api] Failed to delete schedule block:", err);
+    res.status(500).json({ error: "Failed to delete schedule block" });
   }
 });
 
@@ -351,7 +365,8 @@ eventRouter.post("/:id/schedule/:blockId/drivers", async (req: Request<BlockPara
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to create driver plan", detail: String(err) });
+    console.error("[event-api] Failed to create driver plan:", err);
+    res.status(500).json({ error: "Failed to create driver plan" });
   }
 });
 
@@ -403,7 +418,8 @@ eventRouter.put(
       }
       res.json(result.rows[0]);
     } catch (err) {
-      res.status(500).json({ error: "Failed to update driver plan", detail: String(err) });
+      console.error("[event-api] Failed to update driver plan:", err);
+      res.status(500).json({ error: "Failed to update driver plan" });
     }
   }
 );
@@ -431,7 +447,8 @@ eventRouter.delete(
       }
       res.json({ status: "deleted" });
     } catch (err) {
-      res.status(500).json({ error: "Failed to delete driver plan", detail: String(err) });
+      console.error("[event-api] Failed to delete driver plan:", err);
+      res.status(500).json({ error: "Failed to delete driver plan" });
     }
   }
 );
@@ -464,12 +481,13 @@ eventRouter.post("/:id/sessions", async (req: Request<EventParams>, res) => {
       [eventId, sessionId, sortOrder ?? 0]
     );
     res.status(201).json(result.rows[0]);
-  } catch (err: any) {
-    if (err.code === "23505") {
+  } catch (err) {
+    if (err instanceof Error && "code" in err && (err as Record<string, unknown>).code === "23505") {
       res.status(409).json({ error: "Session already linked to this event" });
       return;
     }
-    res.status(500).json({ error: "Failed to link session", detail: String(err) });
+    console.error("[event-api] Failed to link session:", err);
+    res.status(500).json({ error: "Failed to link session" });
   }
 });
 
@@ -495,7 +513,8 @@ eventRouter.delete(
       }
       res.json({ status: "unlinked" });
     } catch (err) {
-      res.status(500).json({ error: "Failed to unlink session", detail: String(err) });
+      console.error("[event-api] Failed to unlink session:", err);
+      res.status(500).json({ error: "Failed to unlink session" });
     }
   }
 );
@@ -550,7 +569,8 @@ eventRouter.post(
 
       res.status(201).json({ items: insertedRows });
     } catch (err) {
-      res.status(500).json({ error: "Failed to populate from template", detail: String(err) });
+      console.error("[event-api] Failed to populate from template:", err);
+      res.status(500).json({ error: "Failed to populate from template" });
     }
   }
 );
@@ -583,7 +603,8 @@ eventRouter.post("/:id/checklist", async (req: Request<EventParams>, res) => {
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to add checklist item", detail: String(err) });
+    console.error("[event-api] Failed to add checklist item:", err);
+    res.status(500).json({ error: "Failed to add checklist item" });
   }
 });
 
@@ -644,7 +665,8 @@ eventRouter.put(
       }
       res.json(result.rows[0]);
     } catch (err) {
-      res.status(500).json({ error: "Failed to update checklist item", detail: String(err) });
+      console.error("[event-api] Failed to update checklist item:", err);
+      res.status(500).json({ error: "Failed to update checklist item" });
     }
   }
 );
@@ -671,7 +693,8 @@ eventRouter.delete(
       }
       res.json({ status: "deleted" });
     } catch (err) {
-      res.status(500).json({ error: "Failed to delete checklist item", detail: String(err) });
+      console.error("[event-api] Failed to delete checklist item:", err);
+      res.status(500).json({ error: "Failed to delete checklist item" });
     }
   }
 );

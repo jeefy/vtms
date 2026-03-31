@@ -28,6 +28,11 @@ export function createSamplesRouter(): RouterType {
       return;
     }
 
+    if (samples.length > 10000) {
+      res.status(400).json({ error: "Too many samples in batch (max 10000)" });
+      return;
+    }
+
     try {
       // Verify session exists
       const check = await pool.query("SELECT id FROM sessions WHERE id = $1", [sessionId]);
@@ -62,7 +67,8 @@ export function createSamplesRouter(): RouterType {
 
       res.status(201).json({ inserted: placeholders.length });
     } catch (err) {
-      res.status(500).json({ error: "Failed to insert samples", detail: String(err) });
+      console.error("[samples-api] Failed to insert samples:", err);
+      res.status(500).json({ error: "Failed to insert samples" });
     }
   });
 
@@ -102,13 +108,15 @@ export function createSamplesRouter(): RouterType {
         `SELECT timestamp_ms, channel, value, lap_id
          FROM session_samples
          WHERE ${conditions.join(" AND ")}
-         ORDER BY timestamp_ms ASC`,
+         ORDER BY timestamp_ms ASC
+         LIMIT 50000`,
         values
       );
 
       res.json({ samples: result.rows });
     } catch (err) {
-      res.status(500).json({ error: "Failed to query samples", detail: String(err) });
+      console.error("[samples-api] Failed to query samples:", err);
+      res.status(500).json({ error: "Failed to query samples" });
     }
   });
 

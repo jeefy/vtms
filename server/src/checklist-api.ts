@@ -7,14 +7,21 @@ type TemplateItemParams = { id: string; itemId: string };
 export const checklistTemplateRouter: RouterType = Router();
 
 // GET / — list all templates
-checklistTemplateRouter.get("/", async (_req, res) => {
+checklistTemplateRouter.get("/", async (req, res) => {
   try {
+    const limitParam = parseInt(req.query.limit as string, 10);
+    const offsetParam = parseInt(req.query.offset as string, 10);
+    const limit = Math.min(Math.max(limitParam || 100, 1), 1000);
+    const offset = Math.max(offsetParam || 0, 0);
+
     const result = await pool.query(
-      "SELECT * FROM checklist_templates ORDER BY name"
+      "SELECT * FROM checklist_templates ORDER BY name LIMIT $1 OFFSET $2",
+      [limit, offset]
     );
     res.json({ templates: result.rows });
   } catch (err) {
-    res.status(500).json({ error: "Failed to list templates", detail: String(err) });
+    console.error("[checklist-api] Failed to list templates:", err);
+    res.status(500).json({ error: "Failed to list templates" });
   }
 });
 
@@ -32,12 +39,13 @@ checklistTemplateRouter.post("/", async (req, res) => {
       [name.trim()]
     );
     res.status(201).json(result.rows[0]);
-  } catch (err: any) {
-    if (err.code === "23505") {
+  } catch (err) {
+    if (err instanceof Error && "code" in err && (err as Record<string, unknown>).code === "23505") {
       res.status(409).json({ error: "Template with this name already exists" });
       return;
     }
-    res.status(500).json({ error: "Failed to create template", detail: String(err) });
+    console.error("[checklist-api] Failed to create template:", err);
+    res.status(500).json({ error: "Failed to create template" });
   }
 });
 
@@ -66,7 +74,8 @@ checklistTemplateRouter.get("/:id", async (req: Request<TemplateParams>, res) =>
 
     res.json({ ...templateResult.rows[0], items: itemsResult.rows });
   } catch (err) {
-    res.status(500).json({ error: "Failed to get template", detail: String(err) });
+    console.error("[checklist-api] Failed to get template:", err);
+    res.status(500).json({ error: "Failed to get template" });
   }
 });
 
@@ -94,12 +103,13 @@ checklistTemplateRouter.put("/:id", async (req: Request<TemplateParams>, res) =>
       return;
     }
     res.json(result.rows[0]);
-  } catch (err: any) {
-    if (err.code === "23505") {
+  } catch (err) {
+    if (err instanceof Error && "code" in err && (err as Record<string, unknown>).code === "23505") {
       res.status(409).json({ error: "Template with this name already exists" });
       return;
     }
-    res.status(500).json({ error: "Failed to update template", detail: String(err) });
+    console.error("[checklist-api] Failed to update template:", err);
+    res.status(500).json({ error: "Failed to update template" });
   }
 });
 
@@ -122,7 +132,8 @@ checklistTemplateRouter.delete("/:id", async (req: Request<TemplateParams>, res)
     }
     res.json({ status: "deleted" });
   } catch (err) {
-    res.status(500).json({ error: "Failed to delete template", detail: String(err) });
+    console.error("[checklist-api] Failed to delete template:", err);
+    res.status(500).json({ error: "Failed to delete template" });
   }
 });
 
@@ -156,7 +167,8 @@ checklistTemplateRouter.post("/:id/items", async (req: Request<TemplateParams>, 
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: "Failed to add template item", detail: String(err) });
+    console.error("[checklist-api] Failed to add template item:", err);
+    res.status(500).json({ error: "Failed to add template item" });
   }
 });
 
@@ -205,7 +217,8 @@ checklistTemplateRouter.put(
       }
       res.json(result.rows[0]);
     } catch (err) {
-      res.status(500).json({ error: "Failed to update template item", detail: String(err) });
+      console.error("[checklist-api] Failed to update template item:", err);
+      res.status(500).json({ error: "Failed to update template item" });
     }
   }
 );
@@ -232,7 +245,8 @@ checklistTemplateRouter.delete(
       }
       res.json({ status: "deleted" });
     } catch (err) {
-      res.status(500).json({ error: "Failed to delete template item", detail: String(err) });
+      console.error("[checklist-api] Failed to delete template item:", err);
+      res.status(500).json({ error: "Failed to delete template item" });
     }
   }
 );

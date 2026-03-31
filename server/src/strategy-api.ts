@@ -26,7 +26,8 @@ export function createStrategyRouter(): RouterType {
       );
       res.json({ stints: result.rows });
     } catch (err) {
-      res.status(500).json({ error: "Failed to list stints", detail: String(err) });
+      console.error("[strategy-api] Failed to list stints:", err);
+      res.status(500).json({ error: "Failed to list stints" });
     }
   });
 
@@ -87,7 +88,8 @@ export function createStrategyRouter(): RouterType {
       );
       res.status(201).json(result.rows[0]);
     } catch (err) {
-      res.status(500).json({ error: "Failed to save stint", detail: String(err) });
+      console.error("[strategy-api] Failed to save stint:", err);
+      res.status(500).json({ error: "Failed to save stint" });
     }
   });
 
@@ -110,7 +112,8 @@ export function createStrategyRouter(): RouterType {
       );
       res.json({ pitStops: result.rows });
     } catch (err) {
-      res.status(500).json({ error: "Failed to list pit stops", detail: String(err) });
+      console.error("[strategy-api] Failed to list pit stops:", err);
+      res.status(500).json({ error: "Failed to list pit stops" });
     }
   });
 
@@ -145,7 +148,8 @@ export function createStrategyRouter(): RouterType {
       );
       res.status(201).json(result.rows[0]);
     } catch (err) {
-      res.status(500).json({ error: "Failed to save pit stop", detail: String(err) });
+      console.error("[strategy-api] Failed to save pit stop:", err);
+      res.status(500).json({ error: "Failed to save pit stop" });
     }
   });
 
@@ -194,7 +198,8 @@ export function createStrategyRouter(): RouterType {
       }
       res.json(result.rows[0]);
     } catch (err) {
-      res.status(500).json({ error: "Failed to update pit stop", detail: String(err) });
+      console.error("[strategy-api] Failed to update pit stop:", err);
+      res.status(500).json({ error: "Failed to update pit stop" });
     }
   });
 

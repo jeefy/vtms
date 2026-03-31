@@ -21,9 +21,8 @@ export function createChecklistRunRouter(): RouterType {
       );
       res.json({ runs: runsResult.rows });
     } catch (err) {
-      res
-        .status(500)
-        .json({ error: "Failed to list checklist runs", detail: String(err) });
+      console.error("[checklist-run-api] Failed to list checklist runs:", err);
+      res.status(500).json({ error: "Failed to list checklist runs" });
     }
   });
 
@@ -53,9 +52,8 @@ export function createChecklistRunRouter(): RouterType {
 
       res.json({ ...runResult.rows[0], items: itemsResult.rows });
     } catch (err) {
-      res
-        .status(500)
-        .json({ error: "Failed to get checklist run", detail: String(err) });
+      console.error("[checklist-run-api] Failed to get checklist run:", err);
+      res.status(500).json({ error: "Failed to get checklist run" });
     }
   });
 
@@ -120,9 +118,8 @@ export function createChecklistRunRouter(): RouterType {
       res.status(201).json({ ...run, items: insertedItems });
     } catch (err) {
       await client.query("ROLLBACK");
-      res
-        .status(500)
-        .json({ error: "Failed to start checklist run", detail: String(err) });
+      console.error("[checklist-run-api] Failed to start checklist run:", err);
+      res.status(500).json({ error: "Failed to start checklist run" });
     } finally {
       client.release();
     }
@@ -157,9 +154,8 @@ export function createChecklistRunRouter(): RouterType {
       }
       res.json(result.rows[0]);
     } catch (err) {
-      res
-        .status(500)
-        .json({ error: "Failed to sign off checklist run", detail: String(err) });
+      console.error("[checklist-run-api] Failed to sign off checklist run:", err);
+      res.status(500).json({ error: "Failed to sign off checklist run" });
     }
   });
 
@@ -183,9 +179,8 @@ export function createChecklistRunRouter(): RouterType {
       }
       res.json({ status: "deleted" });
     } catch (err) {
-      res
-        .status(500)
-        .json({ error: "Failed to delete checklist run", detail: String(err) });
+      console.error("[checklist-run-api] Failed to delete checklist run:", err);
+      res.status(500).json({ error: "Failed to delete checklist run" });
     }
   });
 
