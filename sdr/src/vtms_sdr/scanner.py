@@ -6,6 +6,7 @@ import logging
 import signal
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -184,6 +185,7 @@ class FrequencyScanner:
         dwell_samples: int = 65_536,
         gain: str | float = "auto",
         ppm: int = 0,
+        progress_callback: Callable[[int, int], None] | None = None,
     ):
         """Initialize the frequency scanner.
 
@@ -195,6 +197,9 @@ class FrequencyScanner:
                           but slower scan.
             gain: SDR gain in dB, or 'auto' for automatic gain.
             ppm: Crystal oscillator frequency correction in PPM.
+            progress_callback: Optional callback ``(current, total) -> None``
+                invoked after each measurement step, useful for external
+                progress reporting (e.g. MQTT).
         """
         self.sdr = sdr
         self.threshold_db = threshold_db
@@ -203,6 +208,7 @@ class FrequencyScanner:
         self._ppm = ppm
         self._stopped = False
         self._last_freq: int = 0
+        self._progress_callback = progress_callback
 
     def measure_power(self, freq_hz: int) -> float:
         """Measure signal power at a given frequency.
@@ -303,6 +309,8 @@ class FrequencyScanner:
                 )
 
                 progress.update(i + 1)
+                if self._progress_callback is not None:
+                    self._progress_callback(i + 1, num_channels)
 
         finally:
             self._restore_signal_handler()
@@ -396,6 +404,11 @@ class FrequencyScanner:
                         ever_active.add(freq)
 
                     progress.update((scan_passes - 1) * num_channels + ch_idx + 1)
+                    if self._progress_callback is not None:
+                        self._progress_callback(
+                            (scan_passes - 1) * num_channels + ch_idx + 1,
+                            total_steps,
+                        )
 
         finally:
             self._restore_signal_handler()
@@ -501,6 +514,11 @@ class FrequencyScanner:
                         active_count[freq] += 1
 
                     progress.update((scan_passes - 1) * num_channels + ch_idx + 1)
+                    if self._progress_callback is not None:
+                        self._progress_callback(
+                            (scan_passes - 1) * num_channels + ch_idx + 1,
+                            total_steps,
+                        )
 
         finally:
             self._restore_signal_handler()
