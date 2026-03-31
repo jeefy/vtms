@@ -198,10 +198,12 @@ class FrequencyScanner:
         # Measurement read
         samples = self.sdr.read_samples(self.dwell_samples)
 
-        # Compute power spectral density using FFT
-        fft_data = np.fft.fft(samples)
+        # Apply Hann window to reduce spectral leakage, then compute power
+        window = np.hanning(len(samples))
+        fft_data = np.fft.fft(samples * window)
         power_spectrum = np.abs(fft_data) ** 2
-        avg_power = np.mean(power_spectrum)
+        compensation = np.mean(window**2)
+        avg_power = np.mean(power_spectrum) / compensation
 
         return power_to_db(avg_power)
 
