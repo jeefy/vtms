@@ -1,8 +1,12 @@
 import { useCallback, useState, useEffect, useRef } from "react";
 import type { SDRControlAction } from "../types/sdr";
+import { PresetSelector } from "./PresetSelector";
 
 /** Debounce delay for slider MQTT publishes (ms) */
 const SLIDER_DEBOUNCE_MS = 150;
+
+const RTL_SDR_MIN_MHZ = 24;
+const RTL_SDR_MAX_MHZ = 1766;
 
 interface SDRControlsProps {
   /** Current tuned frequency in Hz */
@@ -47,6 +51,7 @@ export function SDRControls({
   onPublish,
 }: SDRControlsProps) {
   const [freqInput, setFreqInput] = useState(freq != null ? freqToMhz(freq) : "");
+  const [freqError, setFreqError] = useState<string | null>(null);
   const [autotuning, setAutotuning] = useState(false);
 
   // Debounce timers for sliders to avoid flooding MQTT
@@ -155,9 +160,18 @@ export function SDRControls({
       <div className="sdr-controls__freq">
         <input
           type="text"
-          className="sdr-controls__freq-input"
+          className={`sdr-controls__freq-input ${freqError ? "sdr-controls__freq-input--error" : ""}`}
           value={freqInput}
-          onChange={(e) => setFreqInput(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setFreqInput(val);
+            const mhz = parseFloat(val);
+            if (val && !isNaN(mhz) && (mhz < RTL_SDR_MIN_MHZ || mhz > RTL_SDR_MAX_MHZ)) {
+              setFreqError(`Range: ${RTL_SDR_MIN_MHZ}–${RTL_SDR_MAX_MHZ} MHz`);
+            } else {
+              setFreqError(null);
+            }
+          }}
           onKeyDown={handleFreqKeyDown}
           disabled={!isActive}
           aria-label="Frequency in MHz"
@@ -171,6 +185,7 @@ export function SDRControls({
           Set
         </button>
       </div>
+      {freqError && <span className="sdr-controls__freq-error">{freqError}</span>}
 
       <div className="sdr-controls__row">
         <label className="sdr-controls__mod-label">
@@ -269,6 +284,8 @@ export function SDRControls({
           </span>
         )}
       </div>
+
+      <PresetSelector onPublish={onPublish} isActive={isActive} />
     </div>
   );
 }

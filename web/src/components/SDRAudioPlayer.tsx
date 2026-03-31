@@ -21,11 +21,13 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
   const [muted, setMuted] = useState(true);
   const [volume, setVolume] = useState(0.5);
   const [connected, setConnected] = useState(false);
+  const [dropCount, setDropCount] = useState(0);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const nextTimeRef = useRef(0);
+  const lastMsgTimeRef = useRef(0);
 
   // Update gain when volume or muted state changes
   useEffect(() => {
@@ -63,6 +65,8 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
 
     ws.addEventListener("open", () => {
       setConnected(true);
+      lastMsgTimeRef.current = 0;
+      setDropCount(0);
       // Resume AudioContext if suspended (autoplay policy)
       if (ctx.state === "suspended") {
         ctx.resume();
@@ -78,6 +82,15 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
     });
 
     ws.addEventListener("message", (event: MessageEvent) => {
+      const perfNow = performance.now();
+      if (lastMsgTimeRef.current > 0) {
+        const gap = perfNow - lastMsgTimeRef.current;
+        if (gap > 500) {
+          setDropCount((c) => c + 1);
+        }
+      }
+      lastMsgTimeRef.current = perfNow;
+
       if (!(event.data instanceof ArrayBuffer)) return;
 
       const float32 = new Float32Array(event.data);
@@ -154,6 +167,9 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
       <span className="sdr-audio-player__status">
         {connected ? "Live" : "Off"}
       </span>
+      {dropCount > 0 && (
+        <span className="sdr-audio-player__drops">{dropCount} drops</span>
+      )}
     </div>
   );
 }

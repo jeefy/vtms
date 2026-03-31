@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { SDRState, TranscriptionLine, SDRControlAction } from "../types/sdr";
 import type { MqttConnectionStatus } from "../types/telemetry";
 import { SignalMeter } from "./SignalMeter";
@@ -37,9 +38,46 @@ export function SDRPanel({
   const isActive = state.status === "recording" && connectionStatus === "connected";
   const isReconnecting = state.status === "reconnecting" && connectionStatus === "connected";
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      // Don't capture when typing in inputs
+      if (
+        document.activeElement?.tagName === "INPUT" ||
+        document.activeElement?.tagName === "SELECT" ||
+        document.activeElement?.tagName === "TEXTAREA"
+      ) return;
+      
+      switch (e.key) {
+        case "+":
+        case "=":
+          onPublish("set_gain", typeof state.gain === "number" ? Math.min(50, state.gain + 1) : 20);
+          break;
+        case "-":
+          onPublish("set_gain", typeof state.gain === "number" ? Math.max(0, state.gain - 1) : 20);
+          break;
+        case "s":
+          onPublish("set_squelch", (state.squelch_db ?? -30) - 1);
+          break;
+        case "S":
+          onPublish("set_squelch", (state.squelch_db ?? -30) + 1);
+          break;
+        case "a":
+          onPublish("autotune", "");
+          break;
+        case " ":
+          e.preventDefault();
+          onPublish("set_recording", state.recording ? "false" : "true");
+          break;
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [state, onPublish]);
+
   return (
     <div className="sdr-panel">
       <h2 className="sdr-panel__title">SDR Radio</h2>
+      <span className="sdr-panel__kbd-hint" title="Keyboard: +/- gain, s/S squelch, a autotune, Space rec">⌨</span>
 
       {isReconnecting && (
         <div className="sdr-panel__reconnecting">

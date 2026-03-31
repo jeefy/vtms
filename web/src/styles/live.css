@@ -921,3 +921,82 @@
   background: rgba(0, 0, 0, 0.5);
 }
 
+
+/* ── SDR Frequency Validation ────────────────────────────── */
+.sdr-controls__freq-input--error {
+  border-color: var(--red) !important;
+}
+
+.sdr-controls__freq-error {
+  font-size: 10px;
+  color: var(--red);
+  margin-top: -4px;
+}
+
+/* ── SDR Audio Drops ─────────────────────────────────────── */
+.sdr-audio-player__drops {
+  font-size: 10px;
+  color: var(--yellow);
+  font-family: monospace;
+}
+
+/* ── SDR Keyboard Hint ───────────────────────────────────── */
+.sdr-panel__kbd-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: help;
+  margin-left: 8px;
+  opacity: 0.5;
+}
+
+.sdr-panel__kbd-hint:hover {
+  opacity: 1;
+}
+
+/* ── SDR Preset Selector ─────────────────────────────────── */
+.sdr-controls__presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sdr-controls__presets-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.sdr-controls__presets-list {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.sdr-controls__preset-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sdr-controls__preset-btn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.sdr-controls__preset-btn--active {
+  background: var(--accent);
+  color: var(--bg, #0f172a);
+  border-color: var(--accent);
+}
+
+.sdr-controls__preset-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
