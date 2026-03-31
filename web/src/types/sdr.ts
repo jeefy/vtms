@@ -5,7 +5,7 @@ export type SDRStatus = "recording" | "stopped" | "offline" | "reconnecting";
 export interface SDRState {
   /** Current tuned frequency in Hz */
   freq: number | null;
-  /** Modulation type (e.g. "fm", "am") */
+  /** Modulation type (e.g. "fm", "am", "ssb") */
   mod: string | null;
   /** Receiver gain setting */
   gain: number | string | null;

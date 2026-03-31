@@ -153,6 +153,27 @@ vtms-sdr scan clear --start 440M --end 445M --step 25k -d 60 -o clear.csv
 |------|-------------|---------|
 | `-d, --duration` | Monitoring duration in seconds | `300` |
 
+### `vtms-sdr scan recommend` -- Recommend clear channels
+
+Scans a frequency range over multiple passes, ranks every channel by how quiet and consistently clear it is, and outputs a sorted recommendation table. Useful for picking team radio frequencies.
+
+```bash
+# Quick recommendation in the GMRS band
+vtms-sdr scan recommend --start 462M --end 467M --step 12.5k
+
+# Longer observation, show top 10 results
+vtms-sdr scan recommend --start 446M --end 446.2M --step 25k -d 600 --top 10
+
+# Save results to CSV
+vtms-sdr scan recommend --start 400M --end 470M --step 25k -o recommend.csv
+```
+
+**Options:** Same as `scan clear`, plus:
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--top` | Number of top channels to show | all |
+
 ### `vtms-sdr transcribe` -- Transcribe audio files
 
 Transcribe a previously recorded audio file using Whisper AI. Requires the `[transcribe]` extra (`pip install -e ".[transcribe]"`).
@@ -244,10 +265,15 @@ The RTL-SDR supports frequencies from **24 MHz to 1.766 GHz**.
 ```
 RTL-SDR dongle
   --> SDRDevice.stream()          IQ samples at 2.4 Msps
+  --> Channelizer (optional)      Extract narrowband channels from wide IQ
   --> Demodulator.demodulate()    Audio at 48 kHz (FM/AM/SSB)
+  --> DCSDecoder (optional)       Digital-coded squelch filtering
   --> AudioRecorder               Squelch-gated WAV writing
       --> Transcriber              Live speech-to-text (optional)
       --> AudioMonitor.feed()      Live speaker output (optional)
+      --> AudioWSServer            WebSocket audio to browser (optional)
+  --> StateManager                Shared state bus
+      --> MqttBridge               MQTT publish/subscribe for web dashboard
 ```
 
 ### Modules
@@ -258,11 +284,94 @@ RTL-SDR dongle
 | `sdr.py` | RTL-SDR device wrapper with context-manager lifecycle |
 | `demod.py` | FM, AM, and SSB demodulators (factory pattern) |
 | `recorder.py` | Audio writer with squelch gating and SIGINT handling |
-| `scanner.py` | Active and clear frequency scanning with FFT power measurement |
-| `monitor.py` | Live audio playback and curses terminal UI |
+| `scanner.py` | Active and clear frequency scanning with Hann-windowed FFT power measurement |
+| `monitor.py` | Live audio playback and curses terminal UI with scrollback and keyboard controls |
 | `transcriber.py` | Whisper-based speech-to-text (live and file modes) |
 | `presets.py` | YAML preset file loading and validation |
 | `utils.py` | Frequency parsing, dB conversion, helpers |
+| `session.py` | Recording session orchestration and pipeline execution |
+| `state.py` | Thread-safe shared state bus for session state and subscriptions |
+| `mqtt_bridge.py` | MQTT bridge for publishing state and receiving control commands |
+| `audio_ws.py` | WebSocket server for streaming live PCM audio to browser clients |
+| `autotune.py` | Signal analysis for modulation classification and gain/squelch recommendation |
+| `dcs.py` | DCS (Digital-Coded Squelch) decoder for sub-audible signaling |
+| `channel.py` | Per-channel configuration dataclass for multi-frequency recording |
+| `channelizer.py` | DDC channelizer for extracting multiple narrowband channels from wide-IQ capture |
+| `errors.py` | Custom exception types (`SDRDeviceError`, `SDRStreamError`, etc.) |
+
+## MQTT Integration
+
+When running with `--monitor` and an MQTT broker, vtms-sdr publishes session state and accepts remote control commands. This is how the web dashboard communicates with the SDR.
+
+### Topic structure
+
+All topics use a configurable prefix (default: `lemons/`).
+
+| Direction | Topic pattern | Example | Description |
+|-----------|--------------|---------|-------------|
+| Publish | `{prefix}sdr/state/{key}` | `lemons/sdr/state/freq` | State updates (retained) |
+| Subscribe | `{prefix}sdr/control/{action}` | `lemons/sdr/control/set_freq` | Control commands from dashboard |
+
+### Published state keys
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `freq` | int | Current frequency in Hz |
+| `mod` | string | Modulation type (`fm`, `am`, `ssb`) |
+| `gain` | number \| `"auto"` | Receiver gain in dB or auto mode |
+| `squelch_db` | number | Squelch threshold in dB |
+| `ppm` | int | PPM frequency correction |
+| `signal_power` | number | Signal power in dB (debounced to 5 Hz) |
+| `recording` | bool | Whether recording is active |
+| `squelch_open` | bool | Whether signal exceeds squelch threshold |
+| `status` | string | Session status (`recording`, `stopped`, `offline`) |
+| `autotune_status` | string | Auto-tune result or progress message |
+
+### Control actions
+
+| Action | Payload | Description |
+|--------|---------|-------------|
+| `set_freq` | Hz (int) | Tune to frequency |
+| `set_mod` | `fm` / `am` / `ssb` | Change modulation |
+| `set_gain` | dB (number) or `"auto"` | Set receiver gain |
+| `set_squelch` | dB (number) | Set squelch threshold |
+| `set_ppm` | int | Set PPM correction |
+| `set_recording` | `"true"` / `"false"` | Start/stop recording |
+| `autotune` | (any) | Trigger auto-tune analysis |
+
+## WebSocket Audio Streaming
+
+The `AudioWSServer` runs on port 9003 (configurable) and broadcasts live demodulated audio as float32 PCM frames to all connected WebSocket clients. The web dashboard's `SDRAudioPlayer` component connects here for live audio playback via the Web Audio API.
+
+## Auto-Tune
+
+Press `a` in the terminal monitor (or click "Autotune" in the web dashboard) to analyze the current signal and automatically configure:
+
+- **Modulation type** — classifies FM vs AM vs SSB based on envelope coefficient of variation and spectral asymmetry
+- **Gain** — recommends gain based on measured signal power
+- **Squelch** — sets threshold based on noise floor measurement
+
+Results include a confidence percentage and are displayed for 8 seconds.
+
+## DCS (Digital-Coded Squelch)
+
+DCS support allows selective squelch based on sub-audible digital codes. DCS transmits a continuous 134.4 baud FSK data stream below 300 Hz, where each codeword is 23 bits (9-bit octal code + 3 fixed bits + 11-bit CRC).
+
+The decoder uses a vectorized Goertzel algorithm (via `scipy.signal.lfilter`) for real-time tone detection and supports all 83 standard DCS codes. DCS codes can be specified in presets:
+
+```yaml
+presets:
+  team-radio:
+    freq: "462.5625M"
+    mod: fm
+    dcs_code: 023
+```
+
+## Channelizer
+
+The channelizer extracts multiple narrowband channels from a single wideband IQ capture. When two frequencies are within the RTL-SDR bandwidth (~2 MHz), one dongle can monitor both simultaneously.
+
+Each channel is frequency-shifted to baseband, low-pass filtered, and decimated to produce IQ at a rate suitable for demodulation. This is currently an internal module used by the session orchestrator — CLI exposure is planned.
 
 ## Development
 

@@ -183,6 +183,7 @@ export function SDRControls({
           >
             <option value="fm">FM</option>
             <option value="am">AM</option>
+            <option value="ssb">SSB</option>
           </select>
         </label>
 
