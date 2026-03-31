@@ -55,3 +55,7 @@ Monorepo with mixed languages. Know which tool chain applies where:
 - Target hardware: two Raspberry Pis (`car-pi` and `base-pi`).
 - Docker images build for `linux/arm64`. The local registry is `192.168.50.46:5000`.
 - Deployment is managed via Ansible in `deploy/`.
+- **CI/CD**: Pushes to `main` trigger two Gitea Actions workflows (`.gitea/workflows/`):
+  - `ci.yml` — Lint + type-check + test for client, sdr, server, and web.
+  - `deploy.yml` — Builds arm64 Docker images, pushes to local registry, then deploys to both Pis via Ansible.
+  - **After every push, monitor the Gitea Actions page** (`https://gitea.grizzlygeek.net/jeefy/vtms/actions`) for failures. Deploy failures may be infra-related (registry unreachable, SSH to Pis, QEMU emulation) rather than code issues.
