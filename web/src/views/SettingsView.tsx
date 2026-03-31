@@ -2,6 +2,9 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import "../styles/settings.css";
 import { useRoute } from "../contexts/RouterContext";
 import { DriverManager } from "../components/DriverManager";
+import { FinishLineMapPicker } from "../components/FinishLineMapPicker";
+import { loadTracks, type TrackInfo } from "../tracks/tracks";
+import type { FinishLine } from "../types/lap";
 import type {
   AppConfig,
   CalibrationEntry,
@@ -117,6 +120,13 @@ export function SettingsView({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [tracks, setTracks] = useState<TrackInfo[]>([]);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | undefined>();
+  const [mapZoom, setMapZoom] = useState<number | undefined>();
+
+  useEffect(() => {
+    loadTracks().then(setTracks);
+  }, []);
 
   // Sync tab changes to URL
   const switchTab = useCallback(
@@ -170,6 +180,18 @@ export function SettingsView({
 
   const clearFinishLine = () => {
     setDraft((d) => ({ ...d, finishLine: null }));
+  };
+
+  const handleFinishLineMapChange = (fl: FinishLine | null) => {
+    setDraft((d) => ({ ...d, finishLine: fl }));
+  };
+
+  const handleTrackSelect = (trackId: string) => {
+    const track = tracks.find((t) => t.id === trackId);
+    if (track) {
+      setMapCenter(track.center);
+      setMapZoom(track.zoom);
+    }
   };
 
   const updateGauge = (
@@ -739,11 +761,36 @@ export function SettingsView({
         {activeTab === "finishLine" && (
           <div className="settings-section">
             <p className="settings-calibration-hint">
-              Define a start/finish line using two GPS points. The lap timer will
-              detect crossings between these points.
+              Select a track to center the map, then click two points to define
+              the start/finish line. Drag markers to adjust.
             </p>
-            {draft.finishLine ? (
-              <>
+
+            <label className="settings-field">
+              <span>Track</span>
+              <select
+                value=""
+                onChange={(e) => handleTrackSelect(e.target.value)}
+              >
+                <option value="" disabled>
+                  -- Select a track --
+                </option>
+                {tracks.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} — {t.location}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <FinishLineMapPicker
+              finishLine={draft.finishLine ?? null}
+              onFinishLineChange={handleFinishLineMapChange}
+              mapCenter={mapCenter}
+              mapZoom={mapZoom}
+            />
+
+            {draft.finishLine && (
+              <div className="finish-line-coords">
                 <h3>Point 1</h3>
                 <div className="settings-field-row">
                   <label className="settings-field">
@@ -794,21 +841,23 @@ export function SettingsView({
                     />
                   </label>
                 </div>
+              </div>
+            )}
+
+            <div className="finish-line-actions">
+              {draft.finishLine ? (
                 <button
                   className="settings-remove-btn"
                   onClick={clearFinishLine}
                 >
                   Clear Finish Line
                 </button>
-              </>
-            ) : (
-              <button
-                className="settings-add-btn"
-                onClick={() => updateFinishLine("p1", "lat", 0)}
-              >
-                + Set Finish Line
-              </button>
-            )}
+              ) : (
+                <p className="settings-calibration-hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                  Click on the map to place the start/finish line points.
+                </p>
+              )}
+            </div>
           </div>
         )}
 
