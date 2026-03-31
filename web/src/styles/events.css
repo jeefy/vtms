@@ -186,8 +186,8 @@
 .event-detail {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  width: 100vw;
+  height: 100%;
+  width: 100%;
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
