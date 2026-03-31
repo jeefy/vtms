@@ -6,6 +6,7 @@ mono audio samples at 48 kHz suitable for recording.
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
 
 import numpy as np
@@ -18,6 +19,8 @@ __all__ = [
     "FMDemodulator",
     "SSBDemodulator",
 ]
+
+logger = logging.getLogger(__name__)
 
 
 # Output audio sample rate
@@ -262,6 +265,12 @@ class FMDemodulator(Demodulator):
         # just clip any over-deviated peaks.
         audio = np.clip(audio, -1.0, 1.0)
 
+        if np.any(~np.isfinite(audio)):
+            logger.warning(
+                "NaN/Inf detected in FM demodulator output, replacing with zeros"
+            )
+            audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0)
+
         return audio.astype(np.float32)
 
     def _dc_block(
@@ -377,6 +386,12 @@ class AMDemodulator(Demodulator):
         # relative amplitude across blocks.
         audio = np.clip(audio, -1.0, 1.0)
 
+        if np.any(~np.isfinite(audio)):
+            logger.warning(
+                "NaN/Inf detected in AM demodulator output, replacing with zeros"
+            )
+            audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0)
+
         return audio.astype(np.float32)
 
 
@@ -446,5 +461,11 @@ class SSBDemodulator(Demodulator):
         # Clip to [-1, 1] — no per-block normalization to preserve
         # relative amplitude across blocks.
         audio = np.clip(audio, -1.0, 1.0)
+
+        if np.any(~np.isfinite(audio)):
+            logger.warning(
+                "NaN/Inf detected in SSB demodulator output, replacing with zeros"
+            )
+            audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0)
 
         return audio.astype(np.float32)

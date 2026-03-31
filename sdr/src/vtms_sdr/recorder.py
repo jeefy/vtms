@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import signal
 import sys
 import threading
@@ -17,6 +18,8 @@ import soundfile as sf
 from .demod import AUDIO_SAMPLE_RATE
 
 logger = logging.getLogger(__name__)
+
+_WRITE_QUEUE_SIZE = 200
 
 __all__ = [
     "AUDIO_SAMPLE_RATE",
@@ -210,6 +213,18 @@ class AudioRecorder:
             format="WAV",
             subtype="FLOAT",
         ) as wav_file:
+            write_queue: queue.Queue = queue.Queue(maxsize=_WRITE_QUEUE_SIZE)
+
+            def _writer_thread() -> None:
+                while True:
+                    block = write_queue.get()
+                    if block is None:
+                        break
+                    wav_file.write(block)
+
+            writer = threading.Thread(target=_writer_thread, daemon=True)
+            writer.start()
+
             for item in audio_generator:
                 if self._stopped.is_set():
                     break
@@ -240,13 +255,19 @@ class AudioRecorder:
                     self._squelch_callback(is_above, float(iq_power))
 
                 if is_above and not self._paused.is_set():
-                    wav_file.write(audio_block)
+                    try:
+                        write_queue.put_nowait(audio_block.copy())
+                    except queue.Full:
+                        logger.warning("WAV write queue full; dropping audio block")
                     self._samples_written += len(audio_block)
                     if self._audio_monitor is not None:
                         self._audio_monitor.feed(audio_block)
 
                 # Print progress
                 self._print_progress()
+
+            write_queue.put(None)
+            writer.join()
 
         # Flush any remaining transcription buffer on stop
         if self._transcriber and self._squelch_was_open:

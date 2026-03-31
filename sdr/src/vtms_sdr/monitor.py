@@ -48,6 +48,7 @@ class AudioMonitor:
         self._stream = None
         self._queue: queue.Queue[np.ndarray] = queue.Queue(maxsize=self.MAX_QUEUE_SIZE)
         self._remainder: np.ndarray | None = None
+        self._drop_count: int = 0
 
     @property
     def volume(self) -> float:
@@ -69,7 +70,7 @@ class AudioMonitor:
             self._queue.put_nowait(audio.copy())
         except queue.Full:
             # Drop the block - better than unbounded memory growth
-            pass
+            self._drop_count += 1
 
     def _audio_callback(
         self, outdata: np.ndarray, frames: int, time_info, status
@@ -162,7 +163,7 @@ class MonitorUI:
     GAIN_MIN = 0.0
     GAIN_MAX = 50.0
     PPM_STEP = 1
-    AUTOTUNE_STATUS_DURATION = 5.0  # seconds to show auto-tune result
+    AUTOTUNE_STATUS_DURATION = 8.0  # seconds to show auto-tune result
 
     # Color pair constants
     COLOR_TITLE = 1
@@ -333,6 +334,7 @@ class MonitorUI:
                     self._state_manager.update("ppm", self.ppm)
         elif key == ord("a") or key == ord("A"):
             self._autotune_requested = True
+            self.set_autotune_status("Auto-tune: analyzing...")
         elif key == ord("q") or key == ord("Q"):
             self.stopped = True
             if self.recorder is not None:
@@ -499,6 +501,14 @@ class MonitorUI:
         vol_line = f"  Volume:  {vol_bar} {vol_pct}%   (+/- to adjust)"
         stdscr.addstr(row, 0, vol_line[: width - 1], attr_volume)
         row += 2
+
+        _raw_drop = getattr(self._audio_monitor, "_drop_count", 0)
+        drop_count = _raw_drop if isinstance(_raw_drop, int) else 0
+        if drop_count > 0:
+            drop_line = f"  \u26a0 Audio drops: {drop_count}"
+            if row < height - 2:
+                stdscr.addstr(row, 0, drop_line[: width - 1], attr_squelch_closed)
+                row += 1
 
         # Transcription log header
         if row < height - 2:

@@ -505,7 +505,7 @@ class Transcriber:
                 self._model, audio, self.language, initial_prompt=initial_prompt
             )
             return " ".join(texts)
-        except Exception as e:
+        except (RuntimeError, ValueError, OSError) as e:
             logger.error("Transcription error: %s: %s", type(e).__name__, e)
             return None
 

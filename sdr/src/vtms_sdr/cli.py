@@ -476,7 +476,7 @@ def record(
     except RuntimeError as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
-    except Exception as e:
+    except (OSError, ValueError, RuntimeError) as e:
         click.echo(f"Unexpected error: {e}", err=True)
         sys.exit(1)
     finally:
