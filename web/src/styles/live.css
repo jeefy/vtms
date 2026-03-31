@@ -200,10 +200,10 @@
 
 .gopro-record-btn.recording .gopro-record-dot {
   background: var(--red);
-  animation: pulse 1s infinite;
+  animation: pulse-record 1s infinite;
 }
 
-@keyframes pulse {
+@keyframes pulse-record {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }

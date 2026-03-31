@@ -89,7 +89,7 @@ export function StatusBar({
           </span>
         )}
         <button
-          className="pitboard-btn"
+          className="status-pitboard-btn"
           onClick={() => navigate({ view: "pitboard" })}
           aria-label="Pit board mode"
           title="Pit Board"

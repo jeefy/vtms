@@ -24,32 +24,32 @@
 .session-new-btn,
 .session-end-btn {
   padding: 0.25rem 0.6rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.8rem;
 }
 
 .session-end-btn {
-  border-color: #c44;
-  color: #f88;
+  border-color: var(--red);
+  color: var(--red);
 }
 
 .session-compare-toggle {
   padding: 0.25rem 0.6rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.8rem;
 }
 
 .session-compare-toggle.active {
-  background: #446;
-  border-color: #88f;
+  background: rgba(59, 130, 246, 0.15);
+  border-color: var(--accent);
 }
 
 .session-active-indicator {
@@ -68,7 +68,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #4c4;
+  background: var(--green);
   animation: pulse 1.5s infinite;
 }
 
@@ -100,9 +100,9 @@
 
 .session-compare-bar button {
   padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
 }
@@ -125,7 +125,7 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.3rem 0.4rem;
-  border-bottom: 1px solid var(--border, #333);
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
 }
 
@@ -134,7 +134,7 @@
 }
 
 .session-item-active {
-  border-left: 3px solid #4c4;
+  border-left: 3px solid var(--green);
 }
 
 .session-item-selected {
@@ -163,10 +163,11 @@
 .session-delete-btn {
   background: none;
   border: none;
-  color: #a66;
+  color: var(--red);
   cursor: pointer;
   padding: 0 0.3rem;
   font-size: 0.9rem;
+  opacity: 0.6;
 }
 
 .session-list-empty {
@@ -177,7 +178,7 @@
 
 .session-detail {
   margin-top: 0.5rem;
-  border-top: 1px solid var(--border, #444);
+  border-top: 1px solid var(--border);
   padding-top: 0.5rem;
 }
 
@@ -194,9 +195,9 @@
 
 .session-detail-header button {
   padding: 0.15rem 0.4rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.75rem;
@@ -227,7 +228,7 @@
 .session-detail-laps td {
   padding: 0.2rem 0.4rem;
   text-align: left;
-  border-bottom: 1px solid var(--border, #333);
+  border-bottom: 1px solid var(--border);
 }
 
 .session-detail-loading {
@@ -237,11 +238,11 @@
 }
 
 .lap-delta-fast {
-  color: #4c4;
+  color: var(--green);
 }
 
 .lap-delta-slow {
-  color: #c44;
+  color: var(--red);
 }
 
 /* ── Session Modal ────────────────────────────────────── */
@@ -260,8 +261,8 @@
 }
 
 .session-modal {
-  background: var(--bg-primary, #1a1a1a);
-  border: 1px solid var(--border, #555);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 1.2rem;
   width: min(400px, 90vw);
@@ -275,11 +276,11 @@
 }
 
 .session-modal-error {
-  color: #f88;
+  color: var(--red);
   font-size: 0.82rem;
   margin-bottom: 0.5rem;
   padding: 0.3rem 0.5rem;
-  background: rgba(255, 50, 50, 0.1);
+  background: rgba(239, 68, 68, 0.1);
   border-radius: 4px;
 }
 
@@ -299,9 +300,9 @@
 .session-modal-field textarea {
   width: 100%;
   padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   font-family: inherit;
   font-size: 0.85rem;
@@ -316,17 +317,17 @@
 
 .session-modal-preset {
   padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.78rem;
 }
 
 .session-modal-preset.active {
-  background: #446;
-  border-color: #88f;
+  background: rgba(59, 130, 246, 0.15);
+  border-color: var(--accent);
 }
 
 .session-modal-actions {
@@ -338,17 +339,17 @@
 .session-modal-actions button {
   flex: 1;
   padding: 0.4rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.85rem;
 }
 
 .session-modal-actions button[type="submit"] {
-  background: #335;
-  border-color: #88f;
+  background: var(--surface);
+  border-color: var(--accent);
 }
 
 .session-modal-actions button:disabled {
@@ -385,16 +386,16 @@
 
 .setup-sheet-header button {
   padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.78rem;
 }
 
 .setup-sheet-error {
-  color: #f88;
+  color: var(--red);
   font-size: 0.8rem;
   margin-bottom: 0.4rem;
 }
@@ -420,15 +421,15 @@
 .setup-sheet-table td {
   padding: 0.15rem 0.3rem;
   text-align: left;
-  border-bottom: 1px solid var(--border, #333);
+  border-bottom: 1px solid var(--border);
 }
 
 .setup-sheet-table input {
   width: 100%;
   padding: 0.15rem 0.3rem;
-  border: 1px solid var(--border, #444);
+  border: 1px solid var(--border);
   border-radius: 3px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   font-size: 0.8rem;
   box-sizing: border-box;
@@ -446,9 +447,10 @@
 .setup-remove-btn {
   background: none;
   border: none;
-  color: #a66;
+  color: var(--red);
   cursor: pointer;
   padding: 0 0.2rem;
+  opacity: 0.6;
 }
 
 .setup-sheet-empty {
@@ -468,9 +470,9 @@
 .setup-sheet-add select,
 .setup-sheet-add input {
   padding: 0.2rem 0.3rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 3px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   font-size: 0.78rem;
 }
@@ -486,9 +488,9 @@
 
 .setup-sheet-add button {
   padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 3px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.78rem;
@@ -511,7 +513,7 @@
 }
 
 .driver-manager-error {
-  color: #f88;
+  color: var(--red);
   font-size: 0.8rem;
   margin-bottom: 0.3rem;
 }
@@ -525,18 +527,18 @@
 .driver-manager-form input {
   flex: 1;
   padding: 0.25rem 0.4rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   font-size: 0.82rem;
 }
 
 .driver-manager-form button {
   padding: 0.25rem 0.6rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.82rem;
@@ -553,16 +555,17 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.2rem 0;
-  border-bottom: 1px solid var(--border, #333);
+  border-bottom: 1px solid var(--border);
   font-size: 0.82rem;
 }
 
 .driver-manager-delete {
   background: none;
   border: none;
-  color: #a66;
+  color: var(--red);
   cursor: pointer;
   padding: 0 0.3rem;
+  opacity: 0.6;
 }
 
 .driver-manager-empty {
@@ -574,8 +577,8 @@
 /* ── Session Compare ──────────────────────────────────── */
 
 .session-compare {
-  background: var(--bg-primary, #1a1a1a);
-  border: 1px solid var(--border, #555);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 1.2rem;
   width: min(600px, 95vw);
@@ -597,9 +600,9 @@
 
 .session-compare-header button {
   padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border, #555);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-secondary, #2a2a2a);
+  background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
   font-size: 0.8rem;
@@ -612,7 +615,7 @@
   border: 1px solid rgba(200, 150, 50, 0.3);
   border-radius: 4px;
   font-size: 0.82rem;
-  color: #eb8;
+  color: var(--warning-text);
 }
 
 .session-compare-section {
@@ -637,7 +640,7 @@
 .session-compare-diff td {
   padding: 0.25rem 0.4rem;
   text-align: left;
-  border-bottom: 1px solid var(--border, #333);
+  border-bottom: 1px solid var(--border);
 }
 
 .session-compare-stats th,

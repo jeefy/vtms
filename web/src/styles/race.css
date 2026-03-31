@@ -1,7 +1,7 @@
 /* ── Strategy Panel ────────────────────────────────── */
 
 .strategy-panel {
-  background: #1a1a2e;
+  background: var(--surface);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 0.85rem;
@@ -25,7 +25,7 @@
 }
 
 .strategy-panel__pit-badge {
-  background: #ef4444;
+  background: var(--red);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;
@@ -42,14 +42,14 @@
 .strategy-panel__race-clock {
   font-family: monospace;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--text-dim);
 }
 
 .strategy-panel__config-btn,
 .strategy-panel__reset-btn {
-  background: #334155;
+  background: var(--border);
   border: none;
-  color: #e2e8f0;
+  color: var(--text);
   padding: 2px 8px;
   border-radius: 4px;
   cursor: pointer;
@@ -58,7 +58,7 @@
 
 .strategy-panel__config-btn:hover,
 .strategy-panel__reset-btn:hover {
-  background: #475569;
+  background: var(--surface-hover);
 }
 
 .strategy-panel__config {
@@ -66,7 +66,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 6px;
-  background: #0f172a;
+  background: var(--bg);
   border-radius: 4px;
   margin-bottom: 6px;
 }
@@ -76,14 +76,14 @@
   justify-content: space-between;
   align-items: center;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-dim);
 }
 
 .strategy-panel__config input {
   width: 60px;
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #e2e8f0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
   padding: 2px 4px;
   border-radius: 3px;
   font-size: 0.75rem;
@@ -99,7 +99,7 @@
 .strategy-panel__pit-window {
   border-left: 4px solid;
   padding: 4px 8px;
-  background: #0f172a;
+  background: var(--bg);
   border-radius: 0 4px 4px 0;
 }
 
@@ -110,7 +110,7 @@
 
 .strategy-panel__pit-rec {
   font-size: 0.75rem;
-  color: #cbd5e1;
+  color: var(--text);
 }
 
 .strategy-panel__fuel {
@@ -127,7 +127,7 @@
 
 .strategy-panel__label {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-dim);
 }
 
 .strategy-panel__value {
@@ -138,14 +138,14 @@
 
 .strategy-panel__source {
   font-size: 0.65rem;
-  color: #64748b;
+  color: var(--text-dim);
 }
 
 .strategy-panel__fuel-stats {
   display: flex;
   gap: 12px;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-dim);
 }
 
 .strategy-panel__fuel-entry {
@@ -156,18 +156,18 @@
 
 .strategy-panel__fuel-entry input {
   flex: 1;
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #e2e8f0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
   padding: 3px 6px;
   border-radius: 4px;
   font-size: 0.75rem;
 }
 
 .strategy-panel__fuel-entry button {
-  background: #334155;
+  background: var(--border);
   border: none;
-  color: #e2e8f0;
+  color: var(--text);
   padding: 3px 8px;
   border-radius: 4px;
   cursor: pointer;
@@ -187,7 +187,7 @@
 }
 
 .strategy-panel__start-btn {
-  background: #22c55e;
+  background: var(--green);
   border: none;
   color: #000;
   padding: 6px 12px;
@@ -198,7 +198,7 @@
 }
 
 .strategy-panel__start-btn:hover {
-  background: #16a34a;
+  filter: brightness(0.85);
 }
 
 .strategy-panel__stint {
@@ -206,20 +206,20 @@
   flex-wrap: wrap;
   gap: 8px;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-dim);
 }
 
 .strategy-panel__deg {
   font-family: monospace;
-  color: #fbbf24;
+  color: var(--yellow);
 }
 
 .strategy-panel__summary {
   display: flex;
   gap: 12px;
   font-size: 0.7rem;
-  color: #64748b;
-  border-top: 1px solid #1e293b;
+  color: var(--text-dim);
+  border-top: 1px solid var(--surface);
   padding-top: 4px;
 }
 
@@ -248,7 +248,7 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 4px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-dim);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -256,7 +256,7 @@
 }
 
 .pitboard-btn:hover {
-  color: #fff;
+  color: var(--text);
   border-color: rgba(255, 255, 255, 0.5);
 }
 
@@ -835,7 +835,7 @@
 
 .race-view__pitboard-btn {
   padding: 8px 16px;
-  background: var(--accent, #2563eb);
+  background: var(--accent);
   color: #fff;
   border: none;
   border-radius: 6px;
@@ -846,7 +846,7 @@
 }
 
 .race-view__pitboard-btn:hover {
-  background: var(--accent-hover, #1d4ed8);
+  background: var(--accent-hover);
 }
 
 .race-view__main {
@@ -866,7 +866,7 @@
 
 /* Collapsible sections */
 .race-view__section {
-  border: 1px solid var(--border, #333);
+  border: 1px solid var(--border);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -877,7 +877,7 @@
   gap: 8px;
   width: 100%;
   padding: 10px 14px;
-  background: var(--surface, #1a1a2e);
+  background: var(--surface);
   border: none;
   color: inherit;
   font-size: 14px;
@@ -887,7 +887,7 @@
 }
 
 .race-view__section-header:hover {
-  background: var(--surface-hover, #252540);
+  background: var(--surface-hover);
 }
 
 .race-view__arrow {
@@ -906,8 +906,8 @@
   font-size: 11px;
   font-weight: 500;
   border-radius: 4px;
-  background: var(--warning-bg, #78350f);
-  color: var(--warning-text, #fbbf24);
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .race-view__section-body {

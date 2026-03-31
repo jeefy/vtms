@@ -18,6 +18,14 @@
   --yellow: #facc15;
   --red: #ef4444;
   --blue: #60a5fa;
+
+  /* Derived / interactive states */
+  --surface-hover: #252540;
+  --accent-hover: #1d4ed8;
+  --bg-secondary: #1e293b;
+  --bg-primary: #0f172a;
+  --warning-bg: #78350f;
+  --warning-text: #fbbf24;
 }
 
 html,
@@ -29,6 +37,12 @@ body,
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
+}
+
+/* Keyboard-navigation focus ring (mouse clicks won't trigger) */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 
