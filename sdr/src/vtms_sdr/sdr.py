@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 import time
 from typing import Generator
 
@@ -12,6 +13,60 @@ from .errors import SDRStreamError
 from .utils import format_frequency, validate_frequency
 
 logger = logging.getLogger(__name__)
+
+
+def _patch_librtlsdr_compat() -> None:
+    """Patch pyrtlsdr to work with librtlsdr builds missing blog-fork symbols.
+
+    The ``pyrtlsdr`` package eagerly binds ``rtlsdr_set_dithering`` (and several
+    GPIO helpers) at import time via ``f = librtlsdr.<sym>`` at module scope in
+    ``rtlsdr/librtlsdr.py``.  These symbols may be absent even in rtl-sdr-blog
+    releases (e.g. v1.3.6 lacks them).
+
+    We temporarily replace ``ctypes.CDLL`` with a subclass whose ``__getattr__``
+    returns a no-op stub for the missing symbols, then re-import ``rtlsdr``.
+    """
+    import ctypes
+
+    # Remove partially-loaded rtlsdr modules so the next import starts fresh.
+    for mod_name in [k for k in sys.modules if k.startswith("rtlsdr")]:
+        del sys.modules[mod_name]
+
+    # Symbols that pyrtlsdr expects but may be absent from the C library.
+    _optional_symbols = frozenset(
+        [
+            "rtlsdr_set_dithering",
+            "rtlsdr_set_gpio_output",
+            "rtlsdr_set_gpio_input",
+            "rtlsdr_set_gpio_bit",
+            "rtlsdr_get_gpio_bit",
+            "rtlsdr_set_gpio_byte",
+            "rtlsdr_get_gpio_byte",
+            "rtlsdr_set_gpio_status",
+        ]
+    )
+
+    _OrigCDLL = ctypes.CDLL
+
+    class _StubCDLL(_OrigCDLL):
+        """CDLL subclass that returns no-op stubs for missing optional symbols."""
+
+        def __getattr__(self, name: str):
+            try:
+                return super().__getattr__(name)
+            except AttributeError:
+                if name in _optional_symbols:
+                    stub = ctypes.CFUNCTYPE(ctypes.c_int)(lambda *_a: 0)
+                    setattr(self, name, stub)
+                    return stub
+                raise
+
+    # Temporarily install the subclass so pyrtlsdr's re-import uses it.
+    ctypes.CDLL = _StubCDLL  # type: ignore[misc]
+    logger.debug(
+        "Installed CDLL shim for librtlsdr compatibility "
+        "(missing symbols will be stubbed)"
+    )
 
 
 __all__ = [
@@ -60,6 +115,21 @@ class SDRDevice:
                 "pyrtlsdr is not installed. Install with: pip install pyrtlsdr\n"
                 "Also ensure librtlsdr is installed on your system."
             )
+        except AttributeError as exc:
+            if "rtlsdr_set_dithering" not in str(exc):
+                raise
+            logger.info(
+                "librtlsdr missing optional symbols (dithering/GPIO). "
+                "Applying compatibility shim."
+            )
+            import ctypes
+
+            _orig_cdll = ctypes.CDLL
+            _patch_librtlsdr_compat()
+            try:
+                from rtlsdr import RtlSdr
+            finally:
+                ctypes.CDLL = _orig_cdll
 
         try:
             self._sdr = RtlSdr(self._device_index)

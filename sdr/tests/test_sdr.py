@@ -362,3 +362,58 @@ class TestImportError:
             with patch("builtins.__import__", side_effect=fake_import):
                 with pytest.raises(RuntimeError, match="pyrtlsdr is not installed"):
                     sdr.open()
+
+
+class TestDitheringCompat:
+    """SDRDevice.open() applies shim when rtlsdr_set_dithering is missing."""
+
+    def test_open_retries_with_shim_on_dithering_error(self):
+        import sys
+        import builtins
+
+        sdr = SDRDevice(device_index=0)
+        calls = []
+        real_import = builtins.__import__
+
+        with patch.dict(sys.modules):
+            for mod_name in list(sys.modules):
+                if mod_name.startswith("rtlsdr"):
+                    del sys.modules[mod_name]
+
+            def fake_import(name, *args, **kwargs):
+                if name == "rtlsdr":
+                    calls.append("import")
+                    if len(calls) == 1:
+                        raise AttributeError("undefined symbol: rtlsdr_set_dithering")
+                    mock_mod = MagicMock()
+                    mock_mod.RtlSdr.return_value = FakeRtlSdr()
+                    sys.modules["rtlsdr"] = mock_mod
+                    return mock_mod
+                return real_import(name, *args, **kwargs)
+
+            with patch("builtins.__import__", side_effect=fake_import):
+                sdr.open()
+
+        assert len(calls) == 2
+        assert sdr._sdr is not None
+
+    def test_open_raises_for_non_dithering_attribute_error(self):
+        import sys
+        import builtins
+
+        sdr = SDRDevice(device_index=0)
+        real_import = builtins.__import__
+
+        with patch.dict(sys.modules):
+            for mod_name in list(sys.modules):
+                if mod_name.startswith("rtlsdr"):
+                    del sys.modules[mod_name]
+
+            def fake_import(name, *args, **kwargs):
+                if name == "rtlsdr":
+                    raise AttributeError("undefined symbol: some_other_thing")
+                return real_import(name, *args, **kwargs)
+
+            with patch("builtins.__import__", side_effect=fake_import):
+                with pytest.raises(AttributeError, match="some_other_thing"):
+                    sdr.open()
