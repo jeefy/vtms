@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ event["name"] if event else "Event" }} — Lemons DB{% endblock %}
+{% block content %}
+{% if event %}
+<h1>{{ event["name"] }}</h1>
+<p>
+  <strong>Date:</strong> {{ event["date"] or "—" }} &nbsp;
+  <strong>Track:</strong> {{ event["track_name"] or "—" }}
+  {% if event["city"] or event["state"] %}
+    ({{ event["city"] or "" }}{% if event["city"] and event["state"] %}, {% endif %}{{ event["state"] or "" }})
+  {% endif %}
+</p>
+<p>
+  {% if event["source_url"] %}<a href="{{ event['source_url'] }}" target="_blank">Results Page</a>{% endif %}
+  {% if event["speedhive_url"] %} &nbsp; <a href="{{ event['speedhive_url'] }}" target="_blank">SpeedHive</a>{% endif %}
+</p>
+
+<h2>Entries</h2>
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Team</th>
+        <th>Car</th>
+        <th>Class</th>
+        <th>Finish</th>
+        <th>Laps</th>
+        <th>Awards</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for en in entries %}
+      <tr>
+        <td>{{ en["car_number"] or "—" }}</td>
+        <td><a href="/teams/{{ en['team_id'] }}">{{ en["team_name"] }}</a></td>
+        <td>{{ en["car_year"] or "" }} {{ en["car_make"] or "" }} {{ en["car_model"] or "" }}</td>
+        <td>{{ en["car_class"] or "—" }}</td>
+        <td>{{ en["finish_position"] or "—" }}</td>
+        <td>{{ en["laps_completed"] or "—" }}</td>
+        <td>{{ en["awards"] or "" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">No entries found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% else %}
+<p>Event not found.</p>
+{% endif %}
+{% endblock %}

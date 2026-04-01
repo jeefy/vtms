@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Stats — Lemons DB{% endblock %}
+{% block content %}
+<h1>Aggregate Stats</h1>
+
+<h2>Top Cars</h2>
+<figure>
+  <table>
+    <thead>
+      <tr><th>Make</th><th>Model</th><th>Entries</th></tr>
+    </thead>
+    <tbody>
+      {% for car in top_cars %}
+      <tr>
+        <td>{{ car["car_make"] or "—" }}</td>
+        <td>{{ car["car_model"] or "—" }}</td>
+        <td>{{ car["entry_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No data.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+
+<h2>Top Teams</h2>
+<figure>
+  <table>
+    <thead>
+      <tr><th>Team</th><th>State</th><th>Events</th><th>Entries</th></tr>
+    </thead>
+    <tbody>
+      {% for team in top_teams %}
+      <tr>
+        <td><a href="/teams/{{ team['id'] }}">{{ team["name"] }}</a></td>
+        <td>{{ team["state"] or "—" }}</td>
+        <td>{{ team["event_count"] }}</td>
+        <td>{{ team["entry_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">No data.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+
+<h2>Awards Breakdown</h2>
+<figure>
+  <table>
+    <thead>
+      <tr><th>Award Type</th><th>Count</th></tr>
+    </thead>
+    <tbody>
+      {% for row in awards_breakdown %}
+      <tr>
+        <td>{{ row["award_type"] }}</td>
+        <td>{{ row["award_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="2">No data.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+
+<h2>Regional Breakdown (Top States)</h2>
+<figure>
+  <table>
+    <thead>
+      <tr><th>State</th><th>Teams</th><th>Entries</th></tr>
+    </thead>
+    <tbody>
+      {% for row in state_counts %}
+      <tr>
+        <td>{{ row["state"] }}</td>
+        <td>{{ row["team_count"] }}</td>
+        <td>{{ row["entry_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No data.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% endblock %}

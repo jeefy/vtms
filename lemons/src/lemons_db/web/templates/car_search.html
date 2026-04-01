@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Car Search — Lemons DB{% endblock %}
+{% block content %}
+<h1>Car Search</h1>
+
+<form method="get" action="/cars/search">
+  <div class="grid">
+    <label>
+      Make
+      <input type="text" name="make" value="{{ make or '' }}" placeholder="Honda">
+    </label>
+    <label>
+      Model
+      <input type="text" name="model" value="{{ model or '' }}" placeholder="Civic">
+    </label>
+    <label>
+      Year from
+      <input type="number" name="year_min" value="{{ year_min or '' }}" placeholder="1990" min="1960" max="2030">
+    </label>
+    <label>
+      Year to
+      <input type="number" name="year_max" value="{{ year_max or '' }}" placeholder="2010" min="1960" max="2030">
+    </label>
+  </div>
+  <button type="submit">Search</button>
+  <a href="/cars/search" role="button" class="secondary">Clear</a>
+</form>
+
+{% if make or model or year_min or year_max %}
+<h2>Results ({{ results | length }})</h2>
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>Year</th>
+        <th>Make</th>
+        <th>Model</th>
+        <th>#</th>
+        <th>Team</th>
+        <th>Event</th>
+        <th>Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for en in results %}
+      <tr>
+        <td>{{ en["car_year"] or "—" }}</td>
+        <td>{{ en["car_make"] or "—" }}</td>
+        <td>{{ en["car_model"] or "—" }}</td>
+        <td>{{ en["car_number"] or "—" }}</td>
+        <td><a href="/teams/{{ en['team_id'] }}">{{ en["team_name"] }}</a></td>
+        <td><a href="/events/{{ en['event_id'] }}">{{ en["event_name"] }}</a></td>
+        <td>{{ en["event_date"] or "—" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">No results found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% endif %}
+{% endblock %}
