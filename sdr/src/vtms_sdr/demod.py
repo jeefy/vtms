@@ -42,7 +42,20 @@ class Demodulator(ABC):
         """
         self.sample_rate = sample_rate
         self.audio_rate = AUDIO_SAMPLE_RATE
+        self.channel_power_db: float = -100.0
         self._setup_filters()
+
+    def _update_channel_power(self, filtered: np.ndarray) -> None:
+        """Compute narrowband channel power from post-filter IQ samples.
+
+        Updates :attr:`channel_power_db` in-place so the session layer can
+        read it after each :meth:`demodulate` call.
+        """
+        channel_power = float(np.mean(np.abs(filtered) ** 2))
+        if channel_power > 0:
+            self.channel_power_db = float(10.0 * np.log10(channel_power))
+        else:
+            self.channel_power_db = -100.0
 
     @abstractmethod
     def _setup_filters(self) -> None:
@@ -236,6 +249,7 @@ class FMDemodulator(Demodulator):
             zi=self._channel_zi_q,
         )
         filtered = np.asarray(i_filt + 1j * q_filt, dtype=np.complex64)
+        self._update_channel_power(filtered)
 
         # Stage 4: FM discriminator with proper gain scaling.
         # Conjugate-multiply method: Δφ = angle(s[n] × conj(s[n-1]))
@@ -370,6 +384,7 @@ class AMDemodulator(Demodulator):
             self._channel_filter, 1.0, iq_samples, zi=self._channel_zi
         )
         filtered = np.asarray(filtered)
+        self._update_channel_power(filtered)
 
         # AM envelope detection: magnitude of complex signal
         envelope = np.abs(filtered)
@@ -450,6 +465,7 @@ class SSBDemodulator(Demodulator):
             self._ssb_filter, 1.0, shifted, zi=self._ssb_zi
         )
         filtered = np.asarray(filtered)
+        self._update_channel_power(filtered)
 
         # Take real part (product detector)
         audio = np.real(filtered)

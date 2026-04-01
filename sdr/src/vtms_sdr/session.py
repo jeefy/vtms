@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .errors import SDRStreamError
-from .utils import format_frequency, iq_power_db
+from .utils import format_frequency
 
 if TYPE_CHECKING:
     from .audio_ws import AudioWSServer
@@ -229,27 +229,27 @@ class RecordingSession:
                                         cfg,
                                     )
 
-                                iq_pwr = iq_power_db(iq_block)
+                                audio = demod_holder[0].demodulate(iq_block)
+                                channel_pwr = demod_holder[0].channel_power_db
                                 # Publish signal power to StateManager
                                 if sm is not None:
-                                    sm.update("signal_power", float(iq_pwr))
-                                audio = demod_holder[0].demodulate(iq_block)
+                                    sm.update("signal_power", float(channel_pwr))
                                 # Broadcast audio via WebSocket only when
                                 # signal is above the squelch threshold so
                                 # the browser does not play static noise.
                                 if cfg.audio_ws is not None:
                                     squelch_open = (
                                         cfg.squelch_db <= -100
-                                        or iq_pwr > cfg.squelch_db
+                                        or channel_pwr > cfg.squelch_db
                                     )
                                     if squelch_open:
                                         cfg.audio_ws.broadcast(audio.tobytes())
                                 # Include pre-HP audio if the demodulator provides it
                                 pre_hp = getattr(demod_holder[0], "pre_hp_audio", None)
                                 if pre_hp is not None:
-                                    yield (iq_pwr, audio, pre_hp)
+                                    yield (channel_pwr, audio, pre_hp)
                                 else:
-                                    yield (iq_pwr, audio)
+                                    yield (channel_pwr, audio)
 
                         if cfg.monitor:
                             stats = self._run_with_monitor(

@@ -204,6 +204,7 @@ class TestSessionAudioWS:
 
         mock_demod = MagicMock()
         mock_demod.demodulate.return_value = audio_chunk
+        mock_demod.channel_power_db = -20.0
         mock_demod.pre_hp_audio = None
         MockDemod.create.return_value = mock_demod
 

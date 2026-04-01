@@ -376,6 +376,7 @@ class TestRecordingSession:
         mock_demod = MagicMock()
         audio_out = np.zeros(128, dtype=np.float32)
         mock_demod.demodulate.return_value = audio_out
+        mock_demod.channel_power_db = -20.0
         # Explicitly set pre_hp_audio to None so audio_stream yields 2-tuples
         # (MagicMock auto-creates attributes, which would make it truthy)
         mock_demod.pre_hp_audio = None
@@ -595,6 +596,7 @@ class TestSessionAudioStreamPreHP:
 
         mock_demod = MagicMock()
         mock_demod.demodulate.return_value = audio_out
+        mock_demod.channel_power_db = -20.0
         mock_demod.pre_hp_audio = pre_hp_out
         MockDemod.create.return_value = mock_demod
 
@@ -651,8 +653,9 @@ class TestSessionAudioStreamPreHP:
         MockSDR.return_value.__enter__ = MagicMock(return_value=mock_sdr)
         MockSDR.return_value.__exit__ = MagicMock(return_value=False)
 
-        mock_demod = MagicMock(spec=["demodulate"])  # No pre_hp_audio attribute
+        mock_demod = MagicMock(spec=["demodulate", "channel_power_db"])
         mock_demod.demodulate.return_value = audio_out
+        mock_demod.channel_power_db = -20.0
         MockDemod.create.return_value = mock_demod
 
         recorded_items = []

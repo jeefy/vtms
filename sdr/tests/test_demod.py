@@ -668,3 +668,47 @@ class TestFMDemodulatorPreHPTap:
         """pre_hp_audio should be None before first demodulate() call."""
         demod = FMDemodulator(SAMPLE_RATE)
         assert demod.pre_hp_audio is None
+
+
+class TestChannelPowerDb:
+    """channel_power_db reflects narrowband signal power after channel filter."""
+
+    def test_initial_value(self):
+        demod = FMDemodulator(SAMPLE_RATE)
+        assert demod.channel_power_db == -100.0
+
+    def test_fm_updates_after_demodulate(self):
+        demod = FMDemodulator(SAMPLE_RATE)
+        iq = generate_fm_signal(tone_freq=1000.0)
+        demod.demodulate(iq)
+        assert isinstance(demod.channel_power_db, float)
+        assert demod.channel_power_db > -100.0
+
+    def test_am_updates_after_demodulate(self):
+        demod = AMDemodulator(SAMPLE_RATE)
+        iq = generate_am_signal(tone_freq=1000.0)
+        demod.demodulate(iq)
+        assert isinstance(demod.channel_power_db, float)
+        assert demod.channel_power_db > -100.0
+
+    def test_ssb_updates_after_demodulate(self):
+        demod = SSBDemodulator(SAMPLE_RATE)
+        iq = generate_ssb_signal(tone_freq=1000.0)
+        demod.demodulate(iq)
+        assert isinstance(demod.channel_power_db, float)
+        assert demod.channel_power_db > -100.0
+
+    def test_silence_gives_very_low_power(self):
+        demod = FMDemodulator(SAMPLE_RATE)
+        iq = np.zeros(BLOCK_SIZE, dtype=np.complex64)
+        demod.demodulate(iq)
+        assert demod.channel_power_db == -100.0
+
+    def test_stronger_signal_gives_higher_power(self):
+        demod_weak = FMDemodulator(SAMPLE_RATE)
+        demod_strong = FMDemodulator(SAMPLE_RATE)
+        iq_weak = generate_fm_signal(tone_freq=1000.0) * 0.01
+        iq_strong = generate_fm_signal(tone_freq=1000.0) * 1.0
+        demod_weak.demodulate(iq_weak)
+        demod_strong.demodulate(iq_strong)
+        assert demod_strong.channel_power_db > demod_weak.channel_power_db
