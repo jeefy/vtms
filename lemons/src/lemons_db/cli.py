@@ -121,7 +121,23 @@ async def _run_scrape_results(db_path: str, race_ids: list[int] | None) -> None:
 async def _run_scrape_all(db_path: str) -> None:
     await _run_scrape_events(db_path, None)
     await _run_scrape_results(db_path, None)
+    await _run_scrape_forum(db_path, None)
     await _run_scrape_speedhive(db_path, None)
+
+
+async def _run_scrape_forum(db_path: str, max_pages: int | None) -> None:
+    from lemons_db import db as dbmod
+    from lemons_db.scraper.client import LemonsClient
+    from lemons_db.scraper.forum import scrape_forum_entry_lists
+
+    conn = dbmod.get_db(db_path)
+    dbmod.migrate(conn)
+
+    async with LemonsClient() as client:
+        count = await scrape_forum_entry_lists(client, conn, max_pages)
+
+    logger.info("Forum scrape complete: %d entries upserted", count)
+    conn.close()
 
 
 async def _run_scrape_speedhive(db_path: str, event_ids: list[int] | None) -> None:
@@ -274,6 +290,14 @@ def scrape() -> None:
 
     subparsers.add_parser("all", help="Scrape everything (events + results)")
 
+    forum_parser = subparsers.add_parser("forum", help="Scrape forum entry lists")
+    forum_parser.add_argument(
+        "--max-pages",
+        type=int,
+        default=None,
+        help="Maximum forum pages to scrape (default: all)",
+    )
+
     speedhive_parser = subparsers.add_parser("speedhive", help="Fetch SpeedHive lap timing data")
     speedhive_parser.add_argument(
         "event_ids",
@@ -292,6 +316,8 @@ def scrape() -> None:
         asyncio.run(_run_scrape_events(db_path, args.years or None))
     elif args.subcommand == "results":
         asyncio.run(_run_scrape_results(db_path, args.race_ids or None))
+    elif args.subcommand == "forum":
+        asyncio.run(_run_scrape_forum(db_path, args.max_pages))
     elif args.subcommand == "speedhive":
         asyncio.run(_run_scrape_speedhive(db_path, args.event_ids or None))
     else:

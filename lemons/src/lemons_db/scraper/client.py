@@ -55,6 +55,32 @@ class LemonsClient:
         msg = f"Failed to fetch {url} after {_MAX_RETRIES} retries"
         raise RuntimeError(msg)
 
+    async def get_bytes(self, url: str) -> bytes:
+        await self._wait_rate_limit()
+        backoff = 1.0
+        for attempt in range(_MAX_RETRIES + 1):
+            try:
+                response = await self._client.get(url)
+                if response.status_code in (429, 500, 502, 503, 504) and attempt < _MAX_RETRIES:
+                    logger.warning(
+                        "HTTP %s for %s, retrying in %.1fs",
+                        response.status_code,
+                        url,
+                        backoff,
+                    )
+                    await asyncio.sleep(backoff)
+                    backoff *= 2
+                    continue
+                response.raise_for_status()
+                return response.content
+            except httpx.HTTPStatusError:
+                if attempt >= _MAX_RETRIES:
+                    raise
+                await asyncio.sleep(backoff)
+                backoff *= 2
+        msg = f"Failed to fetch {url} after {_MAX_RETRIES} retries"
+        raise RuntimeError(msg)
+
     async def aclose(self) -> None:
         await self._client.aclose()
 
