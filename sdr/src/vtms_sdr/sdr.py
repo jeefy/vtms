@@ -179,6 +179,16 @@ class SDRDevice:
 
         validate_frequency(center_freq)
 
+        # Disable direct sampling before any tuner configuration.
+        # The rtl-sdr-blog fork auto-enables direct sampling (Q-branch)
+        # during device init for R820T tuners.  At VHF/UHF frequencies
+        # (>28.8 MHz) this corrupts the PLL.  Explicitly disabling it
+        # first ensures the tuner initializes cleanly.
+        try:
+            self._sdr.set_direct_sampling(0)
+        except Exception:
+            logger.debug("set_direct_sampling not available, skipping")
+
         self._sdr.sample_rate = sample_rate
         self._sdr.center_freq = center_freq
 
@@ -235,6 +245,10 @@ class SDRDevice:
             raise RuntimeError("SDR device is not open")
 
         validate_frequency(freq_hz)
+        try:
+            self._sdr.set_direct_sampling(0)
+        except Exception:
+            logger.debug("set_direct_sampling not available, skipping")
         self._sdr.center_freq = freq_hz
 
     def stream(
