@@ -22,7 +22,7 @@
       changed_when: false
 
     - name: Restart services
-      ansible.builtin.command: docker compose up -d --remove-orphans
+      ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
       args:
         chdir: "{{ compose_dir }}"
       changed_when: false
@@ -46,7 +46,7 @@
       changed_when: false
 
     - name: Restart services
-      ansible.builtin.command: docker compose up -d --remove-orphans
+      ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
       args:
         chdir: "{{ compose_dir }}"
       changed_when: false
