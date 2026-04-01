@@ -55,6 +55,24 @@ sdr-lint:
 sdr-run:
 	cd sdr && uv run vtms-sdr --help
 
+# ── Python (lemons) ────────────────────────────────────
+.PHONY: lemons-install lemons-scrape lemons-serve lemons-lint lemons-test
+
+lemons-install:
+	cd lemons && uv sync
+
+lemons-scrape:
+	cd lemons && uv run lemons-scrape
+
+lemons-serve:
+	cd lemons && uv run lemons-serve
+
+lemons-lint:
+	cd lemons && uv run ruff check src/ tests/
+
+lemons-test:
+	cd lemons && uv run pytest tests/ -v
+
 # ── Node (server + web) ───────────────────────────────
 .PHONY: node-install server-build server-dev web-build web-dev
 
@@ -116,15 +134,16 @@ deploy-push: image-client-push image-sdr-push image-web-push image-ota-push imag
 	@echo "All images pushed to $(REGISTRY)"
 
 # ── CI helpers ─────────────────────────────────────────
-.PHONY: ci-client ci-sdr ci-node ci test lint
+.PHONY: ci-client ci-sdr ci-lemons ci-node ci test lint
 
 ci-client: client-lint client-test
 ci-sdr: sdr-lint sdr-test
+ci-lemons: lemons-lint lemons-test
 ci-node: server-build web-build
 ci: ci-client ci-sdr ci-node ingest-test web-test server-test
 
-test: client-test sdr-test esp32-test ota-test ingest-test web-test server-test
-lint: client-lint sdr-lint ingest-lint
+test: client-test sdr-test esp32-test ota-test ingest-test web-test server-test lemons-test
+lint: client-lint sdr-lint ingest-lint lemons-lint
 
 # ── ESP32 MicroPython Devices ──────────────────────────
 .PHONY: esp32-test flash-micropython monitor-esp32

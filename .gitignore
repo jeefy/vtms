@@ -222,3 +222,8 @@ arduino/arduino_secrets.h
 # ESP32 flash workflow
 .cache/
 .flash-stage/
+
+# Lemons scraped database
+lemons/data/*.db
+lemons/data/*.db-wal
+lemons/data/*.db-shm
