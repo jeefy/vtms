@@ -7,17 +7,21 @@ on:
 env:
   REGISTRY: 192.168.50.46:5000
 
-jobs:
-  build-and-push:
-    name: Build & push arm64 images
-    runs-on: ubuntu-latest
+# Reusable setup anchors aren't supported in Gitea Actions, so each job
+# repeats the Docker + QEMU bootstrap.  The tradeoff is worth it: four
+# parallel jobs finish in wall-clock time of the slowest single image
+# instead of the sum of all four.
 
+jobs:
+  # ── Parallel image builds ────────────────────────────
+  build-client:
+    name: "Build: vtms (client)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
       - name: Install Docker CLI + buildx
         run: |
-          # Route apt through Nexus proxy to avoid flaky upstream mirrors
           echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
           echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
           echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
@@ -32,16 +36,13 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
         timeout-minutes: 10
-
       - name: Set up QEMU for arm64
         run: docker run --rm --privileged tonistiigi/binfmt --install arm64
-
       - name: Create buildx builder
         run: |
           docker buildx create --name arm-builder --driver docker-container --use
           docker buildx inspect --bootstrap
-
-      - name: Build & push vtms (client)
+      - name: Build & push
         run: |
           docker buildx build \
             --platform linux/arm64 \
@@ -50,7 +51,35 @@ jobs:
             --output type=image,push=true,registry.insecure=true \
             client/
 
-      - name: Build & push vtms-sdr
+  build-sdr:
+    name: "Build: vtms-sdr"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+      - name: Build & push
         run: |
           docker buildx build \
             --platform linux/arm64 \
@@ -59,7 +88,35 @@ jobs:
             --output type=image,push=true,registry.insecure=true \
             sdr/
 
-      - name: Build & push vtms-web
+  build-web:
+    name: "Build: vtms-web"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+      - name: Build & push
         run: |
           docker buildx build \
             --platform linux/arm64 \
@@ -69,7 +126,35 @@ jobs:
             -f Dockerfile.web \
             .
 
-      - name: Build & push vtms-ota
+  build-ota:
+    name: "Build: vtms-ota"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+      - name: Build & push
         run: |
           docker buildx build \
             --platform linux/arm64 \
@@ -79,10 +164,11 @@ jobs:
             -f Dockerfile.ota \
             .
 
+  # ── Deploy (runs after all images are built) ─────────
   deploy:
     name: Deploy to fleet via Ansible
     runs-on: ubuntu-latest
-    needs: build-and-push
+    needs: [build-client, build-sdr, build-web, build-ota]
 
     steps:
       - uses: actions/checkout@v4
