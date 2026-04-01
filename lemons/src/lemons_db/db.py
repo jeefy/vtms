@@ -187,12 +187,17 @@ def upsert_result(
     best_lap_ms: int | None,
     total_time_ms: int | None,
 ) -> None:
-    """Insert or update a result row."""
     conn.execute(
         """
-        INSERT OR IGNORE INTO results
+        INSERT INTO results
           (entry_id, finish_position, class_position, laps_completed, best_lap_ms, total_time_ms)
         VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(entry_id) DO UPDATE SET
+            finish_position = COALESCE(excluded.finish_position, finish_position),
+            class_position  = COALESCE(excluded.class_position, class_position),
+            laps_completed  = COALESCE(excluded.laps_completed, laps_completed),
+            best_lap_ms     = COALESCE(excluded.best_lap_ms, best_lap_ms),
+            total_time_ms   = COALESCE(excluded.total_time_ms, total_time_ms)
         """,
         (entry_id, finish_position, class_position, laps_completed, best_lap_ms, total_time_ms),
     )

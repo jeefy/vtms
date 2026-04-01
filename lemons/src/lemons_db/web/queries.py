@@ -83,7 +83,6 @@ def event_detail(conn: sqlite3.Connection, event_id: int) -> sqlite3.Row | None:
 
 
 def event_entries(conn: sqlite3.Connection, event_id: int) -> list[sqlite3.Row]:
-    """Return all entries (with team, results, awards) for an event."""
     return conn.execute(
         """
         SELECT
@@ -100,6 +99,8 @@ def event_entries(conn: sqlite3.Connection, event_id: int) -> list[sqlite3.Row]:
             r.finish_position,
             r.class_position,
             r.laps_completed,
+            r.best_lap_ms,
+            r.total_time_ms,
             GROUP_CONCAT(a.award_type, ', ') AS awards
         FROM entries en
         JOIN teams t ON en.team_id = t.id
@@ -155,7 +156,6 @@ def team_detail(conn: sqlite3.Connection, team_id: int) -> sqlite3.Row | None:
 
 
 def team_entries(conn: sqlite3.Connection, team_id: int) -> list[sqlite3.Row]:
-    """Return all entries/events for a team."""
     return conn.execute(
         """
         SELECT
@@ -171,6 +171,7 @@ def team_entries(conn: sqlite3.Connection, team_id: int) -> list[sqlite3.Row]:
             tr.name AS track_name,
             r.finish_position,
             r.laps_completed,
+            r.best_lap_ms,
             GROUP_CONCAT(a.award_type, ', ') AS awards
         FROM entries en
         JOIN events e ON en.event_id = e.id
@@ -209,7 +210,6 @@ def car_search(
     year_min: int | None = None,
     year_max: int | None = None,
 ) -> list[sqlite3.Row]:
-    """Return entries filtered by car attributes."""
     conditions: list[str] = []
     params: list[object] = []
 
@@ -237,10 +237,13 @@ def car_search(
                en.car_make, en.car_model, en.car_year, en.car_class,
                en.car_number,
                t.id AS team_id, t.name AS team_name,
-               e.id AS event_id, e.name AS event_name, e.date AS event_date
+               e.id AS event_id, e.name AS event_name, e.date AS event_date,
+               r.finish_position,
+               r.best_lap_ms
         FROM entries en
         JOIN teams t ON en.team_id = t.id
         JOIN events e ON en.event_id = e.id
+        LEFT JOIN results r ON r.entry_id = en.id
         {where}
         ORDER BY en.car_make ASC NULLS LAST, en.car_model ASC NULLS LAST,
                  en.car_year ASC NULLS LAST, e.date DESC NULLS LAST

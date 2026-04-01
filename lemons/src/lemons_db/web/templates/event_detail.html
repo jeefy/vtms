@@ -26,11 +26,30 @@
         <th>Class</th>
         <th>Finish</th>
         <th>Laps</th>
+        <th>Best Lap</th>
+        <th>Total Time</th>
         <th>Awards</th>
       </tr>
     </thead>
     <tbody>
       {% for en in entries %}
+      {% set best_lap_ms = en["best_lap_ms"] %}
+      {% set total_time_ms = en["total_time_ms"] %}
+      {% if best_lap_ms is not none %}
+        {% set bl_total_s, bl_rem_ms = best_lap_ms // 1000, best_lap_ms % 1000 %}
+        {% set bl_min, bl_sec = bl_total_s // 60, bl_total_s % 60 %}
+        {% set best_lap_str = bl_min ~ ":" ~ "%02d"|format(bl_sec) ~ "." ~ "%03d"|format(bl_rem_ms) %}
+      {% else %}
+        {% set best_lap_str = "—" %}
+      {% endif %}
+      {% if total_time_ms is not none %}
+        {% set tt_total_s = total_time_ms // 1000 %}
+        {% set tt_h, tt_rem = tt_total_s // 3600, tt_total_s % 3600 %}
+        {% set tt_min, tt_sec = tt_rem // 60, tt_rem % 60 %}
+        {% set total_time_str = tt_h ~ ":" ~ "%02d"|format(tt_min) ~ ":" ~ "%02d"|format(tt_sec) %}
+      {% else %}
+        {% set total_time_str = "—" %}
+      {% endif %}
       <tr>
         <td>{{ en["car_number"] or "—" }}</td>
         <td><a href="/teams/{{ en['team_id'] }}">{{ en["team_name"] }}</a></td>
@@ -38,10 +57,12 @@
         <td>{{ en["car_class"] or "—" }}</td>
         <td>{{ en["finish_position"] or "—" }}</td>
         <td>{{ en["laps_completed"] or "—" }}</td>
+        <td>{{ best_lap_str }}</td>
+        <td>{{ total_time_str }}</td>
         <td>{{ en["awards"] or "" }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7">No entries found.</td></tr>
+      <tr><td colspan="9">No entries found.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -50,3 +71,4 @@
 <p>Event not found.</p>
 {% endif %}
 {% endblock %}
+

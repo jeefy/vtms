@@ -39,10 +39,20 @@
         <th>Team</th>
         <th>Event</th>
         <th>Date</th>
+        <th>Finish</th>
+        <th>Best Lap</th>
       </tr>
     </thead>
     <tbody>
       {% for en in results %}
+      {% set best_lap_ms = en["best_lap_ms"] %}
+      {% if best_lap_ms is not none %}
+        {% set bl_total_s, bl_rem_ms = best_lap_ms // 1000, best_lap_ms % 1000 %}
+        {% set bl_min, bl_sec = bl_total_s // 60, bl_total_s % 60 %}
+        {% set best_lap_str = bl_min ~ ":" ~ "%02d"|format(bl_sec) ~ "." ~ "%03d"|format(bl_rem_ms) %}
+      {% else %}
+        {% set best_lap_str = "—" %}
+      {% endif %}
       <tr>
         <td>{{ en["car_year"] or "—" }}</td>
         <td>{{ en["car_make"] or "—" }}</td>
@@ -51,12 +61,15 @@
         <td><a href="/teams/{{ en['team_id'] }}">{{ en["team_name"] }}</a></td>
         <td><a href="/events/{{ en['event_id'] }}">{{ en["event_name"] }}</a></td>
         <td>{{ en["event_date"] or "—" }}</td>
+        <td>{{ en["finish_position"] or "—" }}</td>
+        <td>{{ best_lap_str }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7">No results found.</td></tr>
+      <tr><td colspan="9">No results found.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </figure>
 {% endif %}
 {% endblock %}
+
