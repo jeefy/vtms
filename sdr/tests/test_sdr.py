@@ -341,76 +341,10 @@ class TestSDRDeviceSetCenterFreq:
             sdr.set_center_freq(146_520_000)
 
 
-class TestDitheringCompat:
-    """SDRDevice.open() must work with upstream librtlsdr (no dithering symbol)."""
+class TestImportError:
+    """SDRDevice.open() raises RuntimeError for genuine import failures."""
 
-    def test_open_succeeds_without_dithering_symbol(self):
-        """open() works when rtlsdr_set_dithering is missing from librtlsdr."""
-        import sys
-        import types
-
-        # Simulate what happens when pyrtlsdr's librtlsdr.py hits a missing
-        # rtlsdr_set_dithering symbol: `from rtlsdr import RtlSdr` raises
-        # AttributeError.  Our open() should handle this and still succeed.
-
-        fake_device = FakeRtlSdr()
-
-        # A constructor that blows up on first call (simulating the unpatched
-        # import), then succeeds on retry (after our shim fixes things).
-        call_count = 0
-
-        class FakeRtlSdrClass:
-            def __init__(self, device_index=0, **kwargs):
-                nonlocal call_count
-                call_count += 1
-                self.__dict__.update(fake_device.__dict__)
-                self.close = fake_device.close
-                self.read_samples = fake_device.read_samples
-
-        # Patch the import path so SDRDevice.open() finds our fake
-        with patch.dict(sys.modules):
-            # Remove any cached rtlsdr modules so open() reimports
-            for mod_name in list(sys.modules):
-                if mod_name.startswith("rtlsdr"):
-                    del sys.modules[mod_name]
-
-            # Create fake rtlsdr module with RtlSdr that raises like the
-            # real one does when dithering symbol is missing
-            fake_rtlsdr = types.ModuleType("rtlsdr")
-
-            first_import = True
-
-            original_import = (
-                __builtins__.__import__
-                if hasattr(__builtins__, "__import__")
-                else __import__
-            )
-
-            def fake_import(name, *args, **kwargs):
-                nonlocal first_import
-                if name == "rtlsdr" or (
-                    name == "" and args and args[0] and "rtlsdr" in str(args[0])
-                ):
-                    if first_import:
-                        first_import = False
-                        raise AttributeError(
-                            "/lib64/librtlsdr.so.2: undefined symbol: rtlsdr_set_dithering"
-                        )
-                    # Second import succeeds
-                    fake_rtlsdr.RtlSdr = FakeRtlSdrClass
-                    sys.modules["rtlsdr"] = fake_rtlsdr
-                    return fake_rtlsdr
-                return original_import(name, *args, **kwargs)
-
-            sdr = SDRDevice(device_index=0)
-
-            with patch("builtins.__import__", side_effect=fake_import):
-                sdr.open()
-
-            assert sdr._sdr is not None
-
-    def test_open_still_raises_for_real_import_errors(self):
-        """open() still raises RuntimeError for genuine import failures."""
+    def test_open_raises_for_missing_pyrtlsdr(self):
         import sys
 
         sdr = SDRDevice(device_index=0)

@@ -1,5 +1,44 @@
+# ── Stage 0: Build rtl-sdr-blog from source ────────────
+#
+# The upstream Debian librtlsdr0 has a PLL locking bug when called from
+# Python/ctypes — the R820T tuner fails to lock and drifts ~600 kHz.
+# The rtl-sdr-blog fork fixes PLL handling and adds rtlsdr_set_dithering
+# which pyrtlsdr expects.  Building from source eliminates our ctypes
+# CDLL shim and — critically — fixes signal reception.
+FROM python:3.13-slim-bookworm AS rtl-sdr-builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    pkg-config \
+    libusb-1.0-0-dev \
+    git \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG RTL_SDR_BLOG_TAG=v1.3.6
+RUN git clone --depth 1 --branch "${RTL_SDR_BLOG_TAG}" \
+        https://github.com/rtlsdrblog/rtl-sdr-blog.git /tmp/rtl-sdr-blog \
+    && mkdir -p /tmp/rtl-sdr-blog/build \
+    && cd /tmp/rtl-sdr-blog/build \
+    && cmake .. \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DINSTALL_UDEV_RULES=OFF \
+        -DDETACH_KERNEL_DRIVER=ON \
+    && make -j"$(nproc)" \
+    && make install \
+    && ldconfig \
+    && rm -rf /tmp/rtl-sdr-blog
+
 # ── Stage 1: Build ─────────────────────────────────────
 FROM python:3.13-slim-bookworm AS builder
+
+# Copy rtl-sdr-blog libs + headers from stage 0 (replaces librtlsdr-dev)
+COPY --from=rtl-sdr-builder /usr/local/lib/librtlsdr* /usr/local/lib/
+COPY --from=rtl-sdr-builder /usr/local/include/rtl-sdr*.h /usr/local/include/
+COPY --from=rtl-sdr-builder /usr/local/lib/pkgconfig/librtlsdr.pc /usr/local/lib/pkgconfig/
+RUN ldconfig
 
 # Build-time deps: compilers + dev headers for native Python extensions
 RUN echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries \
@@ -9,7 +48,7 @@ RUN echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries \
     && rm -f /etc/apt/sources.list.d/debian.sources \
     && apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    librtlsdr-dev \
+    libusb-1.0-0-dev \
     portaudio19-dev \
     libsndfile1-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -31,15 +70,18 @@ RUN uv pip install --system \
 # ── Stage 2: Runtime ──────────────────────────────────
 FROM python:3.13-slim-bookworm
 
-# Runtime-only system libs (no compilers, no -dev headers)
+# Copy rtl-sdr-blog shared lib + CLI tools from stage 0 (replaces librtlsdr0 + rtl-sdr)
+COPY --from=rtl-sdr-builder /usr/local/lib/librtlsdr* /usr/local/lib/
+COPY --from=rtl-sdr-builder /usr/local/bin/rtl_* /usr/local/bin/
+RUN ldconfig
+
 RUN echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries \
     && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list \
     && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list \
     && echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list \
     && rm -f /etc/apt/sources.list.d/debian.sources \
     && apt-get update && apt-get install -y --no-install-recommends \
-    librtlsdr0 \
-    rtl-sdr \
+    libusb-1.0-0 \
     ffmpeg \
     libportaudio2 \
     libsndfile1 \
