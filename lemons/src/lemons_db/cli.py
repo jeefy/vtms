@@ -121,6 +121,7 @@ async def _run_scrape_results(db_path: str, race_ids: list[int] | None) -> None:
 async def _run_scrape_all(db_path: str) -> None:
     await _run_scrape_events(db_path, None)
     await _run_scrape_results(db_path, None)
+    await _run_scrape_speedhive(db_path, None)
 
 
 async def _run_scrape_speedhive(db_path: str, event_ids: list[int] | None) -> None:
