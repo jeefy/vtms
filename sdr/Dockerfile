@@ -5,6 +5,23 @@
 # The rtl-sdr-blog fork fixes PLL handling and adds rtlsdr_set_dithering
 # which pyrtlsdr expects.  Building from source eliminates our ctypes
 # CDLL shim and — critically — fixes signal reception.
+#
+# We apply two source patches before building:
+#
+#   1. PLL lock delay (tuner_r82xx.c)
+#      The blog fork comments out usleep_range() in r82xx_set_pll().
+#      Without a delay the code reads the PLL lock bit before the
+#      synthesizer has settled, producing "[R82XX] PLL not locked!"
+#      on slower USB buses (e.g. Raspberry Pi).  We restore a 10 ms
+#      usleep() so the PLL has time to lock.
+#
+#   2. Auto direct-sampling guard (librtlsdr.c)
+#      rtlsdr_set_center_freq() automatically enables Q-branch direct
+#      sampling for R820T tuners when freq < 24 MHz.  This can corrupt
+#      the PLL during the pyrtlsdr init sequence (DEFAULT_FC = 80 MHz,
+#      but the tuner calibration passes through lower frequencies).
+#      We force the auto-DS result to 0 so direct sampling is never
+#      engaged unless the application explicitly requests it.
 FROM python:3.13-slim-bookworm AS rtl-sdr-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,6 +36,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ARG RTL_SDR_BLOG_TAG=v1.3.6
 RUN git clone --depth 1 --branch "${RTL_SDR_BLOG_TAG}" \
         https://github.com/rtlsdrblog/rtl-sdr-blog.git /tmp/rtl-sdr-blog \
+    # ── Patch 1: Restore PLL lock delay in r82xx_set_pll() ──────────
+    # tuner_r82xx.c needs <unistd.h> for usleep(); add it after <string.h>.
+    && sed -i '/#include <string.h>/a #include <unistd.h>' \
+        /tmp/rtl-sdr-blog/src/tuner_r82xx.c \
+    # The commented-out usleep_range(sleep_time, sleep_time + 1000) must
+    # become a real usleep(10000) so the R820T PLL has time to settle
+    # before we read the lock-detect bit.
+    && sed -i 's|//\t\tusleep_range(sleep_time, sleep_time + 1000);|\t\tusleep(sleep_time);|' \
+        /tmp/rtl-sdr-blog/src/tuner_r82xx.c \
+    # ── Patch 2: Disable auto direct-sampling for R820T ─────────────
+    # Replace the conditional that sets direct_sampling = 2 when
+    # freq < 24 MHz with an unconditional direct_sampling = 0.
+    && sed -i 's|dev->direct_sampling = (freq < 24000000 && dev->tuner_type == RTLSDR_TUNER_R820T) ? 2 : 0;|dev->direct_sampling = 0; /* VTMS: auto-DS disabled */|' \
+        /tmp/rtl-sdr-blog/src/librtlsdr.c \
     && mkdir -p /tmp/rtl-sdr-blog/build \
     && cd /tmp/rtl-sdr-blog/build \
     && cmake .. \
