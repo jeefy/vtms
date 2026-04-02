@@ -6,6 +6,7 @@
 - name: Deploy car-pi containers
   hosts: car_pi
   become: yes
+  strategy: free
   tasks:
     - name: Deploy car-pi docker-compose file
       ansible.builtin.template:
@@ -30,6 +31,7 @@
 - name: Deploy base-pi containers
   hosts: base_pi
   become: yes
+  strategy: free
   tasks:
     - name: Deploy base-pi docker-compose file
       ansible.builtin.template:
