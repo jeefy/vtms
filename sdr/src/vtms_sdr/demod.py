@@ -10,7 +10,7 @@ import logging
 from abc import ABC, abstractmethod
 
 import numpy as np
-from scipy.signal import decimate, firwin, lfilter, lfilter_zi
+from scipy.signal import decimate, firwin, lfilter
 
 __all__ = [
     "AUDIO_SAMPLE_RATE",
@@ -74,12 +74,15 @@ class Demodulator(ABC):
         """
 
     @staticmethod
-    def create(mode: str, sample_rate: int) -> Demodulator:
+    def create(mode: str, sample_rate: int, **kwargs) -> Demodulator:
         """Factory method to create the appropriate demodulator.
 
         Args:
             mode: Modulation type ('fm', 'am', or 'ssb').
             sample_rate: Input IQ sample rate.
+            **kwargs: Extra keyword arguments forwarded to the demodulator
+                constructor.  Currently only :class:`FMDemodulator` accepts
+                ``afc_enabled`` (bool).
 
         Returns:
             Configured Demodulator instance.
@@ -89,7 +92,10 @@ class Demodulator(ABC):
         """
         mode = mode.lower().strip()
         if mode == "fm":
-            return FMDemodulator(sample_rate)
+            fm_kwargs = {}
+            if "afc_enabled" in kwargs:
+                fm_kwargs["afc_enabled"] = kwargs["afc_enabled"]
+            return FMDemodulator(sample_rate, **fm_kwargs)
         elif mode == "wbfm":
             return WBFMDemodulator(sample_rate)
         elif mode == "am":
@@ -136,8 +142,10 @@ class FMDemodulator(Demodulator):
 
     DSP chain:
         IQ input
-        -> DC offset removal (IIR high-pass on I and Q)
         -> decimate to intermediate rate (48 ksps)
+        -> DC offset removal (IIR high-pass on I and Q)
+        -> AFC (automatic frequency correction — detects and corrects
+           frequency offset from uncalibrated RTL-SDR PPM error)
         -> channel filter (±12.5 kHz, isolates NBFM signal)
         -> FM discriminator with proper gain scaling
         -> de-emphasis filter (75 µs time constant)
@@ -159,6 +167,25 @@ class FMDemodulator(Demodulator):
     _AGC_MAX_GAIN = 10.0  # Maximum amplification
     _AGC_MIN_GAIN = 0.5  # Minimum amplification (don't fully mute)
     _AGC_NOISE_GATE_RMS = 0.02  # Below this RMS, don't increase gain (noise gate)
+    # AFC (automatic frequency correction) parameters
+    _AFC_SEARCH_BW = 20_000  # Hz, search range (±20 kHz covers ~43 PPM at 462 MHz)
+    _AFC_UPDATE_ALPHA = 0.3  # Smoothing factor for offset updates
+    _AFC_MIN_SNR_DB = 6.0  # Minimum SNR to trust a peak (avoids locking on noise)
+    _AFC_LOG_THRESHOLD = 1_000  # Hz, log when offset changes by more than this
+
+    def __init__(self, sample_rate: int, *, afc_enabled: bool = True):
+        """Initialize FM demodulator.
+
+        Args:
+            sample_rate: Input IQ sample rate in samples/second.
+            afc_enabled: Enable automatic frequency correction.  When True
+                (default), the demodulator detects and corrects frequency
+                offsets caused by uncalibrated RTL-SDR PPM error, so the
+                signal stays centered in the channel filter even without
+                manual PPM calibration.
+        """
+        self._afc_enabled = afc_enabled
+        super().__init__(sample_rate)
 
     def _setup_filters(self) -> None:
         # --- Decimation to 48 ksps ---
@@ -226,6 +253,15 @@ class FMDemodulator(Demodulator):
         # State for continuous demodulation across blocks
         self._prev_sample = np.complex64(0)
 
+        # --- AFC (Automatic Frequency Correction) state ---
+        # Tracks and corrects frequency offset from uncalibrated PPM error.
+        # The NCO (numerically controlled oscillator) shifts the IQ signal
+        # to center the detected signal in the channel filter passband.
+        self.afc_offset_hz: float = 0.0  # Current smoothed offset estimate
+        self._afc_phase: float = 0.0  # NCO phase accumulator (radians)
+        self._afc_locked: bool = False  # True after first valid lock
+        self._afc_last_logged: float = 0.0  # Last logged offset (for change detection)
+
     def demodulate(self, iq_samples: np.ndarray) -> np.ndarray:
         # Stage 1: Decimate IQ to 48 ksps.
         if self._decimation_factor > 1:
@@ -240,7 +276,45 @@ class FMDemodulator(Demodulator):
         q_data, self._dc_zi_q = self._dc_block(q_data, self._dc_zi_q)
         iq_dc_removed = (i_data + 1j * q_data).astype(np.complex64)
 
-        # Stage 3: Channel filter (lowpass at 8 kHz).
+        # Stage 2.5: AFC — detect and correct frequency offset.
+        # RTL-SDR dongles have uncalibrated PPM error that shifts the
+        # signal outside the channel filter.  AFC finds the strongest
+        # signal near center and shifts it back.
+        if self._afc_enabled:
+            raw_offset = self._estimate_freq_offset(iq_dc_removed)
+            if raw_offset is not None:
+                # Smooth the offset with an exponential moving average
+                # to prevent jitter from block-to-block noise.
+                self.afc_offset_hz += self._AFC_UPDATE_ALPHA * (
+                    raw_offset - self.afc_offset_hz
+                )
+                if not self._afc_locked:
+                    self._afc_locked = True
+                    logger.info(
+                        "AFC locked: correcting frequency offset of %+.0f Hz"
+                        " (possible PPM error ~%.0f at this frequency)",
+                        self.afc_offset_hz,
+                        abs(self.afc_offset_hz) / (462.5e6 / 1e6),
+                    )
+                    self._afc_last_logged = self.afc_offset_hz
+                elif (
+                    abs(self.afc_offset_hz - self._afc_last_logged)
+                    > self._AFC_LOG_THRESHOLD
+                ):
+                    logger.info(
+                        "AFC update: frequency offset now %+.0f Hz",
+                        self.afc_offset_hz,
+                    )
+                    self._afc_last_logged = self.afc_offset_hz
+
+            # Always apply the current offset (even when no new estimate,
+            # we keep correcting with the last known offset).
+            if abs(self.afc_offset_hz) > 1.0:
+                iq_dc_removed = self._apply_freq_shift(
+                    iq_dc_removed, self.afc_offset_hz
+                )
+
+        # Stage 3: Channel filter (lowpass at 12.5 kHz).
         i_filt, self._channel_zi_i = lfilter(
             self._channel_filter,
             1.0,
@@ -291,6 +365,72 @@ class FMDemodulator(Demodulator):
             audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0)
 
         return audio.astype(np.float32)
+
+    def _estimate_freq_offset(self, iq: np.ndarray) -> float | None:
+        """Estimate frequency offset of the strongest signal near center.
+
+        Uses an FFT on the decimated IQ block to find the peak power
+        within ±_AFC_SEARCH_BW of center.  Returns ``None`` when the
+        peak does not exceed the noise floor by _AFC_MIN_SNR_DB (i.e.
+        no signal is present, so we shouldn't update the offset).
+
+        Args:
+            iq: Complex IQ samples at audio_rate (48 ksps after decimation).
+
+        Returns:
+            Estimated frequency offset in Hz, or None if no reliable peak.
+        """
+        n = len(iq)
+        if n < 16:
+            return None
+
+        # Power spectrum (FFT-based)
+        spectrum = np.abs(np.fft.fft(iq)) ** 2
+        freqs = np.fft.fftfreq(n, d=1.0 / self.audio_rate)
+
+        # Mask to only search within ±AFC_SEARCH_BW
+        mask = np.abs(freqs) <= self._AFC_SEARCH_BW
+        if not np.any(mask):
+            return None
+
+        spectrum_masked = spectrum.copy()
+        spectrum_masked[~mask] = 0.0
+
+        peak_bin = int(np.argmax(spectrum_masked))
+        peak_power = spectrum[peak_bin]
+
+        # Estimate noise floor from the median of the full spectrum
+        noise_floor = float(np.median(spectrum))
+        if noise_floor <= 0:
+            noise_floor = 1e-20
+
+        snr_db = 10.0 * np.log10(peak_power / noise_floor)
+        if snr_db < self._AFC_MIN_SNR_DB:
+            return None
+
+        return float(freqs[peak_bin])
+
+    def _apply_freq_shift(self, iq: np.ndarray, offset_hz: float) -> np.ndarray:
+        """Digitally shift IQ signal by -offset_hz to center the signal.
+
+        Uses a numerically controlled oscillator (NCO) that maintains
+        phase continuity across successive blocks via ``_afc_phase``.
+
+        Args:
+            iq: Complex IQ samples at audio_rate.
+            offset_hz: Detected frequency offset to correct (positive means
+                the signal is above center; we shift down by this amount).
+
+        Returns:
+            Frequency-shifted complex IQ samples.
+        """
+        n = len(iq)
+        t = np.arange(n, dtype=np.float64) / self.audio_rate
+        phase = 2.0 * np.pi * (-offset_hz) * t + self._afc_phase
+        # Store the phase at the END of this block for continuity
+        self._afc_phase = float(phase[-1]) % (2.0 * np.pi)
+        nco = np.exp(1j * phase).astype(np.complex64)
+        return iq * nco
 
     def _dc_block(
         self,

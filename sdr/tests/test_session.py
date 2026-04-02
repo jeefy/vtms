@@ -177,7 +177,9 @@ class TestRecordingSession:
         session = RecordingSession(config)
         session.run()
 
-        MockDemod.create.assert_called_once_with("am", sample_rate=2_048_000)
+        MockDemod.create.assert_called_once_with(
+            "am", sample_rate=2_048_000, afc_enabled=True
+        )
 
     @patch("vtms_sdr.sdr.SDRDevice")
     @patch("vtms_sdr.demod.Demodulator")

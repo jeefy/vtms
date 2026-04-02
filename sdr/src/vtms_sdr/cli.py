@@ -220,6 +220,12 @@ def main(ctx, verbose):
     default=None,
     help="WebSocket port for live audio streaming (e.g. 9003).",
 )
+@click.option(
+    "--no-afc",
+    is_flag=True,
+    default=False,
+    help="Disable automatic frequency correction. Use if PPM is already calibrated.",
+)
 def record(
     freq,
     mod,
@@ -244,6 +250,7 @@ def record(
     mqtt_broker,
     mqtt_prefix,
     audio_ws_port,
+    no_afc,
 ):
     """Record audio from a frequency.
 
@@ -459,6 +466,7 @@ def record(
             dcs_code=dcs_code,
             state_manager=state_manager,
             audio_ws=audio_ws_server,
+            afc=not no_afc,
         )
         stats = RecordingSession(config).run()
 

@@ -72,7 +72,9 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
             from .demod import Demodulator
 
             mod = str(value).lower()
-            demod_holder[0] = Demodulator.create(mod, sample_rate=sdr.sample_rate)
+            demod_holder[0] = Demodulator.create(
+                mod, sample_rate=sdr.sample_rate, afc_enabled=cfg.afc
+            )
             cfg.mod = mod
             if sm:
                 sm.update("mod", mod)
@@ -112,7 +114,9 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
             # Swap demodulator if modulation changed
             if result.modulation != cfg.mod:
                 demod_holder[0] = Demodulator.create(
-                    result.modulation, sample_rate=sdr.sample_rate
+                    result.modulation,
+                    sample_rate=sdr.sample_rate,
+                    afc_enabled=cfg.afc,
                 )
                 cfg.mod = result.modulation
                 if sm:
@@ -153,6 +157,7 @@ class RecordConfig:
     audio_ws: AudioWSServer | None = None
     reconnect_interval_s: float = 5.0
     max_reconnects: int = 0  # 0 = unlimited
+    afc: bool = True  # Enable automatic frequency correction
 
 
 class RecordingSession:
@@ -201,7 +206,11 @@ class RecordingSession:
                             sm.update("recording", True)
                             sm.update("status", "recording")
 
-                        demod = Demodulator.create(cfg.mod, sample_rate=sdr.sample_rate)
+                        demod = Demodulator.create(
+                            cfg.mod,
+                            sample_rate=sdr.sample_rate,
+                            afc_enabled=cfg.afc,
+                        )
                         # Mutable holder so auto-tune can swap the demodulator
                         # mid-session from the audio_stream generator.
                         demod_holder = [demod]
@@ -425,6 +434,7 @@ class RecordingSession:
                                 demod_holder[0] = Demodulator.create(
                                     result.modulation,
                                     sample_rate=sdr_device.sample_rate,
+                                    afc_enabled=cfg.afc,
                                 )
                                 monitor_ui.mod = result.modulation
                                 if cfg.state_manager:

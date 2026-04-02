@@ -7,5 +7,4 @@ presets:
     mod: fm
     squelch: -30
     gain: 14
-    ppm: 40
     label: "BAOFENG"

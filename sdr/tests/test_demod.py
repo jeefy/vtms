@@ -805,3 +805,158 @@ class TestChannelPowerDb:
         demod_weak.demodulate(iq_weak)
         demod_strong.demodulate(iq_strong)
         assert demod_strong.channel_power_db > demod_weak.channel_power_db
+
+
+class TestFMDemodulatorAFC:
+    """Test automatic frequency correction (AFC) in the FM demodulator."""
+
+    def test_afc_recovers_offset_signal(self):
+        """AFC should recover a 1 kHz tone from a signal offset by +15 kHz.
+
+        Without AFC, the signal would be outside the 12.5 kHz channel filter
+        and only static would be demodulated.  With AFC, the offset is
+        detected and corrected.
+        """
+        demod = FMDemodulator(SAMPLE_RATE, afc_enabled=True)
+        # Offset by +15 kHz — beyond the channel filter cutoff of 12.5 kHz
+        iq = generate_fm_signal(
+            tone_freq=1000.0, carrier_offset=15_000.0, deviation=5000.0
+        )
+        # Feed multiple blocks so AFC can lock and stabilize
+        for _ in range(3):
+            audio = demod.demodulate(iq)
+
+        dominant_freq = get_dominant_frequency(audio)
+        assert abs(dominant_freq - 1000.0) < 300.0, (
+            f"AFC failed to recover 1 kHz tone from +15 kHz offset signal; "
+            f"got {dominant_freq:.1f} Hz"
+        )
+
+    def test_afc_recovers_negative_offset(self):
+        """AFC should handle negative frequency offsets too."""
+        demod = FMDemodulator(SAMPLE_RATE, afc_enabled=True)
+        iq = generate_fm_signal(
+            tone_freq=1000.0, carrier_offset=-12_000.0, deviation=5000.0
+        )
+        for _ in range(3):
+            audio = demod.demodulate(iq)
+
+        dominant_freq = get_dominant_frequency(audio)
+        assert abs(dominant_freq - 1000.0) < 300.0, (
+            f"AFC failed to recover 1 kHz tone from -12 kHz offset; "
+            f"got {dominant_freq:.1f} Hz"
+        )
+
+    def test_afc_zero_offset_no_degradation(self):
+        """AFC should not degrade an on-center signal (zero offset)."""
+        demod_afc = FMDemodulator(SAMPLE_RATE, afc_enabled=True)
+        demod_no_afc = FMDemodulator(SAMPLE_RATE, afc_enabled=False)
+
+        iq = generate_fm_signal(tone_freq=1000.0, carrier_offset=0.0)
+        audio_afc = demod_afc.demodulate(iq)
+        audio_no_afc = demod_no_afc.demodulate(iq)
+
+        freq_afc = get_dominant_frequency(audio_afc)
+        freq_no_afc = get_dominant_frequency(audio_no_afc)
+
+        # Both should recover ~1 kHz
+        assert abs(freq_afc - 1000.0) < 200.0, (
+            f"AFC degraded on-center signal: {freq_afc:.1f} Hz"
+        )
+        assert abs(freq_no_afc - 1000.0) < 200.0
+
+    def test_afc_disabled_does_not_shift_signal(self):
+        """With AFC disabled, the IQ signal is not frequency-shifted.
+
+        Verifies that disabling AFC means no NCO correction is applied,
+        by confirming afc_offset_hz stays at 0 even with an offset signal.
+        (Note: clean synthetic FM signals can still be demodulated without
+        AFC because FM discriminators work on phase, not amplitude. The
+        real-world benefit of AFC is SNR improvement when the channel filter
+        rejects an off-center signal buried in noise.)
+        """
+        demod = FMDemodulator(SAMPLE_RATE, afc_enabled=False)
+        iq = generate_fm_signal(
+            tone_freq=1000.0, carrier_offset=15_000.0, deviation=5000.0
+        )
+        for _ in range(5):
+            demod.demodulate(iq)
+
+        # AFC should not have tracked anything
+        assert demod.afc_offset_hz == 0.0, (
+            f"Expected no AFC tracking when disabled, got {demod.afc_offset_hz:.1f} Hz"
+        )
+
+    def test_afc_offset_hz_attribute(self):
+        """The afc_offset_hz attribute should reflect the detected offset."""
+        demod = FMDemodulator(SAMPLE_RATE, afc_enabled=True)
+        iq = generate_fm_signal(
+            tone_freq=1000.0, carrier_offset=10_000.0, deviation=5000.0
+        )
+        # Feed a few blocks for convergence
+        for _ in range(5):
+            demod.demodulate(iq)
+
+        # The detected offset should be close to +10 kHz
+        assert abs(demod.afc_offset_hz - 10_000.0) < 2_000.0, (
+            f"Expected AFC offset ~10000 Hz, got {demod.afc_offset_hz:.1f} Hz"
+        )
+
+    def test_afc_offset_hz_zero_when_disabled(self):
+        """When AFC is disabled, afc_offset_hz should remain at 0."""
+        demod = FMDemodulator(SAMPLE_RATE, afc_enabled=False)
+        iq = generate_fm_signal(
+            tone_freq=1000.0, carrier_offset=10_000.0, deviation=5000.0
+        )
+        demod.demodulate(iq)
+        assert demod.afc_offset_hz == 0.0
+
+    def test_afc_phase_continuity_across_blocks(self):
+        """Feeding multiple blocks should not produce clicks/discontinuities.
+
+        We check that consecutive blocks produce roughly similar RMS
+        levels, which would fail if the NCO had phase discontinuities.
+        """
+        demod = FMDemodulator(SAMPLE_RATE, afc_enabled=True)
+        rms_values = []
+        for i in range(5):
+            start = i * BLOCK_SIZE
+            t = np.arange(start, start + BLOCK_SIZE) / SAMPLE_RATE
+            modulator = np.sin(2 * np.pi * 1000.0 * t)
+            phase = (
+                2 * np.pi * 10_000.0 * t
+                + 2 * np.pi * 5000.0 * np.cumsum(modulator) / SAMPLE_RATE
+            )
+            iq = np.exp(1j * phase).astype(np.complex64)
+            audio = demod.demodulate(iq)
+            rms = float(np.sqrt(np.mean(audio**2)))
+            rms_values.append(rms)
+
+        # After block 1 (AFC settling), RMS should be stable (no clicks)
+        for i in range(2, len(rms_values)):
+            ratio = rms_values[i] / (rms_values[i - 1] + 1e-10)
+            assert 0.3 < ratio < 3.0, (
+                f"RMS jump at block {i}: {rms_values[i - 1]:.4f} -> {rms_values[i]:.4f}"
+            )
+
+    def test_factory_passes_afc_enabled(self):
+        """Demodulator.create should pass afc_enabled to FMDemodulator."""
+        demod_on = Demodulator.create("fm", SAMPLE_RATE, afc_enabled=True)
+        demod_off = Demodulator.create("fm", SAMPLE_RATE, afc_enabled=False)
+        assert isinstance(demod_on, FMDemodulator)
+        assert isinstance(demod_off, FMDemodulator)
+        assert demod_on._afc_enabled is True
+        assert demod_off._afc_enabled is False
+
+    def test_factory_default_afc_enabled(self):
+        """Demodulator.create('fm', ...) should have AFC enabled by default."""
+        demod = Demodulator.create("fm", SAMPLE_RATE)
+        assert isinstance(demod, FMDemodulator)
+        assert demod._afc_enabled is True
+
+    def test_factory_afc_kwarg_ignored_for_other_modes(self):
+        """afc_enabled kwarg should not break non-FM demodulators."""
+        demod_am = Demodulator.create("am", SAMPLE_RATE, afc_enabled=True)
+        assert isinstance(demod_am, AMDemodulator)
+        demod_ssb = Demodulator.create("ssb", SAMPLE_RATE, afc_enabled=True)
+        assert isinstance(demod_ssb, SSBDemodulator)
