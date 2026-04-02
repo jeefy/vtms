@@ -100,6 +100,10 @@ jobs:
         working-directory: sdr
         timeout-minutes: 5
 
+      - name: Lint
+        run: uv run ruff check src/ tests/
+        working-directory: sdr
+
       - name: Run tests
         run: uv run pytest tests/ -v
         working-directory: sdr
