@@ -243,16 +243,14 @@ class RecordingSession:
                                 # Publish signal power to StateManager
                                 if sm is not None:
                                     sm.update("signal_power", float(channel_pwr))
-                                # Broadcast audio via WebSocket only when
-                                # signal is above the squelch threshold so
-                                # the browser does not play static noise.
+                                # Broadcast all audio via WebSocket so the
+                                # browser receives a continuous stream —
+                                # matching the TUI monitor's PortAudio
+                                # behavior.  Squelch-gated broadcast caused
+                                # choppy playback (scheduling resets on
+                                # every transmission gap).
                                 if cfg.audio_ws is not None:
-                                    squelch_open = (
-                                        cfg.squelch_db <= -100
-                                        or channel_pwr > cfg.squelch_db
-                                    )
-                                    if squelch_open:
-                                        cfg.audio_ws.broadcast(audio.tobytes())
+                                    cfg.audio_ws.broadcast(audio.tobytes())
                                 # Include pre-HP audio if the demodulator provides it
                                 pre_hp = getattr(demod_holder[0], "pre_hp_audio", None)
                                 if pre_hp is not None:

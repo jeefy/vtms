@@ -26,14 +26,14 @@ services:
     network_mode: host
     volumes:
       - /dev/bus/usb:/dev/bus/usb
-      - vtms-sdr-data:/app/data
+      - /home/car/sdr-recordings:/app/recordings
     command: >-
       record
       --freq 462.5625M
       --mqtt-broker {{ mqtt_server }}
       --mqtt-prefix {{ mqtt_prefix | default('lemons/') }}
       --audio-ws-port {{ sdr_audio_ws_port | default('9003') }}
+      --transcribe
 
 volumes:
   vtms-web-data:
-  vtms-sdr-data:
