@@ -115,6 +115,13 @@ jobs:
       - name: Install pnpm
         run: npm install -g pnpm@10
 
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-server-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-server-
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -130,6 +137,13 @@ jobs:
 
       - name: Install pnpm
         run: npm install -g pnpm@10
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-web-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-web-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
