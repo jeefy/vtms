@@ -105,6 +105,54 @@ jobs:
         working-directory: sdr
         timeout-minutes: 5
 
+  ingest:
+    name: Ingest (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache uv packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-ingest-${{ hashFiles('ingest/uv.lock') }}
+          restore-keys: uv-ingest-
+
+      - name: Configure Nexus apt proxy
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+
+      - name: Install uv
+        run: |
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 5
+
+      - name: Set up Python
+        run: uv python install 3.13
+        timeout-minutes: 5
+
+      - name: Install dependencies
+        run: uv sync
+        working-directory: ingest
+        timeout-minutes: 5
+
+      - name: Lint
+        run: uv run ruff check src/ tests/
+        working-directory: ingest
+
+      - name: Run tests
+        run: uv run pytest tests/ -v
+        working-directory: ingest
+        timeout-minutes: 5
+
   node-server:
     name: Node server build
     runs-on: ubuntu-latest
