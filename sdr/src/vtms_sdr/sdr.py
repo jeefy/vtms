@@ -179,16 +179,24 @@ class SDRDevice:
 
         validate_frequency(center_freq)
 
-        self._sdr.sample_rate = sample_rate
-        self._sdr.center_freq = center_freq
-
+        # Set frequency BEFORE sample rate to improve R820T PLL lock
+        # reliability.  The tuner PLL is sensitive to the order of
+        # configuration; setting sample_rate first can cause "PLL not
+        # locked" errors, especially at high sample rates (≥2.4 Msps).
         if ppm:
             self._sdr.freq_correction = int(ppm)
+
+        self._sdr.center_freq = center_freq
+        self._sdr.sample_rate = sample_rate
 
         if gain == "auto":
             self._sdr.gain = "auto"
         else:
             self._sdr.gain = float(gain)
+
+        # Allow PLL to settle — R820T needs time to lock onto the new
+        # frequency; without this the first reads contain stale IQ data.
+        time.sleep(0.05)
 
     def set_gain(self, gain: str | float) -> None:
         """Set the SDR gain at runtime.

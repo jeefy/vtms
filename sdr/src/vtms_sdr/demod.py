@@ -18,6 +18,7 @@ __all__ = [
     "Demodulator",
     "FMDemodulator",
     "SSBDemodulator",
+    "WBFMDemodulator",
 ]
 
 logger = logging.getLogger(__name__)
@@ -89,12 +90,16 @@ class Demodulator(ABC):
         mode = mode.lower().strip()
         if mode == "fm":
             return FMDemodulator(sample_rate)
+        elif mode == "wbfm":
+            return WBFMDemodulator(sample_rate)
         elif mode == "am":
             return AMDemodulator(sample_rate)
         elif mode == "ssb":
             return SSBDemodulator(sample_rate)
         else:
-            raise ValueError(f"Unknown modulation '{mode}'. Supported: fm, am, ssb")
+            raise ValueError(
+                f"Unknown modulation '{mode}'. Supported: fm, wbfm, am, ssb"
+            )
 
     @property
     def name(self) -> str:
@@ -345,6 +350,187 @@ class FMDemodulator(Demodulator):
 
     def _multi_decimate_complex(self, signal: np.ndarray, factor: int) -> np.ndarray:
         """Decimate complex IQ signal in stages (I and Q independently)."""
+        real = np.real(signal).astype(np.float64)
+        imag = np.imag(signal).astype(np.float64)
+        real = self._multi_decimate(real, factor)
+        imag = self._multi_decimate(imag, factor)
+        return (real + 1j * imag).astype(np.complex64)
+
+
+class WBFMDemodulator(Demodulator):
+    """Wideband FM demodulator for broadcast FM radio (88-108 MHz).
+
+    Uses a two-stage decimation approach: IQ is first decimated to an
+    intermediate rate (~240 ksps) that preserves the full ±75 kHz FM
+    deviation, then the discriminator output is decimated to 48 kHz audio.
+
+    DSP chain:
+        IQ input (2.4 Msps)
+        -> decimate to intermediate rate (240 ksps)
+        -> DC offset removal
+        -> channel filter (±100 kHz)
+        -> FM discriminator (gain scaled for ±75 kHz)
+        -> de-emphasis filter (75 µs)
+        -> decimate to audio rate (48 kHz)
+        -> AGC
+        -> soft-clip to [-1, 1]
+        -> mono audio output at 48 kHz
+    """
+
+    _MAX_DEVIATION = 75_000
+    _CHANNEL_CUTOFF = 100_000
+    _DEEMPH_TAU = 75e-6
+    _AGC_TARGET_RMS = 0.25
+    _AGC_ATTACK_TIME = 0.05
+    _AGC_RELEASE_TIME = 0.4
+    _AGC_MAX_GAIN = 10.0
+    _AGC_MIN_GAIN = 0.5
+    _AGC_NOISE_GATE_RMS = 0.02
+
+    def _setup_filters(self) -> None:
+        # --- Two-stage decimation plan ---
+        # Stage 1 (IQ): sample_rate -> intermediate_rate  (e.g. 2.4M -> 240k)
+        # Stage 2 (audio): intermediate_rate -> 48k
+        self._intermediate_rate = self.sample_rate
+        self._iq_decimation = 1
+        self._audio_decimation = 1
+
+        total_dec = self.sample_rate // self.audio_rate
+        if total_dec > 1:
+            # Pick IQ decimation so intermediate rate is ≥200 ksps
+            for iq_dec in range(total_dec, 0, -1):
+                if total_dec % iq_dec == 0:
+                    irate = self.sample_rate // iq_dec
+                    if irate >= 200_000:
+                        self._iq_decimation = iq_dec
+                        self._audio_decimation = total_dec // iq_dec
+                        self._intermediate_rate = irate
+                        break
+
+        # --- DC blocking filter at intermediate rate ---
+        w0 = 2.0 * np.pi * 10.0 / self._intermediate_rate
+        self._dc_alpha = (1.0 - np.sin(w0)) / np.cos(w0)
+        self._dc_b = np.array([1.0, -1.0])
+        self._dc_a = np.array([1.0, -self._dc_alpha])
+        self._dc_zi_i = np.zeros(1)
+        self._dc_zi_q = np.zeros(1)
+
+        # --- Channel filter at intermediate rate (±100 kHz) ---
+        cutoff_norm = self._CHANNEL_CUTOFF / (self._intermediate_rate / 2)
+        cutoff_norm = min(cutoff_norm, 0.99)
+        self._channel_filter = firwin(101, cutoff_norm)
+        self._channel_zi_i = np.zeros(100)
+        self._channel_zi_q = np.zeros(100)
+
+        # --- FM discriminator gain (scaled for ±75 kHz) ---
+        self._discriminator_gain = self._intermediate_rate / (
+            2.0 * np.pi * self._MAX_DEVIATION
+        )
+
+        # --- De-emphasis filter at intermediate rate ---
+        self._deemph_alpha = np.exp(-1.0 / (self._intermediate_rate * self._DEEMPH_TAU))
+        self._deemph_b = np.array([1.0 - self._deemph_alpha])
+        self._deemph_a = np.array([1.0, -self._deemph_alpha])
+        self._deemph_zi = np.zeros(1)
+
+        # --- AGC state ---
+        self._agc_gain = 3.0
+
+        self.pre_hp_audio: np.ndarray | None = None
+        self._prev_sample = np.complex64(0)
+
+    def demodulate(self, iq_samples: np.ndarray) -> np.ndarray:
+        # Stage 1: Decimate IQ to intermediate rate (~240 ksps).
+        if self._iq_decimation > 1:
+            iq_down = self._multi_decimate_complex(iq_samples, self._iq_decimation)
+        else:
+            iq_down = iq_samples
+
+        # Stage 2: DC offset removal.
+        i_data = np.real(iq_down).astype(np.float64)
+        q_data = np.imag(iq_down).astype(np.float64)
+        i_data, self._dc_zi_i = lfilter(
+            self._dc_b, self._dc_a, i_data, zi=self._dc_zi_i
+        )
+        q_data, self._dc_zi_q = lfilter(
+            self._dc_b, self._dc_a, q_data, zi=self._dc_zi_q
+        )
+        iq_dc_removed = (i_data + 1j * q_data).astype(np.complex64)
+
+        # Stage 3: Channel filter (±100 kHz).
+        i_filt, self._channel_zi_i = lfilter(
+            self._channel_filter,
+            1.0,
+            np.real(iq_dc_removed),
+            zi=self._channel_zi_i,
+        )
+        q_filt, self._channel_zi_q = lfilter(
+            self._channel_filter,
+            1.0,
+            np.imag(iq_dc_removed),
+            zi=self._channel_zi_q,
+        )
+        filtered = np.asarray(i_filt + 1j * q_filt, dtype=np.complex64)
+        self._update_channel_power(filtered)
+
+        # Stage 4: FM discriminator.
+        delayed = np.empty_like(filtered)
+        delayed[0] = self._prev_sample
+        delayed[1:] = filtered[:-1]
+        self._prev_sample = filtered[-1]
+
+        phase_diff = np.angle(filtered * np.conj(delayed))
+        audio = phase_diff * self._discriminator_gain
+
+        # Stage 5: De-emphasis.
+        audio, self._deemph_zi = lfilter(
+            self._deemph_b, self._deemph_a, audio, zi=self._deemph_zi
+        )
+        audio = np.asarray(audio)
+
+        self.pre_hp_audio = audio.copy().astype(np.float32)
+
+        # Stage 6: Decimate audio to 48 kHz.
+        if self._audio_decimation > 1:
+            audio = self._multi_decimate(audio, self._audio_decimation)
+
+        # Stage 7: AGC.
+        audio = self._apply_agc(audio)
+
+        # Stage 8: Soft-clip.
+        audio = np.clip(audio, -1.0, 1.0)
+
+        if np.any(~np.isfinite(audio)):
+            logger.warning(
+                "NaN/Inf detected in WBFM demodulator output, replacing with zeros"
+            )
+            audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0)
+
+        return audio.astype(np.float32)
+
+    def _apply_agc(self, audio: np.ndarray) -> np.ndarray:
+        rms = float(np.sqrt(np.mean(audio**2)))
+
+        if rms < self._AGC_NOISE_GATE_RMS:
+            return audio * self._agc_gain
+
+        desired_gain = self._AGC_TARGET_RMS / (rms + 1e-10)
+        desired_gain = np.clip(desired_gain, self._AGC_MIN_GAIN, self._AGC_MAX_GAIN)
+
+        block_duration = len(audio) / self.audio_rate
+        if desired_gain < self._agc_gain:
+            alpha = 1.0 - np.exp(-block_duration / self._AGC_ATTACK_TIME)
+        else:
+            alpha = 1.0 - np.exp(-block_duration / self._AGC_RELEASE_TIME)
+
+        self._agc_gain += alpha * (desired_gain - self._agc_gain)
+        self._agc_gain = float(
+            np.clip(self._agc_gain, self._AGC_MIN_GAIN, self._AGC_MAX_GAIN)
+        )
+
+        return audio * self._agc_gain
+
+    def _multi_decimate_complex(self, signal: np.ndarray, factor: int) -> np.ndarray:
         real = np.real(signal).astype(np.float64)
         imag = np.imag(signal).astype(np.float64)
         real = self._multi_decimate(real, factor)

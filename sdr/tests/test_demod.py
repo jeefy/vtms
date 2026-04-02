@@ -9,6 +9,7 @@ from vtms_sdr.demod import (
     FMDemodulator,
     AMDemodulator,
     SSBDemodulator,
+    WBFMDemodulator,
     AUDIO_SAMPLE_RATE,
 )
 
@@ -143,6 +144,10 @@ class TestDemodulatorFactory:
         d = Demodulator.create("ssb", SAMPLE_RATE)
         assert isinstance(d, SSBDemodulator)
 
+    def test_create_wbfm(self):
+        d = Demodulator.create("wbfm", SAMPLE_RATE)
+        assert isinstance(d, WBFMDemodulator)
+
     def test_create_case_insensitive(self):
         d = Demodulator.create("FM", SAMPLE_RATE)
         assert isinstance(d, FMDemodulator)
@@ -157,6 +162,7 @@ class TestDemodulatorFactory:
 
     def test_name_property(self):
         assert Demodulator.create("fm", SAMPLE_RATE).name == "FM"
+        assert Demodulator.create("wbfm", SAMPLE_RATE).name == "WBFM"
         assert Demodulator.create("am", SAMPLE_RATE).name == "AM"
         assert Demodulator.create("ssb", SAMPLE_RATE).name == "SSB"
 
@@ -232,6 +238,45 @@ class TestSSBDemodulatorBasic:
     def test_sideband_lsb(self):
         demod = SSBDemodulator(SAMPLE_RATE, sideband="lsb")
         assert demod.sideband == "lsb"
+
+
+class TestWBFMDemodulatorBasic:
+    def test_output_shape(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        iq = np.random.randn(BLOCK_SIZE).astype(np.float32) + 1j * np.random.randn(
+            BLOCK_SIZE
+        ).astype(np.float32)
+        iq = iq.astype(np.complex64)
+        audio = demod.demodulate(iq)
+        assert len(audio) > 0
+        assert len(audio) < len(iq)
+
+    def test_output_dtype(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        iq = np.zeros(BLOCK_SIZE, dtype=np.complex64)
+        audio = demod.demodulate(iq)
+        assert audio.dtype == np.float32
+
+    def test_output_range(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        iq = np.random.randn(BLOCK_SIZE) + 1j * np.random.randn(BLOCK_SIZE)
+        audio = demod.demodulate(iq.astype(np.complex64))
+        assert np.max(np.abs(audio)) <= 1.0
+
+    def test_intermediate_rate_is_at_least_200k(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        assert demod._intermediate_rate >= 200_000
+
+    def test_decimation_factors_multiply_correctly(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        total = SAMPLE_RATE // AUDIO_SAMPLE_RATE
+        assert demod._iq_decimation * demod._audio_decimation == total
+
+    def test_pre_hp_audio_attribute_exists(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        iq = generate_fm_signal(tone_freq=1000.0, deviation=75_000)
+        demod.demodulate(iq)
+        assert isinstance(demod.pre_hp_audio, np.ndarray)
 
 
 # --- Signal fidelity tests ---
@@ -343,6 +388,54 @@ class TestSSBDemodulatorFidelity:
             iq = generate_ssb_signal(tone_freq=tone_freq, sideband="usb")
             audio = demod.demodulate(iq)
             assert len(audio) > 0
+
+
+class TestWBFMDemodulatorFidelity:
+    """Test that WBFM demodulation recovers tones with ±75 kHz deviation."""
+
+    def test_recovers_1khz_tone(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        iq = generate_fm_signal(tone_freq=1000.0, deviation=75_000)
+        audio = demod.demodulate(iq)
+        dominant_freq = get_dominant_frequency(audio)
+        assert abs(dominant_freq - 1000.0) < 200.0, (
+            f"Expected ~1000 Hz, got {dominant_freq:.1f} Hz"
+        )
+
+    def test_recovers_4khz_tone(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        iq = generate_fm_signal(tone_freq=4000.0, deviation=75_000)
+        audio = demod.demodulate(iq)
+        dominant_freq = get_dominant_frequency(audio)
+        assert abs(dominant_freq - 4000.0) < 500.0, (
+            f"Expected ~4000 Hz, got {dominant_freq:.1f} Hz"
+        )
+
+    def test_continuous_blocks(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        all_audio = []
+        for i in range(3):
+            start = i * BLOCK_SIZE
+            t = np.arange(start, start + BLOCK_SIZE) / SAMPLE_RATE
+            modulator = np.sin(2 * np.pi * 1000.0 * t)
+            phase = 2 * np.pi * 75_000 * np.cumsum(modulator) / SAMPLE_RATE
+            iq = np.exp(1j * phase).astype(np.complex64)
+            audio = demod.demodulate(iq)
+            all_audio.append(audio)
+        assert all(len(a) > 0 for a in all_audio)
+
+    def test_channel_power_updates(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        assert demod.channel_power_db == -100.0
+        iq = generate_fm_signal(tone_freq=1000.0, deviation=75_000)
+        demod.demodulate(iq)
+        assert demod.channel_power_db > -100.0
+
+    def test_wbfm_small_input(self):
+        demod = WBFMDemodulator(SAMPLE_RATE)
+        iq = np.random.randn(1024) + 1j * np.random.randn(1024)
+        audio = demod.demodulate(iq.astype(np.complex64))
+        assert len(audio) >= 0
 
 
 # --- Decimation edge case tests ---
