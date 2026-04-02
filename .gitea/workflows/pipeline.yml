@@ -1,0 +1,527 @@
+name: CI / Build / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: 192.168.50.46:5000
+
+# CI jobs run on push + PR.  Build and deploy jobs only run on push to
+# main and require all CI jobs to pass first.  Reusable setup anchors
+# aren't supported in Gitea Actions, so each build job repeats the
+# Docker + QEMU bootstrap — the tradeoff is worth it: four parallel
+# jobs finish in wall-clock time of the slowest single image.
+
+jobs:
+  # ── CI: lint & test ────────────────────────────────────
+  client:
+    name: Client (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache uv packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-client-${{ hashFiles('client/uv.lock') }}
+          restore-keys: uv-client-
+
+      - name: Configure Nexus apt proxy
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+
+      - name: Install uv
+        run: |
+          # Install pip via apt (local Nexus), then uv via pip (Nexus PyPI proxy)
+          # All traffic stays on LAN — no direct internet fetch for uv
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 5
+
+      - name: Set up Python
+        run: uv python install 3.13
+        timeout-minutes: 5
+
+      - name: Install dependencies
+        run: uv sync
+        working-directory: client
+        timeout-minutes: 5
+
+      - name: Lint
+        run: uv run ruff check src/ tests/
+        working-directory: client
+
+      - name: Run tests
+        run: uv run pytest tests/ -v --cov=vtms_client --cov-report=term-missing
+        working-directory: client
+        timeout-minutes: 5
+
+  sdr:
+    name: SDR (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache uv packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-sdr-${{ hashFiles('sdr/uv.lock') }}
+          restore-keys: uv-sdr-
+
+      - name: Configure Nexus apt proxy
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+
+      - name: Install uv
+        run: |
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 5
+
+      - name: Set up Python
+        run: uv python install 3.13
+        timeout-minutes: 5
+
+      - name: Install system dependencies
+        run: apt-get install -y --no-install-recommends librtlsdr-dev libsndfile1
+        timeout-minutes: 5
+
+      - name: Install dependencies
+        run: uv sync
+        working-directory: sdr
+        timeout-minutes: 5
+
+      - name: Lint
+        run: uv run ruff check src/ tests/
+        working-directory: sdr
+
+      - name: Run tests
+        run: uv run pytest tests/ -v
+        working-directory: sdr
+        timeout-minutes: 5
+
+  ingest:
+    name: Ingest (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache uv packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-ingest-${{ hashFiles('ingest/uv.lock') }}
+          restore-keys: uv-ingest-
+
+      - name: Configure Nexus apt proxy
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+
+      - name: Install uv
+        run: |
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 5
+
+      - name: Set up Python
+        run: uv python install 3.13
+        timeout-minutes: 5
+
+      - name: Install dependencies
+        run: uv sync
+        working-directory: ingest
+        timeout-minutes: 5
+
+      - name: Lint
+        run: uv run ruff check src/ tests/
+        working-directory: ingest
+
+      - name: Run tests
+        run: uv run pytest tests/ -v
+        working-directory: ingest
+        timeout-minutes: 5
+
+  lemons:
+    name: Lemons (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache uv packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-lemons-${{ hashFiles('lemons/uv.lock') }}
+          restore-keys: uv-lemons-
+
+      - name: Configure Nexus apt proxy
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+
+      - name: Install uv
+        run: |
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 5
+
+      - name: Set up Python
+        run: uv python install 3.13
+        timeout-minutes: 5
+
+      - name: Install dependencies
+        run: uv sync
+        working-directory: lemons
+        timeout-minutes: 5
+
+      - name: Lint
+        run: uv run ruff check src/ tests/
+        working-directory: lemons
+
+      - name: Run tests
+        run: uv run pytest tests/ -v
+        working-directory: lemons
+        timeout-minutes: 5
+
+  node-server:
+    name: Node server build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-server-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-server-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check & build
+        run: pnpm --filter vtms-server build
+
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-web-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-web-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm --filter web exec tsc --noEmit
+
+      - name: Build
+        run: pnpm --filter web build
+
+  # ── Image builds (push to main only, after CI passes) ──
+  build-client:
+    name: "Build: vtms (client)"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: [client]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+      - name: Build & push
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms:latest \
+            --output type=image,push=true,registry.insecure=true \
+            client/
+
+  build-sdr:
+    name: "Build: vtms-sdr"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: [sdr]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+      - name: Build & push
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms-sdr:latest \
+            --output type=image,push=true,registry.insecure=true \
+            sdr/
+
+  build-web:
+    name: "Build: vtms-web"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: [node-server, web]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+      - name: Build & push
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms-web:latest \
+            --output type=image,push=true,registry.insecure=true \
+            -f Dockerfile.web \
+            .
+
+  build-ota:
+    name: "Build: vtms-ota"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: [client]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+      - name: Set up QEMU for arm64
+        run: docker run --rm --privileged tonistiigi/binfmt --install arm64
+      - name: Create buildx builder
+        run: |
+          docker buildx create --name arm-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+      - name: Build & push
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --network=host \
+            -t ${{ env.REGISTRY }}/vtms-ota:latest \
+            --output type=image,push=true,registry.insecure=true \
+            -f Dockerfile.ota \
+            .
+
+  # ── Deploy (per-Pi, after their required images are built) ──
+  deploy-car-pi:
+    name: Deploy car-pi
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: [build-client, build-ota]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --quiet --break-system-packages ansible
+        timeout-minutes: 5
+
+      - name: Configure SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+          # Validate key before proceeding
+          if [ ! -s ~/.ssh/id_rsa ]; then
+            echo "::error::DEPLOY_SSH_KEY secret is empty or not set"
+            exit 1
+          fi
+          if ! head -1 ~/.ssh/id_rsa | grep -q "BEGIN"; then
+            echo "::error::DEPLOY_SSH_KEY does not look like a PEM private key (missing BEGIN header)"
+            exit 1
+          fi
+          if ! ssh-keygen -y -f ~/.ssh/id_rsa > /dev/null 2>&1; then
+            echo "::error::DEPLOY_SSH_KEY is not a valid SSH private key (ssh-keygen failed to parse it)"
+            echo "Hint: re-paste the key in Gitea repo secrets, ensuring newlines are preserved"
+            exit 1
+          fi
+          echo "SSH key validated successfully ($(ssh-keygen -l -f ~/.ssh/id_rsa))"
+
+          ssh-keyscan -H car-pi.taildc7e6.ts.net >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Deploy to car-pi
+        run: ansible-playbook playbooks/deploy.yml --limit car_pi
+        working-directory: deploy
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+
+  deploy-base-pi:
+    name: Deploy base-pi
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: [build-web, build-sdr]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --quiet --break-system-packages ansible
+        timeout-minutes: 5
+
+      - name: Configure SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+          # Validate key before proceeding
+          if [ ! -s ~/.ssh/id_rsa ]; then
+            echo "::error::DEPLOY_SSH_KEY secret is empty or not set"
+            exit 1
+          fi
+          if ! head -1 ~/.ssh/id_rsa | grep -q "BEGIN"; then
+            echo "::error::DEPLOY_SSH_KEY does not look like a PEM private key (missing BEGIN header)"
+            exit 1
+          fi
+          if ! ssh-keygen -y -f ~/.ssh/id_rsa > /dev/null 2>&1; then
+            echo "::error::DEPLOY_SSH_KEY is not a valid SSH private key (ssh-keygen failed to parse it)"
+            echo "Hint: re-paste the key in Gitea repo secrets, ensuring newlines are preserved"
+            exit 1
+          fi
+          echo "SSH key validated successfully ($(ssh-keygen -l -f ~/.ssh/id_rsa))"
+
+          ssh-keyscan -H base-pi.taildc7e6.ts.net >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Deploy to base-pi
+        run: ansible-playbook playbooks/deploy.yml --limit base_pi
+        working-directory: deploy
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
