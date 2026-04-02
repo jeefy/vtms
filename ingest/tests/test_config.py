@@ -1,7 +1,6 @@
 """Tests for vtms_ingest.config."""
 
 import json
-import os
 
 import pytest
 

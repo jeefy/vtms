@@ -1,9 +1,8 @@
 """Tests for vtms_ingest.server — message parsing, batching, flush, shutdown."""
 
 import json
-import threading
 from datetime import datetime, timezone
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock
 
 import psycopg2
 import pytest
