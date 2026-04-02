@@ -1,9 +1,9 @@
 # vtms-sdr preset profiles
 
 presets:
-  # --- Baofeng ---
+  # --- Baofeng on GMRS Channel 1 ---
   baofeng:
-    freq: "435.625M"
+    freq: "462.5625M"
     mod: fm
     squelch: -30
     gain: 14
