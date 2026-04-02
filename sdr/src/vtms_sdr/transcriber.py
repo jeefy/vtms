@@ -264,7 +264,7 @@ def _detect_device() -> str:
         supported = ctranslate2.get_supported_compute_types("cuda")
         if "float16" in supported or "int8" in supported:
             return "cuda"
-    except (ImportError, RuntimeError):
+    except (ImportError, RuntimeError, ValueError):
         pass
 
     return "cpu"
