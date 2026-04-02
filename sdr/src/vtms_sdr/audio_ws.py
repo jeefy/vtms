@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-from typing import Any
 
 from websockets.asyncio.server import broadcast, serve, Server
 

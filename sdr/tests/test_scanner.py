@@ -2,10 +2,9 @@
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from vtms_sdr.scanner import (
-    ChannelScore,
     ScanResult,
     ScanReport,
     FrequencyScanner,
@@ -199,7 +198,7 @@ class TestFormatScanReport:
         text = format_scan_report(report)
         lines = text.split("\n")
         # Find the data lines (contain dB values)
-        data_lines = [l for l in lines if "dB" not in l and "MHz" in l]
+        [line for line in lines if "dB" not in line and "MHz" in line]
         # The strongest signal (-10.0) should appear first in the table
 
 
@@ -902,7 +901,7 @@ class TestFormatRecommendReport:
         report = self._make_report(results)
         output = format_recommend_report(report, top_n=3)
         # Count data rows (lines with rank numbers and MHz)
-        data_lines = [l for l in output.split("\n") if "MHz" in l and "CLEAR" in l]
+        data_lines = [line for line in output.split("\n") if "MHz" in line and "CLEAR" in line]
         assert len(data_lines) == 3
 
     def test_top_n_zero_shows_all(self):
@@ -918,7 +917,7 @@ class TestFormatRecommendReport:
         ]
         report = self._make_report(results)
         output = format_recommend_report(report, top_n=0)
-        data_lines = [l for l in output.split("\n") if "MHz" in l and "CLEAR" in l]
+        data_lines = [line for line in output.split("\n") if "MHz" in line and "CLEAR" in line]
         assert len(data_lines) == 5
 
     def test_empty_results(self):

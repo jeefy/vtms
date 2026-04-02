@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
 
 
 class TestRecordConfigStateManager:
@@ -237,7 +236,7 @@ class TestCLIMqttFlags:
         }
 
         runner = CliRunner()
-        result = runner.invoke(
+        runner.invoke(
             main,
             ["record", "-f", "146.52M", "--mqtt-broker", "192.168.1.10"],
         )
@@ -263,7 +262,7 @@ class TestCLIMqttFlags:
         }
 
         runner = CliRunner()
-        result = runner.invoke(
+        runner.invoke(
             main,
             [
                 "record",
@@ -293,7 +292,7 @@ class TestCLIMqttFlags:
 
         runner = CliRunner()
         with patch("vtms_sdr.mqtt_bridge.MqttBridge") as MockBridge:
-            result = runner.invoke(main, ["record", "-f", "146.52M"])
+            runner.invoke(main, ["record", "-f", "146.52M"])
             MockBridge.assert_not_called()
 
 

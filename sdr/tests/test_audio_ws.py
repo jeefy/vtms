@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
-import struct
 import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
 
 
 class TestAudioWSServerLifecycle:
@@ -296,7 +293,7 @@ class TestCLIAudioWSFlag:
         }
 
         runner = CliRunner()
-        result = runner.invoke(
+        runner.invoke(
             main,
             ["record", "-f", "146.52M", "--audio-ws-port", "9003"],
         )
@@ -324,5 +321,5 @@ class TestCLIAudioWSFlag:
 
         runner = CliRunner()
         with patch("vtms_sdr.audio_ws.AudioWSServer") as MockWSServer:
-            result = runner.invoke(main, ["record", "-f", "146.52M"])
+            runner.invoke(main, ["record", "-f", "146.52M"])
             MockWSServer.assert_not_called()

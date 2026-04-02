@@ -38,7 +38,7 @@ except ImportError as _nr_err:
     )
     del _nr_err
 
-from .demod import AUDIO_SAMPLE_RATE
+from .demod import AUDIO_SAMPLE_RATE  # noqa: E402
 
 __all__ = [
     "MAX_BUFFER_DURATION",

@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import queue as _queue
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,10 +17,7 @@ from .utils import format_frequency
 
 if TYPE_CHECKING:
     from .audio_ws import AudioWSServer
-    from .demod import Demodulator
-    from .monitor import AudioMonitor, MonitorUI
-    from .recorder import AudioRecorder
-    from .sdr import SDRDevice
+    from .monitor import AudioMonitor
     from .state import StateManager
     from .transcriber import Transcriber
 

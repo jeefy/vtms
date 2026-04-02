@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-import tempfile
 from pathlib import Path
 
 from vtms_sdr.recorder import AudioRecorder
@@ -184,7 +183,7 @@ class TestAudioRecorderProgressCallback:
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
         calls = []
-        stats = recorder.record(
+        recorder.record(
             make_audio_generator(num_blocks=3, block_size=4800),
             progress_callback=lambda e, s, r: calls.append((e, s, r)),
         )
@@ -195,7 +194,7 @@ class TestAudioRecorderProgressCallback:
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
         calls = []
-        stats = recorder.record(
+        recorder.record(
             make_audio_generator(num_blocks=3, block_size=4800),
             progress_callback=lambda e, s, r: calls.append((e, s, r)),
         )
@@ -430,7 +429,6 @@ class TestRecorderStoppedEvent:
 
     def test_stopped_cleared_on_record_start(self, tmp_path):
         """_stopped should be cleared when record() begins."""
-        import threading
 
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, squelch_db=-100)
@@ -453,7 +451,6 @@ class TestRecorderStoppedEvent:
 
     def test_stopped_set_stops_recording(self, tmp_path):
         """Calling _stopped.set() mid-recording should stop the loop."""
-        import threading
 
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, squelch_db=-100)
@@ -554,7 +551,7 @@ class TestAudioRecorderPause:
                 if blocks_yielded >= 3:
                     recorder.stop()
 
-        stats = recorder.record(gen())
+        recorder.record(gen())
         assert blocks_yielded <= 5
 
     def test_pause_does_not_stop_loop(self, tmp_path):

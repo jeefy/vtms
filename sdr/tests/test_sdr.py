@@ -39,11 +39,9 @@ class FakeRtlSdr:
 def mock_rtlsdr():
     """Patch the RtlSdr import to use our fake."""
     fake_device = FakeRtlSdr()
-    with patch("vtms_sdr.sdr.RtlSdr", create=True) as mock_cls:
+    with patch("vtms_sdr.sdr.RtlSdr", create=True):
         # Make the import inside SDRDevice.open() work
-        import vtms_sdr.sdr as sdr_module
 
-        original_open = SDRDevice.open
 
         def patched_open(self):
             self._sdr = FakeRtlSdr(self._device_index)
@@ -181,7 +179,6 @@ class TestSDRDeviceErrorHandling:
     def test_open_no_device_found(self):
         """Test error when no RTL-SDR device is connected."""
         with patch.dict("sys.modules", {"rtlsdr": MagicMock()}) as _:
-            import vtms_sdr.sdr as sdr_module
 
             with patch.object(SDRDevice, "open") as mock_open:
                 mock_open.side_effect = RuntimeError(

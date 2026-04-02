@@ -947,7 +947,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -963,7 +963,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor", "--volume", "0.8"]),
             )
@@ -978,7 +978,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(main, self._base_args(output))
+            runner.invoke(main, self._base_args(output))
 
             call_kwargs = mock_recorder_cls.call_args[1]
             assert call_kwargs.get("audio_monitor") is None
@@ -989,7 +989,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--volume", "0.8"]),
             )
@@ -1020,7 +1020,7 @@ class TestRecordMonitorUI:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1044,7 +1044,7 @@ class TestRecordMonitorUI:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1066,7 +1066,7 @@ class TestRecordMonitorUI:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1103,7 +1103,7 @@ class TestRecordMonitorUI:
         ):
             mock_recorder_cls.return_value.record.return_value = stats
 
-            result = runner.invoke(main, self._base_args(output))
+            runner.invoke(main, self._base_args(output))
 
             mock_ui_cls.assert_not_called()
 
@@ -1135,7 +1135,7 @@ class TestRecordMonitorCallbackWiring:
 
             mock_ui_cls.return_value.launch.side_effect = launch_side_effect
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1159,7 +1159,7 @@ class TestRecordMonitorCallbackWiring:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
