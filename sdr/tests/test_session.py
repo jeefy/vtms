@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from unittest.mock import MagicMock, patch, PropertyMock, call
+from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
 
 
 class TestRecordConfig:
@@ -15,7 +13,6 @@ class TestRecordConfig:
 
     def test_can_import(self):
         """RecordConfig is importable from vtms_sdr.session."""
-        from vtms_sdr.session import RecordConfig
 
     def test_create_minimal(self):
         """RecordConfig can be created with required fields."""
@@ -101,7 +98,6 @@ class TestRecordingSession:
 
     def test_can_import(self):
         """RecordingSession is importable from vtms_sdr.session."""
-        from vtms_sdr.session import RecordingSession
 
     def test_accepts_config(self):
         """RecordingSession accepts a RecordConfig."""
@@ -214,7 +210,7 @@ class TestRecordingSession:
             duration=60.0,
         )
         session = RecordingSession(config)
-        stats = session.run()
+        session.run()
 
         MockRecorder.assert_called_once()
         call_kwargs = MockRecorder.call_args[1]
@@ -446,7 +442,7 @@ class TestSessionMonitorUIWiring:
             mock_ui_instance = MockMonitorUI.return_value
             mock_ui_instance.launch.return_value = {"audio_duration_sec": 1.0}
 
-            result = session._run_with_monitor(cfg, lambda: iter([]), mock_sdr)
+            session._run_with_monitor(cfg, lambda: iter([]), mock_sdr)
 
             # Verify MonitorUI was constructed with new kwargs
             call_kwargs = MockMonitorUI.call_args

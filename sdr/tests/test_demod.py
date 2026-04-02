@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from scipy.signal import find_peaks
 
 from vtms_sdr.demod import (
     Demodulator,

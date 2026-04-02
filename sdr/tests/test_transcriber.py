@@ -1118,7 +1118,7 @@ class TestCustomPrompt:
 
     def test_transcriber_uses_custom_prompt(self, mock_faster_whisper):
         """Transcriber with prompt='Custom prompt' should pass it to _run_whisper."""
-        from vtms_sdr.transcriber import Transcriber, MOTORSPORT_PROMPT
+        from vtms_sdr.transcriber import Transcriber
 
         t = Transcriber(model_size="base", prompt="Custom prompt")
 
@@ -1164,7 +1164,6 @@ class TestCustomPrompt:
         """transcribe_file() with prompt='Custom' should pass it to _run_whisper."""
         from vtms_sdr.transcriber import (
             transcribe_file,
-            MOTORSPORT_PROMPT,
             _MODEL_CACHE,
         )
 

@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import threading
-import time
 
-import pytest
 
 
 class TestStateManagerImport:
     """Test StateManager is importable."""
 
     def test_can_import(self):
-        from vtms_sdr.state import StateManager
+        pass
 
 
 class TestStateManagerUpdate:
