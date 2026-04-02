@@ -478,11 +478,11 @@ class TestFMDemodulatorAGC:
         """A quiet FM signal should be boosted by AGC toward target."""
         demod = FMDemodulator(48_000)
 
-        # Generate quiet FM signal: 1 kHz tone with only +/-1 kHz deviation
-        # (20% of max deviation, so discriminator output peaks at ~0.2)
+        # Generate quiet FM signal: 1 kHz tone with +/-1 kHz deviation
+        # (20% of max ±5 kHz deviation, so discriminator output peaks at ~0.2)
         n = 48_000  # 1 second at 48 ksps (already at audio rate)
         t = np.arange(n) / 48_000
-        mod_signal = 0.2 * np.sin(2 * np.pi * 1000 * t)
+        mod_signal = 1000 * np.sin(2 * np.pi * 1000 * t)  # ±1 kHz deviation
         phase = 2 * np.pi * np.cumsum(mod_signal) / 48_000
         iq = np.exp(1j * phase).astype(np.complex64)
 

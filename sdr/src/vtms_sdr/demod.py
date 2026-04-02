@@ -10,7 +10,7 @@ import logging
 from abc import ABC, abstractmethod
 
 import numpy as np
-from scipy.signal import decimate, firwin, lfilter
+from scipy.signal import butter, decimate, firwin, lfilter, sosfilt
 
 __all__ = [
     "AUDIO_SAMPLE_RATE",
@@ -146,7 +146,7 @@ class FMDemodulator(Demodulator):
         -> DC offset removal (IIR high-pass on I and Q)
         -> AFC (automatic frequency correction — detects and corrects
            frequency offset from uncalibrated RTL-SDR PPM error)
-        -> channel filter (±12.5 kHz, isolates NBFM signal)
+        -> channel filter (±8 kHz, isolates NBFM signal)
         -> FM discriminator with proper gain scaling
         -> de-emphasis filter (75 µs time constant)
         -> high-pass filter at 300 Hz (removes CTCSS sub-tones)
@@ -157,8 +157,9 @@ class FMDemodulator(Demodulator):
 
     # NBFM parameters
     _MAX_DEVIATION = 5_000  # Hz, ±5 kHz for wide NBFM (Baofeng default)
-    _CHANNEL_CUTOFF = 12_500  # Hz, one-sided (half of 25 kHz channel spacing)
-    _DEEMPH_TAU = 75e-6  # 75 µs de-emphasis (standard FM, -3dB at 2122 Hz)
+    _CHANNEL_CUTOFF = 8_000  # Hz, one-sided — tighter than 25 kHz channel spacing
+    # to reject out-of-band noise (Carson BW = 2×(5k+3k) = 16 kHz)
+    _DEEMPH_TAU = 75e-6  # 75 µs de-emphasis (light shaping; NBFM radios rarely pre-emphasise)
     _CTCSS_HP_CUTOFF = 300  # Hz, high-pass to remove CTCSS sub-tones
     # AGC parameters
     _AGC_TARGET_RMS = 0.25  # Target RMS level for voice audio
@@ -187,14 +188,44 @@ class FMDemodulator(Demodulator):
         self._afc_enabled = afc_enabled
         super().__init__(sample_rate)
 
+    @staticmethod
+    def _plan_decimation_stages(factor: int) -> list[int]:
+        """Break a large decimation factor into stages (each ≤ 13)."""
+        stages: list[int] = []
+        remaining = factor
+        while remaining > 1:
+            if remaining > 13:
+                stage = 10 if remaining % 10 == 0 else min(remaining, 13)
+            else:
+                stage = remaining
+            stages.append(stage)
+            remaining //= stage
+        return stages
+
     def _setup_filters(self) -> None:
-        # --- Decimation to 48 ksps ---
-        # We decimate the IQ signal down to 48 ksps (= audio rate).
-        # scipy.decimate applies an anti-alias filter internally.
-        # At 48 ksps Nyquist is 24 kHz, sufficient for ±12.5 kHz NBFM channel.
+        # --- Stateful decimation to 48 ksps ---
+        # Pre-design anti-alias FIR filters for each decimation stage and
+        # maintain filter state (zi) across blocks to avoid click artifacts
+        # at block boundaries.  The old scipy.decimate() was stateless,
+        # causing a click every 109 ms (once per SDR read block).
         self._decimation_factor = self.sample_rate // self.audio_rate
         if self._decimation_factor < 1:
             self._decimation_factor = 1
+
+        self._decim_stages = self._plan_decimation_stages(self._decimation_factor)
+        # Pre-compute FIR anti-alias filter + zero-initialised state for each stage.
+        # scipy.decimate uses a 20*factor+1 tap FIR by default; we match that.
+        self._decim_filters: list[np.ndarray] = []
+        self._decim_zi_i: list[np.ndarray] = []
+        self._decim_zi_q: list[np.ndarray] = []
+        self._decim_phase: list[int] = []  # sample phase for consistent downsampling
+        for stage in self._decim_stages:
+            n_taps = 20 * stage + 1
+            h = firwin(n_taps, 1.0 / stage)
+            self._decim_filters.append(h)
+            self._decim_zi_i.append(np.zeros(n_taps - 1))
+            self._decim_zi_q.append(np.zeros(n_taps - 1))
+            self._decim_phase.append(0)
 
         # --- DC blocking filter (IIR high-pass at ~10 Hz) ---
         # RTL-SDR dongles have a DC spike at center frequency.
@@ -211,9 +242,9 @@ class FMDemodulator(Demodulator):
         self._dc_zi_q = np.zeros(1)
 
         # --- Channel isolation filter at 48 ksps ---
-        # Cutoff at 12.5 kHz (one-sided), matching 25 kHz NBFM channel
-        # spacing. Carson's rule: BW = 2×(5000+3000) = 16 kHz, so we
-        # need at least ±8 kHz, but 12.5 kHz avoids rolloff losses.
+        # Cutoff at 8 kHz (one-sided), sized to Carson's rule bandwidth:
+        # BW = 2×(5000+3000) = 16 kHz → ±8 kHz rejects more noise than
+        # the full 25 kHz channel spacing would.
         cutoff_norm = self._CHANNEL_CUTOFF / (self.audio_rate / 2)
         cutoff_norm = min(cutoff_norm, 0.99)
         self._channel_filter = firwin(101, cutoff_norm)
@@ -238,14 +269,28 @@ class FMDemodulator(Demodulator):
 
         # --- CTCSS removal high-pass filter ---
         # Removes sub-audible CTCSS tones (67–254 Hz) from the audio.
-        # Simple FIR high-pass at 300 Hz.
-        hp_cutoff = self._CTCSS_HP_CUTOFF / (self.audio_rate / 2)
-        hp_cutoff = max(hp_cutoff, 0.001)
-        self._hp_filter = firwin(101, hp_cutoff, pass_zero=False)
-        self._hp_zi = np.zeros(100)  # filter state (101 taps - 1)
+        # 4th-order Butterworth IIR high-pass at 300 Hz.  The previous
+        # 101-tap FIR only achieved -8 dB at 52 Hz; this IIR gives -60 dB.
+        self._hp_sos = butter(
+            4, self._CTCSS_HP_CUTOFF, btype="high", fs=self.audio_rate, output="sos"
+        )
+        self._hp_zi = np.zeros((self._hp_sos.shape[0], 2))
 
         # --- AGC state ---
         self._agc_gain = 3.0  # Initial gain (same as old fixed gain)
+
+        # --- Block-boundary glitch repair ---
+        # RTL-SDR drops samples between synchronous reads, causing IQ
+        # phase discontinuities.  The channel filter (101 taps) smears
+        # these into ~60-sample ringing artifacts that clip.
+        # Strategy: save the last GLITCH_GUARD samples of each block as
+        # clean audio.  At the start of the next block, if a glitch is
+        # detected, replace the corrupted region with the held clean
+        # audio and crossfade back to the new block once it settles.
+        self._GLITCH_GUARD = 96  # samples to save/replace (≈ 2 ms @ 48 kHz)
+        self._XFADE_LEN = 32  # crossfade ramp after the replaced region
+        self._prev_audio_tail: np.ndarray | None = None
+        self._prev_raw_iq: np.complex64 | None = None  # last raw IQ sample (pre-decimation)
 
         # Pre-HP audio tap for DCS/CTCSS decoders (set on each demodulate call)
         self.pre_hp_audio: np.ndarray | None = None
@@ -262,10 +307,46 @@ class FMDemodulator(Demodulator):
         self._afc_locked: bool = False  # True after first valid lock
         self._afc_last_logged: float = 0.0  # Last logged offset (for change detection)
 
+    def _stateful_decimate_complex(self, iq: np.ndarray) -> np.ndarray:
+        """Decimate complex IQ using stateful FIR filters (no block-edge clicks).
+
+        Unlike ``scipy.decimate`` which is stateless (filter transients on every
+        call produce audible clicks at block boundaries), this keeps filter ``zi``
+        state and downsample phase across calls so the output is seamless.
+        """
+        real = np.real(iq).astype(np.float64)
+        imag = np.imag(iq).astype(np.float64)
+        for idx, (h, stage) in enumerate(
+            zip(self._decim_filters, self._decim_stages)
+        ):
+            n_in = len(real)
+            # Anti-alias filter with state preserved across blocks
+            real, self._decim_zi_i[idx] = lfilter(h, 1.0, real, zi=self._decim_zi_i[idx])
+            imag, self._decim_zi_q[idx] = lfilter(h, 1.0, imag, zi=self._decim_zi_q[idx])
+            # Downsample with phase continuity across blocks
+            phase = self._decim_phase[idx]
+            real = np.asarray(real[phase::stage])
+            imag = np.asarray(imag[phase::stage])
+            # Compute starting phase for the next block so that sample
+            # spacing across the boundary equals exactly ``stage``.
+            self._decim_phase[idx] = (stage - (n_in - phase) % stage) % stage
+        return (real + 1j * imag).astype(np.complex64)
+
     def demodulate(self, iq_samples: np.ndarray) -> np.ndarray:
+        # Detect IQ discontinuity from dropped RTL-SDR samples BEFORE
+        # the decimation/channel filters smear it into ringing.
+        # At 2.4 Msps, max legitimate Δφ ≈ 0.013 rad/sample (±5 kHz dev).
+        # A dropped-sample gap produces a much larger jump.
+        _iq_glitch = False
+        if self._prev_raw_iq is not None and len(iq_samples) > 0:
+            jump = np.abs(np.angle(iq_samples[0] * np.conj(self._prev_raw_iq)))
+            _iq_glitch = jump > 0.1  # ~8× max legitimate single-sample jump
+        if len(iq_samples) > 0:
+            self._prev_raw_iq = iq_samples[-1]
+
         # Stage 1: Decimate IQ to 48 ksps.
         if self._decimation_factor > 1:
-            iq_down = self._multi_decimate_complex(iq_samples, self._decimation_factor)
+            iq_down = self._stateful_decimate_complex(iq_samples)
         else:
             iq_down = iq_samples
 
@@ -314,7 +395,7 @@ class FMDemodulator(Demodulator):
                     iq_dc_removed, self.afc_offset_hz
                 )
 
-        # Stage 3: Channel filter (lowpass at 12.5 kHz).
+        # Stage 3: Channel filter (lowpass at 8 kHz).
         i_filt, self._channel_zi_i = lfilter(
             self._channel_filter,
             1.0,
@@ -347,7 +428,7 @@ class FMDemodulator(Demodulator):
         self.pre_hp_audio = audio.copy().astype(np.float32)
 
         # Stage 6: High-pass filter to remove CTCSS sub-tones.
-        audio, self._hp_zi = lfilter(self._hp_filter, 1.0, audio, zi=self._hp_zi)
+        audio, self._hp_zi = sosfilt(self._hp_sos, audio, zi=self._hp_zi)
         audio = np.asarray(audio)
 
         # Stage 7: AGC — adjust gain based on signal level.
@@ -363,6 +444,28 @@ class FMDemodulator(Demodulator):
                 "NaN/Inf detected in FM demodulator output, replacing with zeros"
             )
             audio = np.nan_to_num(audio, nan=0.0, posinf=0.0, neginf=0.0)
+
+        # Stage 9: Glitch repair at block boundaries.
+        # When a dropped-sample glitch is detected, replace the corrupted
+        # start of this block with held clean audio from the previous
+        # block's tail, then crossfade to the new (settled) audio.
+        n = len(audio)
+        guard = min(self._GLITCH_GUARD, n)
+        fade = min(self._XFADE_LEN, n - guard)
+        if _iq_glitch and self._prev_audio_tail is not None and guard > 0:
+            # Hold previous block's clean audio through the corrupted region
+            hold = min(guard, len(self._prev_audio_tail))
+            audio[:hold] = self._prev_audio_tail[:hold]
+            # Crossfade from held audio to settled new audio
+            if fade > 0 and hold + fade <= n:
+                w = np.linspace(0.0, 1.0, fade)
+                blend_start = hold
+                audio[blend_start:blend_start + fade] = (
+                    self._prev_audio_tail[-1] * (1.0 - w)
+                    + audio[blend_start:blend_start + fade] * w
+                )
+        # Always save the tail for the next block
+        self._prev_audio_tail = audio[-guard:].copy() if guard > 0 else None
 
         return audio.astype(np.float32)
 
