@@ -28,6 +28,25 @@
         chdir: "{{ compose_dir }}"
       changed_when: false
 
+    - name: Verify all containers are running
+      ansible.builtin.shell: |
+        docker compose ps --format json | python3 -c "
+        import sys, json
+        containers = [json.loads(line) for line in sys.stdin if line.strip()]
+        failed = [c['Name'] for c in containers if c.get('State') != 'running']
+        if failed:
+            print(f'Not running: {failed}', file=sys.stderr)
+            sys.exit(1)
+        print(f'All {len(containers)} containers running')
+        "
+      args:
+        chdir: "{{ compose_dir }}"
+      register: health_check
+      retries: 3
+      delay: 10
+      until: health_check.rc == 0
+      changed_when: false
+
 - name: Deploy base-pi containers
   hosts: base_pi
   become: yes
@@ -51,4 +70,23 @@
       ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
       args:
         chdir: "{{ compose_dir }}"
+      changed_when: false
+
+    - name: Verify all containers are running
+      ansible.builtin.shell: |
+        docker compose ps --format json | python3 -c "
+        import sys, json
+        containers = [json.loads(line) for line in sys.stdin if line.strip()]
+        failed = [c['Name'] for c in containers if c.get('State') != 'running']
+        if failed:
+            print(f'Not running: {failed}', file=sys.stderr)
+            sys.exit(1)
+        print(f'All {len(containers)} containers running')
+        "
+      args:
+        chdir: "{{ compose_dir }}"
+      register: health_check
+      retries: 3
+      delay: 10
+      until: health_check.rc == 0
       changed_when: false
