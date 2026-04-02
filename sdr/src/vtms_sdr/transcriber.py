@@ -233,7 +233,7 @@ def detect_model_size() -> str:
 
         if "cuda" in ctranslate2.get_supported_compute_types("cuda"):
             return "medium"
-    except (ImportError, RuntimeError):
+    except (ImportError, RuntimeError, ValueError):
         pass
 
     return "base"
