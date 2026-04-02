@@ -393,7 +393,7 @@ class RecordingSession:
                 from .autotune import classify_signal
                 from .demod import Demodulator
 
-                for iq_pwr, audio in audio_stream():
+                for item in audio_stream():
                     # Check if auto-tune was requested by the UI thread
                     if (
                         monitor_ui._autotune_requested
@@ -437,7 +437,7 @@ class RecordingSession:
                             logger.warning("Auto-tune failed: %s", e)
                             monitor_ui.set_autotune_status(f"Auto-tune failed: {e}")
 
-                    yield (iq_pwr, audio)
+                    yield item
 
             def record_func():
                 return recorder.record(
