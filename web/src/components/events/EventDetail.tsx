@@ -121,55 +121,6 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
     [eventId, events.deleteScheduleBlock, loadDetail],
   );
 
-  const handleAddDriverPlan = useCallback(
-    async (
-      blockId: number,
-      data: {
-        driverId: number;
-        stintOrder: number;
-        plannedLaps?: number;
-        notes?: string;
-      },
-    ) => {
-      const result = await events.addDriverPlan(eventId, blockId, data);
-      if (result.ok) await loadDetail();
-      return result;
-    },
-    [eventId, events.addDriverPlan, loadDetail],
-  );
-
-  const handleUpdateDriverPlan = useCallback(
-    async (
-      blockId: number,
-      planId: number,
-      data: Partial<{
-        driverId: number;
-        stintOrder: number;
-        plannedLaps: number | null;
-        notes: string;
-      }>,
-    ) => {
-      const result = await events.updateDriverPlan(
-        eventId,
-        blockId,
-        planId,
-        data,
-      );
-      if (result.ok) await loadDetail();
-      return result;
-    },
-    [eventId, events.updateDriverPlan, loadDetail],
-  );
-
-  const handleDeleteDriverPlan = useCallback(
-    async (blockId: number, planId: number) => {
-      const result = await events.deleteDriverPlan(eventId, blockId, planId);
-      if (result.ok) await loadDetail();
-      return result;
-    },
-    [eventId, events.deleteDriverPlan, loadDetail],
-  );
-
   // ── Session linking handlers ──────────────────────────
 
   const handleLinkSession = useCallback(async () => {
@@ -305,9 +256,6 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
             onCreateBlock={handleCreateBlock}
             onUpdateBlock={handleUpdateBlock}
             onDeleteBlock={handleDeleteBlock}
-            onAddDriverPlan={handleAddDriverPlan}
-            onUpdateDriverPlan={handleUpdateDriverPlan}
-            onDeleteDriverPlan={handleDeleteDriverPlan}
             drivers={drivers.drivers}
             sessions={session.sessions}
           />

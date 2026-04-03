@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import type { Lap } from "../types/lap";
-import type { StrategyState } from "../types/strategy";
+import type { StrategyState, RefuelEvent } from "../types/strategy";
 import type { FiredAlert } from "../types/alerts";
+
+const API = import.meta.env.VITE_GOPRO_API_URL ?? "";
 
 interface PitBoardViewProps {
   lapTimer: {
@@ -11,6 +13,7 @@ interface PitBoardViewProps {
   };
   strategy: StrategyState;
   alerts: FiredAlert[];
+  sessionId: number | null;
   onExit: () => void;
 }
 
@@ -22,10 +25,33 @@ function formatLapTime(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, "0")}.${tenths}`;
 }
 
-export function PitBoardView({ lapTimer, strategy, alerts, onExit }: PitBoardViewProps) {
-  // Cycle through multiple active alerts every 3 seconds
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export function PitBoardView({ lapTimer, strategy, alerts, sessionId, onExit }: PitBoardViewProps) {
   const [alertIndex, setAlertIndex] = useState(0);
+  const [refuels, setRefuels] = useState<RefuelEvent[]>([]);
   const unacknowledged = alerts.filter((a) => !a.acknowledged);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    const fetchRefuels = async () => {
+      try {
+        const res = await fetch(`${API}/api/sessions/${sessionId}/refuels`);
+        if (res.ok) {
+          const data = await res.json();
+          setRefuels(data.refuels);
+        }
+      } catch {
+        // ignore fetch errors
+      }
+    };
+    fetchRefuels();
+    const interval = setInterval(fetchRefuels, 30000);
+    return () => clearInterval(interval);
+  }, [sessionId]);
 
   useEffect(() => {
     if (unacknowledged.length <= 1) return;
@@ -39,7 +65,6 @@ export function PitBoardView({ lapTimer, strategy, alerts, onExit }: PitBoardVie
     ? unacknowledged[alertIndex % unacknowledged.length]
     : null;
 
-  const pitWindowStatus = strategy.pitWindow.status;
   const fuelDanger = strategy.fuel.lapsRemaining < 3 && strategy.fuel.lapsRemaining !== Infinity;
 
   const handlePopOut = () => {
@@ -62,13 +87,6 @@ export function PitBoardView({ lapTimer, strategy, alerts, onExit }: PitBoardVie
       </div>
 
       <div className="pitboard-grid">
-        {/* Row 1 */}
-        <div className={`pitboard-cell pitboard-pit-window pitboard-pit-${pitWindowStatus}`}>
-          <span className="pitboard-label">PIT WINDOW</span>
-          <span className="pitboard-value">{pitWindowStatus.toUpperCase()}</span>
-          <span className="pitboard-sub">{strategy.pitWindow.recommendation}</span>
-        </div>
-
         <div className={`pitboard-cell pitboard-fuel${fuelDanger ? " pitboard-danger" : ""}`}>
           <span className="pitboard-label">FUEL</span>
           <span className="pitboard-value">
@@ -81,19 +99,6 @@ export function PitBoardView({ lapTimer, strategy, alerts, onExit }: PitBoardVie
           </span>
         </div>
 
-        <div className="pitboard-cell pitboard-stint">
-          <span className="pitboard-label">STINT</span>
-          <span className="pitboard-value">
-            {strategy.currentStint?.driverName ?? "—"}
-          </span>
-          <span className="pitboard-sub">
-            {strategy.currentStint
-              ? `Lap ${strategy.currentStint.laps.length} of stint`
-              : "No active stint"}
-          </span>
-        </div>
-
-        {/* Row 2 */}
         <div
           className={`pitboard-cell pitboard-alerts${
             activeAlert?.severity === "critical" ? " pitboard-alert-critical" : ""
@@ -123,6 +128,19 @@ export function PitBoardView({ lapTimer, strategy, alerts, onExit }: PitBoardVie
           <span className="pitboard-value">{lapTimer.laps.length}</span>
           <span className="pitboard-sub">&nbsp;</span>
         </div>
+
+        {refuels.length > 0 && (
+          <div className="pitboard-cell pitboard-refuels">
+            <span className="pitboard-label">REFUELS ({refuels.length})</span>
+            <div className="pitboard-refuel-list">
+              {refuels.map((r) => (
+                <div key={r.id} className="pitboard-refuel-item">
+                  {formatTime(r.detected_at)}: {r.fuel_start.toFixed(0)}% → {r.fuel_end.toFixed(0)}%
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

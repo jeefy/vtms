@@ -29,29 +29,6 @@ interface ScheduleBuilderProps {
     }>,
   ) => Promise<{ ok: boolean; error?: string }>;
   onDeleteBlock: (blockId: number) => Promise<{ ok: boolean; error?: string }>;
-  onAddDriverPlan: (
-    blockId: number,
-    data: {
-      driverId: number;
-      stintOrder: number;
-      plannedLaps?: number;
-      notes?: string;
-    },
-  ) => Promise<{ ok: boolean; error?: string }>;
-  onUpdateDriverPlan: (
-    blockId: number,
-    planId: number,
-    data: Partial<{
-      driverId: number;
-      stintOrder: number;
-      plannedLaps: number | null;
-      notes: string;
-    }>,
-  ) => Promise<{ ok: boolean; error?: string }>;
-  onDeleteDriverPlan: (
-    blockId: number,
-    planId: number,
-  ) => Promise<{ ok: boolean; error?: string }>;
   drivers: Driver[];
   sessions: Session[];
 }
@@ -67,9 +44,6 @@ export function ScheduleBuilder({
   onCreateBlock,
   onUpdateBlock,
   onDeleteBlock,
-  onAddDriverPlan,
-  onUpdateDriverPlan,
-  onDeleteDriverPlan,
   drivers,
   sessions,
 }: ScheduleBuilderProps) {
@@ -179,9 +153,6 @@ export function ScheduleBuilder({
                 eventId={event.id}
                 onUpdate={onUpdateBlock}
                 onDelete={onDeleteBlock}
-                onAddDriverPlan={onAddDriverPlan}
-                onUpdateDriverPlan={onUpdateDriverPlan}
-                onDeleteDriverPlan={onDeleteDriverPlan}
                 drivers={drivers}
                 sessions={sessions}
               />

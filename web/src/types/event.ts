@@ -35,18 +35,6 @@ export interface ScheduleBlock {
   session_id: number | null;
   notes: string | null;
   sort_order: number;
-  driver_plans: DriverPlan[];
-}
-
-export interface DriverPlan {
-  id: number;
-  event_id: number;
-  schedule_block_id: number;
-  driver_id: number;
-  driver_name: string; // joined
-  stint_order: number;
-  planned_laps: number | null;
-  notes: string | null;
 }
 
 export interface EventChecklistItem {

@@ -3,7 +3,6 @@ import type {
   Event,
   EventDetail,
   ScheduleBlock,
-  DriverPlan,
   EventChecklistItem,
   ChecklistTemplate,
   ChecklistTemplateDetail,
@@ -253,94 +252,6 @@ export function useEvents() {
       try {
         const res = await fetch(
           `${API}/api/events/${eventId}/schedule/${blockId}`,
-          { method: "DELETE" },
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return { ok: true as const };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return { ok: false as const, error: msg };
-      }
-    },
-    [],
-  );
-
-  // ── Driver Plans ──────────────────────────────────────
-
-  const addDriverPlan = useCallback(
-    async (
-      eventId: number,
-      blockId: number,
-      data: {
-        driverId: number;
-        stintOrder: number;
-        plannedLaps?: number;
-        notes?: string;
-      },
-    ) => {
-      try {
-        const res = await fetch(
-          `${API}/api/events/${eventId}/schedule/${blockId}/drivers`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
-          },
-        );
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error ?? `HTTP ${res.status}`);
-        }
-        const plan: DriverPlan = await res.json();
-        return { ok: true as const, plan };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return { ok: false as const, error: msg };
-      }
-    },
-    [],
-  );
-
-  const updateDriverPlan = useCallback(
-    async (
-      eventId: number,
-      blockId: number,
-      planId: number,
-      data: Partial<{
-        driverId: number;
-        stintOrder: number;
-        plannedLaps: number | null;
-        notes: string;
-      }>,
-    ) => {
-      try {
-        const res = await fetch(
-          `${API}/api/events/${eventId}/schedule/${blockId}/drivers/${planId}`,
-          {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
-          },
-        );
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error ?? `HTTP ${res.status}`);
-        }
-        const plan: DriverPlan = await res.json();
-        return { ok: true as const, plan };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return { ok: false as const, error: msg };
-      }
-    },
-    [],
-  );
-
-  const deleteDriverPlan = useCallback(
-    async (eventId: number, blockId: number, planId: number) => {
-      try {
-        const res = await fetch(
-          `${API}/api/events/${eventId}/schedule/${blockId}/drivers/${planId}`,
           { method: "DELETE" },
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -616,9 +527,6 @@ export function useEvents() {
     createScheduleBlock,
     updateScheduleBlock,
     deleteScheduleBlock,
-    addDriverPlan,
-    updateDriverPlan,
-    deleteDriverPlan,
     addChecklistItem,
     updateChecklistItem,
     deleteChecklistItem,

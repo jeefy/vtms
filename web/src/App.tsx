@@ -70,11 +70,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
   // Strategy engine — fuel tracking, pit detection, pit window simulation
   const strategy = useStrategy(
     metrics,
-    gps,
     lapTimer.laps,
-    session.activeSession?.id ?? null,
-    session.activeSession?.driver_id ?? null,
-    session.activeSession?.driver_name ?? null,
   );
 
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
@@ -182,10 +178,8 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         strategy={
           <StrategyPanel
             state={strategy}
-            onStartRace={strategy.startRace}
+            onStart={strategy.start}
             onReset={strategy.reset}
-            onAddFuel={strategy.addManualFuel}
-            onUpdateConfig={strategy.updateConfig}
           />
         }
         alertRules={config.alerts ?? []}
@@ -200,6 +194,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         }}
         pitBoardStrategy={strategy}
         pitBoardAlerts={alerts}
+        pitBoardSessionId={session.activeSession?.id ?? null}
         sessionHook={session}
         drivers={drivers.drivers}
         eventsHook={eventsHook}

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { ScheduleBlock as ScheduleBlockType } from "../../types/event";
 import type { Driver, Session } from "../../types/session";
-import { DriverPlanEditor } from "./DriverPlanEditor";
 
 interface ScheduleBlockProps {
   block: ScheduleBlockType;
@@ -20,29 +19,6 @@ interface ScheduleBlockProps {
     }>,
   ) => Promise<{ ok: boolean; error?: string }>;
   onDelete: (blockId: number) => Promise<{ ok: boolean; error?: string }>;
-  onAddDriverPlan: (
-    blockId: number,
-    data: {
-      driverId: number;
-      stintOrder: number;
-      plannedLaps?: number;
-      notes?: string;
-    },
-  ) => Promise<{ ok: boolean; error?: string }>;
-  onUpdateDriverPlan: (
-    blockId: number,
-    planId: number,
-    data: Partial<{
-      driverId: number;
-      stintOrder: number;
-      plannedLaps: number | null;
-      notes: string;
-    }>,
-  ) => Promise<{ ok: boolean; error?: string }>;
-  onDeleteDriverPlan: (
-    blockId: number,
-    planId: number,
-  ) => Promise<{ ok: boolean; error?: string }>;
   drivers: Driver[];
   sessions: Session[];
 }
@@ -51,13 +27,8 @@ const BLOCK_TYPES = ["practice", "qualifying", "race", "break", "other"] as cons
 
 export function ScheduleBlock({
   block,
-  eventId,
   onUpdate,
   onDelete,
-  onAddDriverPlan,
-  onUpdateDriverPlan,
-  onDeleteDriverPlan,
-  drivers,
   sessions,
 }: ScheduleBlockProps) {
   const [editing, setEditing] = useState(false);
@@ -67,9 +38,6 @@ export function ScheduleBlock({
   const [blockType, setBlockType] = useState(block.block_type);
   const [sessionId, setSessionId] = useState<number | null>(block.session_id);
   const [notes, setNotes] = useState(block.notes ?? "");
-
-  const showDriverPlan =
-    block.block_type === "race" || block.block_type === "qualifying";
 
   const handleSave = async () => {
     await onUpdate(block.id, {
@@ -182,20 +150,6 @@ export function ScheduleBlock({
             <div className="schedule-block-notes">{block.notes}</div>
           )}
         </>
-      )}
-
-      {showDriverPlan && (
-        <DriverPlanEditor
-          plans={block.driver_plans}
-          blockId={block.id}
-          eventId={eventId}
-          onAdd={(data) => onAddDriverPlan(block.id, data)}
-          onUpdate={(planId, data) =>
-            onUpdateDriverPlan(block.id, planId, data)
-          }
-          onDelete={(planId) => onDeleteDriverPlan(block.id, planId)}
-          drivers={drivers}
-        />
       )}
     </div>
   );

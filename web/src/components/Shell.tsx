@@ -40,6 +40,7 @@ interface ShellProps {
   };
   pitBoardStrategy: StrategyState;
   pitBoardAlerts: FiredAlert[];
+  pitBoardSessionId: number | null;
   /** Session data for SessionsView */
   sessionHook: ReturnType<typeof useSession>;
   drivers: Driver[];
@@ -70,6 +71,7 @@ export function Shell({
   pitBoardLapTimer,
   pitBoardStrategy,
   pitBoardAlerts,
+  pitBoardSessionId,
   sessionHook,
   drivers,
   eventsHook,
@@ -88,6 +90,7 @@ export function Shell({
         lapTimer={pitBoardLapTimer}
         strategy={pitBoardStrategy}
         alerts={pitBoardAlerts}
+        sessionId={pitBoardSessionId}
         onExit={() => navigate({ view: "race" })}
       />
     );
