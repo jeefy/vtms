@@ -10,10 +10,8 @@ env:
   REGISTRY: 192.168.50.46:5000
 
 # CI jobs run on push + PR.  Build and deploy jobs only run on push to
-# main and require all CI jobs to pass first.  Reusable setup anchors
-# aren't supported in Gitea Actions, so each build job repeats the
-# Docker + QEMU bootstrap — the tradeoff is worth it: four parallel
-# jobs finish in wall-clock time of the slowest single image.
+# main and require their CI job to pass first.  All four image builds
+# run in parallel — wall-clock time = slowest single image.
 
 jobs:
   # ── CI: lint & test ────────────────────────────────────
@@ -215,8 +213,8 @@ jobs:
         working-directory: lemons
         timeout-minutes: 5
 
-  node-server:
-    name: Node server build
+  node:
+    name: Node (server + web)
     runs-on: ubuntu-latest
 
     steps:
@@ -229,39 +227,25 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/pnpm/store
-          key: pnpm-server-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-server-
+          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type-check & build
+      - name: Server type-check & build
         run: pnpm --filter vtms-server build
 
-  web:
-    name: Web build
-    runs-on: ubuntu-latest
+      - name: Server tests
+        run: pnpm --filter vtms-server test
 
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install pnpm
-        run: npm install -g pnpm@10
-
-      - name: Cache pnpm store
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-web-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-web-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Type-check
+      - name: Web type-check
         run: pnpm --filter web exec tsc --noEmit
 
-      - name: Build
+      - name: Web tests
+        run: pnpm --filter web test:unit
+
+      - name: Web build
         run: pnpm --filter web build
 
   # ── Image builds (push to main only, after CI passes) ──
@@ -308,7 +292,7 @@ jobs:
     name: "Build: vtms-sdr"
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
-    needs: [sdr, build-client]
+    needs: [sdr]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -347,7 +331,7 @@ jobs:
     name: "Build: vtms-web"
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
-    needs: [node-server, web]
+    needs: [node]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -387,7 +371,7 @@ jobs:
     name: "Build: vtms-ota"
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
-    needs: [client, build-web]
+    needs: [node]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
