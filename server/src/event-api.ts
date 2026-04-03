@@ -3,7 +3,6 @@ import { pool } from "./db.js";
 
 type EventParams = { id: string };
 type BlockParams = { id: string; blockId: string };
-type PlanParams = { id: string; blockId: string; planId: string };
 type SessionLinkParams = { id: string; sessionId: string };
 type ChecklistItemParams = { id: string; itemId: string };
 
@@ -77,7 +76,7 @@ eventRouter.get("/:id", async (req: Request<EventParams>, res) => {
       return;
     }
 
-    const [sessionsResult, blocksResult, plansResult, checklistResult] =
+    const [sessionsResult, blocksResult, checklistResult] =
       await Promise.all([
         pool.query(
           `SELECT es.*, s.label, s.session_date, d.name as driver_name
@@ -95,14 +94,6 @@ eventRouter.get("/:id", async (req: Request<EventParams>, res) => {
           [id]
         ),
         pool.query(
-          `SELECT dp.*, d.name as driver_name
-           FROM driver_plans dp
-           JOIN drivers d ON dp.driver_id = d.id
-           WHERE dp.event_id = $1
-           ORDER BY dp.schedule_block_id, dp.stint_order`,
-          [id]
-        ),
-        pool.query(
           `SELECT * FROM event_checklist_items
            WHERE event_id = $1
            ORDER BY sort_order`,
@@ -110,25 +101,10 @@ eventRouter.get("/:id", async (req: Request<EventParams>, res) => {
         ),
       ]);
 
-    // Nest driver_plans inside their schedule_blocks
-    const plansByBlock = new Map<number, typeof plansResult.rows>();
-    for (const plan of plansResult.rows) {
-      const blockId = plan.schedule_block_id;
-      if (!plansByBlock.has(blockId)) {
-        plansByBlock.set(blockId, []);
-      }
-      plansByBlock.get(blockId)!.push(plan);
-    }
-
-    const schedule = blocksResult.rows.map((block) => ({
-      ...block,
-      driver_plans: plansByBlock.get(block.id) ?? [],
-    }));
-
     res.json({
       ...eventResult.rows[0],
       sessions: sessionsResult.rows,
-      schedule,
+      schedule: blocksResult.rows,
       checklist: checklistResult.rows,
     });
   } catch (err) {
@@ -308,7 +284,7 @@ eventRouter.put("/:id/schedule/:blockId", async (req: Request<BlockParams>, res)
   }
 });
 
-// DELETE /:id/schedule/:blockId — delete schedule block (cascades driver_plans)
+// DELETE /:id/schedule/:blockId — delete schedule block
 eventRouter.delete("/:id/schedule/:blockId", async (req: Request<BlockParams>, res) => {
   const eventId = parseInt(req.params.id, 10);
   const blockId = parseInt(req.params.blockId, 10);
@@ -332,126 +308,6 @@ eventRouter.delete("/:id/schedule/:blockId", async (req: Request<BlockParams>, r
     res.status(500).json({ error: "Failed to delete schedule block" });
   }
 });
-
-// ── Driver Plans ──────────────────────────────────────
-
-// POST /:id/schedule/:blockId/drivers — add driver plan
-eventRouter.post("/:id/schedule/:blockId/drivers", async (req: Request<BlockParams>, res) => {
-  const eventId = parseInt(req.params.id, 10);
-  const blockId = parseInt(req.params.blockId, 10);
-  if (isNaN(eventId) || isNaN(blockId)) {
-    res.status(400).json({ error: "Invalid IDs" });
-    return;
-  }
-
-  const { driverId, stintOrder, plannedLaps, notes } = req.body as {
-    driverId?: number;
-    stintOrder?: number;
-    plannedLaps?: number | null;
-    notes?: string;
-  };
-
-  if (driverId === undefined || stintOrder === undefined) {
-    res.status(400).json({ error: "Missing required fields: driverId, stintOrder" });
-    return;
-  }
-
-  try {
-    const result = await pool.query(
-      `INSERT INTO driver_plans (event_id, schedule_block_id, driver_id, stint_order, planned_laps, notes)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-      [eventId, blockId, driverId, stintOrder, plannedLaps ?? null, notes?.trim() ?? null]
-    );
-    res.status(201).json(result.rows[0]);
-  } catch (err) {
-    console.error("[event-api] Failed to create driver plan:", err);
-    res.status(500).json({ error: "Failed to create driver plan" });
-  }
-});
-
-// PUT /:id/schedule/:blockId/drivers/:planId — update driver plan
-eventRouter.put(
-  "/:id/schedule/:blockId/drivers/:planId",
-  async (req: Request<PlanParams>, res) => {
-    const eventId = parseInt(req.params.id, 10);
-    const blockId = parseInt(req.params.blockId, 10);
-    const planId = parseInt(req.params.planId, 10);
-    if (isNaN(eventId) || isNaN(blockId) || isNaN(planId)) {
-      res.status(400).json({ error: "Invalid IDs" });
-      return;
-    }
-
-    const { driverId, stintOrder, plannedLaps, notes } = req.body as {
-      driverId?: number;
-      stintOrder?: number;
-      plannedLaps?: number | null;
-      notes?: string | null;
-    };
-
-    const setClauses: string[] = [];
-    const values: unknown[] = [];
-    let idx = 1;
-
-    if (driverId !== undefined) { setClauses.push(`driver_id = $${idx++}`); values.push(driverId); }
-    if (stintOrder !== undefined) { setClauses.push(`stint_order = $${idx++}`); values.push(stintOrder); }
-    if (plannedLaps !== undefined) { setClauses.push(`planned_laps = $${idx++}`); values.push(plannedLaps); }
-    if (notes !== undefined) { setClauses.push(`notes = $${idx++}`); values.push(notes); }
-
-    if (setClauses.length === 0) {
-      res.status(400).json({ error: "No fields to update" });
-      return;
-    }
-
-    values.push(planId, blockId, eventId);
-
-    try {
-      const result = await pool.query(
-        `UPDATE driver_plans SET ${setClauses.join(", ")}
-         WHERE id = $${idx++} AND schedule_block_id = $${idx++} AND event_id = $${idx}
-         RETURNING *`,
-        values
-      );
-      if (result.rows.length === 0) {
-        res.status(404).json({ error: "Driver plan not found" });
-        return;
-      }
-      res.json(result.rows[0]);
-    } catch (err) {
-      console.error("[event-api] Failed to update driver plan:", err);
-      res.status(500).json({ error: "Failed to update driver plan" });
-    }
-  }
-);
-
-// DELETE /:id/schedule/:blockId/drivers/:planId — delete driver plan
-eventRouter.delete(
-  "/:id/schedule/:blockId/drivers/:planId",
-  async (req: Request<PlanParams>, res) => {
-    const eventId = parseInt(req.params.id, 10);
-    const blockId = parseInt(req.params.blockId, 10);
-    const planId = parseInt(req.params.planId, 10);
-    if (isNaN(eventId) || isNaN(blockId) || isNaN(planId)) {
-      res.status(400).json({ error: "Invalid IDs" });
-      return;
-    }
-
-    try {
-      const result = await pool.query(
-        "DELETE FROM driver_plans WHERE id = $1 AND schedule_block_id = $2 AND event_id = $3",
-        [planId, blockId, eventId]
-      );
-      if (result.rowCount === 0) {
-        res.status(404).json({ error: "Driver plan not found" });
-        return;
-      }
-      res.json({ status: "deleted" });
-    } catch (err) {
-      console.error("[event-api] Failed to delete driver plan:", err);
-      res.status(500).json({ error: "Failed to delete driver plan" });
-    }
-  }
-);
 
 // ── Event-Session Linking ─────────────────────────────
 
