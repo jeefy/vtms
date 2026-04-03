@@ -118,6 +118,20 @@ class Config:
     # Logging
     log_level: str = field(default_factory=lambda: os.environ.get("LOG_LEVEL", "INFO"))
 
+    # Fuel watcher settings
+    fuel_topic: str = field(
+        default_factory=lambda: os.environ.get("FUEL_MQTT_TOPIC", "lemons/fuel/fuel_level")
+    )
+    refuel_threshold_pct: float = field(
+        default_factory=lambda: float(os.environ.get("REFUEL_THRESHOLD_PCT", "30"))
+    )
+    refuel_window_secs: int = field(
+        default_factory=lambda: int(os.environ.get("REFUEL_WINDOW_SECS", "300"))
+    )
+    refuel_cooldown_secs: int = field(
+        default_factory=lambda: int(os.environ.get("REFUEL_COOLDOWN_SECS", "300"))
+    )
+
     def validate_postgres(self):
         """Validate that Postgres credentials are set via env vars."""
         if not self.postgres_user:

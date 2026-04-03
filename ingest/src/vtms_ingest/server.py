@@ -11,12 +11,14 @@ import logging
 import signal
 import sys
 import threading
+import time
 from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
 import psycopg2
 
 from vtms_ingest.config import CalibrationEntry, Config, config, load_calibration
+from vtms_ingest.fuel_watcher import FuelWatcher
 
 logger = logging.getLogger("vtms_ingest")
 
@@ -103,6 +105,13 @@ class IngestPipeline:
             self.cfg.calibration_config_path
         )
 
+        self.fuel_watcher = FuelWatcher(
+            threshold_pct=self.cfg.refuel_threshold_pct,
+            window_secs=self.cfg.refuel_window_secs,
+            cooldown_secs=self.cfg.refuel_cooldown_secs,
+        )
+        self._fuel_topic = self.cfg.fuel_topic
+
     # ── DB helpers ──────────────────────────────────────────────────
 
     def _connect_db(self):
@@ -125,6 +134,45 @@ class IngestPipeline:
         self.cur.execute(CREATE_INDEX_SQL)
         self.con.commit()
         logger.info("Schema ensured")
+
+    def _init_fuel_watcher(self):
+        """Wire the fuel watcher's DB methods to this pipeline's connection."""
+        pipeline = self
+
+        def get_active_session_id() -> int | None:
+            try:
+                cur = pipeline.con.cursor()
+                cur.execute(
+                    "SELECT id FROM sessions WHERE started_at IS NOT NULL AND ended_at IS NULL LIMIT 1"
+                )
+                row = cur.fetchone()
+                cur.close()
+                return row[0] if row else None
+            except Exception as e:
+                logger.warning("Failed to query active session: %s", e)
+                return None
+
+        def insert_refuel_event(
+            session_id: int, fuel_start: float, fuel_end: float, ts: float
+        ) -> None:
+            try:
+                detected_at = datetime.fromtimestamp(ts, tz=timezone.utc)
+                cur = pipeline.con.cursor()
+                cur.execute(
+                    "INSERT INTO refuel_events (session_id, detected_at, fuel_start, fuel_end) VALUES (%s, %s, %s, %s)",
+                    (session_id, detected_at, fuel_start, fuel_end),
+                )
+                pipeline.con.commit()
+                cur.close()
+            except Exception as e:
+                logger.error("Failed to insert refuel event: %s", e)
+                try:
+                    pipeline.con.rollback()
+                except Exception:
+                    pass
+
+        self.fuel_watcher._get_active_session_id = get_active_session_id
+        self.fuel_watcher._insert_refuel_event = insert_refuel_event
 
     def _reconnect_db(self):
         """Try to reconnect to PostgreSQL."""
@@ -237,6 +285,14 @@ class IngestPipeline:
         logger.debug("%s %s", msg.topic, payload_str)
         self.enqueue(msg.topic, payload_str)
 
+        # Feed fuel readings to the watcher
+        if msg.topic == self._fuel_topic:
+            try:
+                fuel_pct = float(msg.payload.decode("utf-8"))
+                self.fuel_watcher.record(time.time(), fuel_pct)
+            except (ValueError, UnicodeDecodeError):
+                pass
+
     # ── Lifecycle ───────────────────────────────────────────────────
 
     def start(self):
@@ -247,6 +303,7 @@ class IngestPipeline:
 
         self._connect_db()
         self._ensure_schema()
+        self._init_fuel_watcher()
 
         self.mqttc = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         self.mqttc.on_connect = self.on_connect

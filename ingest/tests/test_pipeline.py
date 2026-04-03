@@ -375,3 +375,37 @@ class TestCalibrationInPipeline:
         p.enqueue("lemons/RPM", json.dumps({"value": 42}))
         _, value_json, _ = p._buffer[0]
         assert json.loads(value_json) == 42
+
+
+class TestFuelWatcherIntegration:
+
+    def test_fuel_message_reaches_watcher(self):
+        p = _make_pipeline()
+        assert hasattr(p, "fuel_watcher")
+        assert p._fuel_topic == "lemons/fuel/fuel_level"
+
+    def test_fuel_watcher_record_called_on_fuel_message(self):
+        p = _make_pipeline()
+        p.fuel_watcher.record = MagicMock()
+
+        msg = MagicMock()
+        msg.topic = "lemons/fuel/fuel_level"
+        msg.payload = b"45.2"
+
+        p.on_message(None, None, msg)
+
+        p.fuel_watcher.record.assert_called_once()
+        args = p.fuel_watcher.record.call_args[0]
+        assert args[1] == pytest.approx(45.2)
+
+    def test_non_fuel_message_does_not_trigger_watcher(self):
+        p = _make_pipeline()
+        p.fuel_watcher.record = MagicMock()
+
+        msg = MagicMock()
+        msg.topic = "lemons/RPM"
+        msg.payload = b"3200"
+
+        p.on_message(None, None, msg)
+
+        p.fuel_watcher.record.assert_not_called()
