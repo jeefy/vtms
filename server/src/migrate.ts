@@ -224,6 +224,26 @@ CREATE INDEX IF NOT EXISTS idx_checklist_runs_event ON checklist_runs(event_id);
 CREATE INDEX IF NOT EXISTS idx_event_checklist_items_run ON event_checklist_items(run_id);
 `,
   },
+  {
+    version: 4,
+    description: "replace stints and pit_stops with refuel_events, drop driver_plans",
+    sql: `
+DROP TABLE IF EXISTS driver_plans;
+DROP TABLE IF EXISTS stints;
+DROP TABLE IF EXISTS pit_stops;
+
+CREATE TABLE IF NOT EXISTS refuel_events (
+  id BIGSERIAL PRIMARY KEY,
+  session_id BIGINT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  detected_at TIMESTAMPTZ NOT NULL,
+  fuel_start REAL NOT NULL,
+  fuel_end REAL NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_refuel_events_session ON refuel_events(session_id);
+`,
+  },
 ];
 
 export async function runMigrations(): Promise<void> {
