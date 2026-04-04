@@ -1,5 +1,8 @@
 # ── Stage 1: Build the React frontend ──────────────────
-FROM node:22-alpine AS build-web
+# Use $BUILDPLATFORM so this stage runs natively on the CI host (amd64),
+# avoiding QEMU emulation for the heavy tsc + vite build.
+# The output is just JS/CSS — fully platform-independent.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build-web
 
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
@@ -12,7 +15,8 @@ COPY web/ web/
 RUN pnpm --filter web build
 
 # ── Stage 2: Build the Express server ──────────────────
-FROM node:22-alpine AS build-server
+# Same as above: tsc output is platform-independent JS.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build-server
 
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
@@ -25,7 +29,8 @@ COPY server/ server/
 RUN pnpm --filter vtms-server build
 
 # ── Stage 3: Production runtime ────────────────────────
-FROM node:22-alpine AS runtime
+# This stage targets the final platform (arm64) since it runs on the Pi.
+FROM --platform=$TARGETPLATFORM node:22-alpine AS runtime
 
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
