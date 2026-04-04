@@ -16,6 +16,19 @@
         group: car
         mode: "0755"
 
+    - name: Ensure Docker trusts insecure registry
+      ansible.builtin.template:
+        src: ../roles/common/templates/daemon.json.j2
+        dest: /etc/docker/daemon.json
+        mode: "0644"
+      register: docker_daemon_cfg
+
+    - name: Restart Docker if daemon config changed
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+      when: docker_daemon_cfg.changed
+
     - name: Deploy car-pi docker-compose file
       ansible.builtin.template:
         src: ../roles/car_pi/templates/docker-compose.yml.j2
@@ -67,6 +80,19 @@
         owner: car
         group: car
         mode: "0755"
+
+    - name: Ensure Docker trusts insecure registry
+      ansible.builtin.template:
+        src: ../roles/common/templates/daemon.json.j2
+        dest: /etc/docker/daemon.json
+        mode: "0644"
+      register: docker_daemon_cfg
+
+    - name: Restart Docker if daemon config changed
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+      when: docker_daemon_cfg.changed
 
     - name: Deploy base-pi docker-compose file
       ansible.builtin.template:
