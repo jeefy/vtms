@@ -3,7 +3,7 @@
 presets:
   # --- Baofeng on GMRS Channel 1 ---
   baofeng:
-    freq: "462.5625M"
+    freq: "435.62500M"
     mod: fm
     squelch: -30
     gain: 14

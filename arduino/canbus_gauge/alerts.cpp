@@ -9,6 +9,8 @@ AlertHandler::AlertHandler() {
     _buzzerEnabled = BUZZER_ENABLED;
     _buzzerSilenced = false;
     _silenceUntil = 0;
+    _warnToneEnd = 0;
+    _lastWarnBeep = 0;
 }
 
 void AlertHandler::begin() {
@@ -99,13 +101,21 @@ void AlertHandler::updateFlash() {
 
 void AlertHandler::updateBuzzer() {
     if (!_buzzerEnabled || _buzzerSilenced) {
+        _warnToneEnd = 0;
         stopTone();
         return;
     }
-    
+
+    // Stop warning tone when its duration has elapsed (non-blocking)
+    if (_warnToneEnd > 0 && millis() >= _warnToneEnd) {
+        _warnToneEnd = 0;
+        stopTone();
+    }
+
     // Determine what tone to play based on alerts
     if (_state.tempCritical && BUZZER_TEMP_ENABLED) {
         // Critical temperature - continuous high tone
+        _warnToneEnd = 0;
         if (_state.flashState) {
             playTone(BUZZER_CRITICAL_FREQ, 0);
         } else {
@@ -113,6 +123,7 @@ void AlertHandler::updateBuzzer() {
         }
     } else if (_state.oilCritical && BUZZER_OIL_ENABLED) {
         // Critical oil pressure - continuous high tone
+        _warnToneEnd = 0;
         if (_state.flashState) {
             playTone(BUZZER_CRITICAL_FREQ, 0);
         } else {
@@ -120,20 +131,22 @@ void AlertHandler::updateBuzzer() {
         }
     } else if (_state.shiftActive && BUZZER_SHIFT_ENABLED) {
         // Shift light - rapid beeping
+        _warnToneEnd = 0;
         if (_state.flashState) {
             playTone(BUZZER_SHIFT_FREQ, 0);
         } else {
             stopTone();
         }
-    } else if ((_state.tempWarning || _state.oilWarning) && 
+    } else if ((_state.tempWarning || _state.oilWarning) &&
                (BUZZER_TEMP_ENABLED || BUZZER_OIL_ENABLED)) {
-        // Warning - slower beep
-        static uint32_t lastWarnBeep = 0;
-        if (millis() - lastWarnBeep > 2000) {  // Beep every 2 seconds
-            playTone(BUZZER_WARNING_FREQ, 200);
-            lastWarnBeep = millis();
+        // Warning - slower beep (non-blocking)
+        if (millis() - _lastWarnBeep > 2000) {  // Beep every 2 seconds
+            playTone(BUZZER_WARNING_FREQ, 0);
+            _warnToneEnd = millis() + 200;
+            _lastWarnBeep = millis();
         }
     } else {
+        _warnToneEnd = 0;
         stopTone();
     }
 }

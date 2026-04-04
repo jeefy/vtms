@@ -1,6 +1,6 @@
 # Arduino / ESP32 Firmware
 
-ESP32 firmware for the VTMS sensor peripherals. Four MicroPython devices read sensors and publish data to MQTT on the car-pi. One Arduino/C++ device drives a CAN bus gauge cluster. All MicroPython devices share a common boot sequence that joins the car-pi WiFi hotspot and checks for OTA firmware updates before entering their main loop.
+ESP32 firmware for the VTMS sensor peripherals. Five MicroPython devices read sensors and publish data to MQTT on the car-pi. One Arduino/C++ device drives a CAN bus gauge cluster. All MicroPython devices share a common boot sequence that joins the car-pi WiFi hotspot and checks for OTA firmware updates before entering their main loop.
 
 ## Devices
 
@@ -10,9 +10,10 @@ ESP32 firmware for the VTMS sensor peripherals. Four MicroPython devices read se
 | `thermoprobe` | Oil temperature via thermocouple | ESP32, MAX6675 breakout | `lemons/temp/oil_F` |
 | `temp_sensor` | Transmission temperature via analog sender | ESP32, analog temp sensor on GPIO36 | `lemons/temp/transmission` |
 | `led_controller` | Race flag / pit / box indicator LEDs | ESP32, GPIO-driven LEDs | Subscribes to `lemons/#` |
+| `fuel_gauge` | Fuel level via resistive sender + OLED display | ESP32 WROOM-32, SSD1309 128x64 OLED, 100Ω ref resistor | `lemons/fuel/fuel_level` |
 | `canbus_gauge` | Digital gauge cluster (RPM, speed, water temp, oil pressure) | ESP32, MCP2515, Nextion 7" display | N/A (reads OBD-II CAN bus directly) |
 
-The first four are MicroPython. `canbus_gauge` is Arduino/C++ and has its own build process via Arduino IDE.
+The first five are MicroPython. `canbus_gauge` is Arduino/C++ and has its own build process via Arduino IDE.
 
 ## Shared Modules (`common/`)
 
@@ -41,6 +42,7 @@ make flash-fresh-analog-sensors
 make flash-fresh-thermoprobe
 make flash-fresh-temp-sensor
 make flash-fresh-led-controller
+make flash-fresh-fuel-gauge
 ```
 
 To target a specific serial port (default is auto-detect):
@@ -58,6 +60,7 @@ make flash-analog-sensors
 make flash-thermoprobe
 make flash-temp-sensor
 make flash-led-controller
+make flash-fuel-gauge
 ```
 
 ### Flash MicroPython firmware only
@@ -95,7 +98,7 @@ Host-side pytest for all MicroPython devices (sensor math, OTA logic, LED parsin
 make esp32-test
 ```
 
-This runs tests in `common/tests/`, `analog_sensors/tests/`, `thermoprobe/tests/`, `temp_sensor/tests/`, and `led_controller/tests/`.
+This runs tests in `common/tests/`, `analog_sensors/tests/`, `thermoprobe/tests/`, `temp_sensor/tests/`, `led_controller/tests/`, and `fuel_gauge/tests/`.
 
 ## Monitoring
 
@@ -111,3 +114,4 @@ This runs `mpremote connect auto repl`. Output includes WiFi status, OTA check r
 
 - [analog_sensors/README.md](analog_sensors/README.md) -- wiring, calibration, MQTT topics
 - [canbus_gauge/README.md](canbus_gauge/README.md) -- Arduino IDE setup, CAN bus wiring, Nextion display, OBD-II PIDs
+- [fuel_gauge/README.md](fuel_gauge/README.md) -- voltage divider circuit, OLED display, calibration, MQTT topics
