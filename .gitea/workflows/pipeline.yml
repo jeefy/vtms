@@ -9,17 +9,18 @@ on:
 env:
   REGISTRY: 192.168.50.46:5000
 
-# Optimized pipeline: 6 jobs (CI ×2, Build ×2, Deploy ×2).
+# Optimized pipeline: 7 jobs (CI ×3, Build ×2, Deploy ×2).
 #
-# CI:     python (client + sdr + ingest + lemons)  |  node (server + web)
-# Build:  build-amd64 (vtms-web, vtms-sdr)         |  build-arm64 (vtms, vtms-ota)
-# Deploy: deploy-base-pi (needs build-amd64 only)  |  deploy-car-pi (needs build-arm64 only)
+# CI:     python (client + ingest + lemons) | python-sdr (sdr only) | node (server + web)
+# Build:  build-amd64 (vtms-web, vtms-sdr)  |  build-arm64 (vtms, vtms-ota)
+# Deploy: deploy-base-pi (needs build-amd64) |  deploy-car-pi (needs build-arm64)
 #
 # Architecture mapping:
 #   - base-pi2 is x86_64 → vtms-web + vtms-sdr build for linux/amd64 (native, no QEMU)
 #   - car-pi is ARM64    → vtms + vtms-ota build for linux/arm64 (QEMU emulation)
 #
 # Key improvements:
+#   - SDR tests isolated in own job to prevent OOM (716 tests with numpy allocations)
 #   - Arch-appropriate images: no more QEMU emulation at runtime on base-pi2
 #   - amd64 builds run natively on CI runners — significantly faster
 #   - Deploy jobs start as soon as their arch group finishes (no cross-waiting)
@@ -27,9 +28,9 @@ env:
 #   - BuildKit configured with Nexus as Docker Hub mirror (LAN pulls)
 
 jobs:
-  # ── CI: Python lint & test (all 4 packages in one runner) ───
+  # ── CI: Python lint & test (client, ingest, lemons — lightweight) ──
   python:
-    name: Python (client, sdr, ingest, lemons)
+    name: Python (client, ingest, lemons)
     runs-on: ubuntu-latest
 
     steps:
@@ -39,8 +40,85 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/uv
-          key: uv-python-${{ hashFiles('client/uv.lock', 'sdr/uv.lock', 'ingest/uv.lock', 'lemons/uv.lock') }}
+          key: uv-python-${{ hashFiles('client/uv.lock', 'ingest/uv.lock', 'lemons/uv.lock') }}
           restore-keys: uv-python-
+
+      - name: Configure Nexus apt proxy
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+
+      - name: Install uv
+        run: |
+          apt-get install -y --no-install-recommends python3-pip
+          pip install --break-system-packages uv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+        timeout-minutes: 5
+
+      - name: Set up Python
+        run: uv python install 3.13
+        timeout-minutes: 5
+
+      - name: "client: install"
+        run: uv sync
+        working-directory: client
+        timeout-minutes: 5
+
+      - name: "client: lint"
+        run: uv run ruff check src/ tests/
+        working-directory: client
+
+      - name: "client: test"
+        run: uv run pytest tests/ -v --cov=vtms_client --cov-report=term-missing
+        working-directory: client
+        timeout-minutes: 5
+
+      - name: "ingest: install"
+        run: uv sync
+        working-directory: ingest
+        timeout-minutes: 5
+
+      - name: "ingest: lint"
+        run: uv run ruff check src/ tests/
+        working-directory: ingest
+
+      - name: "ingest: test"
+        run: uv run pytest tests/ -v
+        working-directory: ingest
+        timeout-minutes: 5
+
+      - name: "lemons: install"
+        run: uv sync
+        working-directory: lemons
+        timeout-minutes: 5
+
+      - name: "lemons: lint"
+        run: uv run ruff check src/ tests/
+        working-directory: lemons
+
+      - name: "lemons: test"
+        run: uv run pytest tests/ -v
+        working-directory: lemons
+        timeout-minutes: 5
+
+  # ── CI: Python SDR lint & test (isolated — 716 tests, heavy memory) ──
+  python-sdr:
+    name: Python (sdr)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache uv packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-sdr-${{ hashFiles('sdr/uv.lock') }}
+          restore-keys: uv-sdr-
 
       - name: Configure Nexus apt proxy
         run: |
@@ -62,22 +140,6 @@ jobs:
         run: uv python install 3.13
         timeout-minutes: 5
 
-      # ── client ──
-      - name: "client: install"
-        run: uv sync
-        working-directory: client
-        timeout-minutes: 5
-
-      - name: "client: lint"
-        run: uv run ruff check src/ tests/
-        working-directory: client
-
-      - name: "client: test"
-        run: uv run pytest tests/ -v --cov=vtms_client --cov-report=term-missing
-        working-directory: client
-        timeout-minutes: 5
-
-      # ── sdr ──
       - name: "sdr: install"
         run: uv sync
         working-directory: sdr
@@ -88,39 +150,9 @@ jobs:
         working-directory: sdr
 
       - name: "sdr: test"
-        run: uv run pytest tests/ -v
+        run: uv run pytest tests/ -v --timeout=120
         working-directory: sdr
-        timeout-minutes: 5
-
-      # ── ingest ──
-      - name: "ingest: install"
-        run: uv sync
-        working-directory: ingest
-        timeout-minutes: 5
-
-      - name: "ingest: lint"
-        run: uv run ruff check src/ tests/
-        working-directory: ingest
-
-      - name: "ingest: test"
-        run: uv run pytest tests/ -v
-        working-directory: ingest
-        timeout-minutes: 5
-
-      # ── lemons ──
-      - name: "lemons: install"
-        run: uv sync
-        working-directory: lemons
-        timeout-minutes: 5
-
-      - name: "lemons: lint"
-        run: uv run ruff check src/ tests/
-        working-directory: lemons
-
-      - name: "lemons: test"
-        run: uv run pytest tests/ -v
-        working-directory: lemons
-        timeout-minutes: 5
+        timeout-minutes: 10
 
   # ── CI: Node lint, type-check & test (server + web) ─────────
   node:
@@ -136,7 +168,7 @@ jobs:
       - name: Cache pnpm store
         uses: actions/cache@v4
         with:
-          path: ~/.local/share/pnpm/store
+          path: /root/.local/share/pnpm/store
           key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-
 
@@ -163,7 +195,7 @@ jobs:
     name: "Build: ${{ matrix.image }} (amd64)"
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    needs: [python, node]
+    needs: [python, python-sdr, node]
     timeout-minutes: 30
 
     strategy:
@@ -241,7 +273,7 @@ jobs:
     name: "Build: ${{ matrix.image }} (arm64)"
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    needs: [python, node]
+    needs: [python, python-sdr, node]
     timeout-minutes: 45
 
     strategy:
