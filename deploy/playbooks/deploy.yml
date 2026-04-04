@@ -8,6 +8,14 @@
   become: yes
   strategy: free
   tasks:
+    - name: Ensure compose directory exists
+      ansible.builtin.file:
+        path: "{{ compose_dir }}"
+        state: directory
+        owner: car
+        group: car
+        mode: "0755"
+
     - name: Deploy car-pi docker-compose file
       ansible.builtin.template:
         src: ../roles/car_pi/templates/docker-compose.yml.j2
@@ -52,6 +60,14 @@
   become: yes
   strategy: free
   tasks:
+    - name: Ensure compose directory exists
+      ansible.builtin.file:
+        path: "{{ compose_dir }}"
+        state: directory
+        owner: car
+        group: car
+        mode: "0755"
+
     - name: Deploy base-pi docker-compose file
       ansible.builtin.template:
         src: ../roles/base_pi/templates/docker-compose.yml.j2
