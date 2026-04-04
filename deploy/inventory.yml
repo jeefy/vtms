@@ -9,4 +9,4 @@ all:
       hosts:
         base-pi:
           # Set to actual Tailscale IP or MagicDNS hostname after first setup
-          ansible_host: base-pi.taildc7e6.ts.net
+          ansible_host: base-pi2.taildc7e6.ts.net

@@ -107,13 +107,13 @@ image-client-push: image-client
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms:latest docker://$(REGISTRY)/vtms:latest
 
 image-sdr:
-	docker buildx build --network=host --platform linux/arm64 -t $(REGISTRY)/vtms-sdr:latest --load sdr/
+	docker buildx build --network=host --platform linux/amd64 -t $(REGISTRY)/vtms-sdr:latest --load sdr/
 
 image-sdr-push: image-sdr
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-sdr:latest docker://$(REGISTRY)/vtms-sdr:latest
 
 image-web:
-	docker buildx build --network=host --platform linux/arm64 -f Dockerfile.web -t $(REGISTRY)/vtms-web:latest --load .
+	docker buildx build --network=host --platform linux/amd64 -f Dockerfile.web -t $(REGISTRY)/vtms-web:latest --load .
 
 image-web-push: image-web
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-web:latest docker://$(REGISTRY)/vtms-web:latest
@@ -147,8 +147,8 @@ lint: client-lint sdr-lint ingest-lint lemons-lint
 
 # ── ESP32 MicroPython Devices ──────────────────────────
 .PHONY: esp32-test flash-micropython monitor-esp32
-.PHONY: flash-analog-sensors flash-thermoprobe flash-temp-sensor flash-led-controller
-.PHONY: flash-fresh-analog-sensors flash-fresh-thermoprobe flash-fresh-temp-sensor flash-fresh-led-controller
+.PHONY: flash-analog-sensors flash-thermoprobe flash-temp-sensor flash-led-controller flash-fuel-gauge
+.PHONY: flash-fresh-analog-sensors flash-fresh-thermoprobe flash-fresh-temp-sensor flash-fresh-led-controller flash-fresh-fuel-gauge
 
 MICROPYTHON_VERSION ?= v1.25.0
 MICROPYTHON_DATE   ?= 20250415
@@ -176,6 +176,7 @@ esp32-test:
 	cd arduino/thermoprobe && python -m pytest tests/ -v
 	cd arduino/temp_sensor && python -m pytest tests/ -v
 	cd arduino/led_controller && python -m pytest tests/ -v
+	cd arduino/fuel_gauge && python -m pytest tests/ -v
 
 # ── Firmware download & initial flash ─────────────────
 $(MICROPYTHON_FW):
@@ -245,11 +246,21 @@ flash-led-controller: generate-secrets
 	    arduino/led_controller/main.py .flash-stage/
 	$(call flash-staged)
 
+flash-fuel-gauge: generate-secrets
+	$(call stage-common)
+	@cp arduino/common/adc_utils.py .flash-stage/
+	@cp arduino/fuel_gauge/config.py arduino/fuel_gauge/fuel_sender.py \
+	    arduino/fuel_gauge/display.py arduino/fuel_gauge/main.py .flash-stage/
+	$(call flash-staged)
+
 # ── From-scratch targets (blank chip → running device) ─
 flash-fresh-analog-sensors: flash-micropython flash-analog-sensors
 flash-fresh-thermoprobe:    flash-micropython flash-thermoprobe
 flash-fresh-temp-sensor:    flash-micropython flash-temp-sensor
 flash-fresh-led-controller: flash-micropython flash-led-controller
+flash-fresh-fuel-gauge:     flash-micropython
+	$(MPREMOTE) mip install ssd1306
+	$(MAKE) flash-fuel-gauge
 
 monitor-esp32:
 	$(MPREMOTE) repl

@@ -49,7 +49,7 @@ Monorepo for a 24 Hours of Lemons race car telemetry stack: OBD-II + GPS + analo
 | `server/` | TypeScript/Node | Express API for dashboard config + GoPro proxy/stream relay |
 | `web/` | TypeScript/React | Live telemetry dashboard (gauges, map, GoPro feed, settings) |
 | `sdr/` | Python | RTL-SDR radio recorder, scanner, and transcriber |
-| `arduino/` | MicroPython/C++ | ESP32 sensor firmware (analog sensors, thermoprobe, temp sensor, LED controller, CAN gauge) |
+| `arduino/` | MicroPython/C++ | ESP32 sensor firmware (analog sensors, thermoprobe, temp sensor, LED controller, fuel gauge, CAN gauge) |
 | `ota/` | Python | HTTP OTA server for ESP32 firmware + MQTT hash announcements |
 | `deploy/` | Ansible/YAML | Ansible playbooks + Docker Compose for two-Pi deployment |
 
@@ -103,6 +103,7 @@ make flash-analog-sensors
 make flash-thermoprobe
 make flash-temp-sensor
 make flash-led-controller
+make flash-fuel-gauge
 make monitor-esp32        # open REPL
 ```
 
@@ -110,7 +111,7 @@ Run `make flash-micropython` to see instructions for initial MicroPython firmwar
 
 ## Docker Images
 
-All images build for `linux/arm64` (Raspberry Pi). Override the registry with `REGISTRY=...`:
+Images target the architecture of their deployment host. car-pi images (`vtms`, `vtms-ota`) build for `linux/arm64`; base-pi2 images (`vtms-web`, `vtms-sdr`) build for `linux/amd64`. Override the registry with `REGISTRY=...`:
 
 ```sh
 make image-client     # client/Dockerfile
@@ -136,7 +137,7 @@ See [`deploy/`](deploy/) for inventory, playbooks, and role details.
 - [server/](server/README.md)
 - [web/](web/README.md)
 - [sdr/](sdr/README.md)
-- [arduino/](arduino/README.md) -- [analog_sensors](arduino/analog_sensors/README.md), [canbus_gauge](arduino/canbus_gauge/README.md)
+- [arduino/](arduino/README.md) -- [analog_sensors](arduino/analog_sensors/README.md), [canbus_gauge](arduino/canbus_gauge/README.md), [fuel_gauge](arduino/fuel_gauge/README.md)
 - [ota/](ota/README.md)
 - [deploy/](deploy/README.md)
 - [client/tests/](client/tests/README.md)

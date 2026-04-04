@@ -9,19 +9,22 @@ on:
 env:
   REGISTRY: 192.168.50.46:5000
 
-# Optimized pipeline: 5 jobs instead of 11.
+# Optimized pipeline: 6 jobs (CI ×2, Build ×2, Deploy ×2).
 #
 # CI:     python (client + sdr + ingest + lemons)  |  node (server + web)
-# Build:  build (matrix: vtms, vtms-sdr, vtms-web, vtms-ota) — with registry layer cache
-# Deploy: deploy-car-pi  |  deploy-base-pi  (parallel)
+# Build:  build-amd64 (vtms-web, vtms-sdr)         |  build-arm64 (vtms, vtms-ota)
+# Deploy: deploy-base-pi (needs build-amd64 only)  |  deploy-car-pi (needs build-arm64 only)
 #
-# Key improvements over the original:
-#   - One Python setup instead of four (saves ~6-8 min of duplicated apt/uv/python installs)
-#   - Docker buildx registry-based layer caching (saves full rebuilds on unchanged layers)
-#   - BuildKit configured with Nexus as Docker Hub mirror (base image pulls stay on LAN)
-#   - Matrix strategy for builds eliminates ~80 lines of duplicated Docker/QEMU setup
-#   - Parallel deploy jobs for car-pi and base-pi
-#   - build-ota correctly depends on python CI (was incorrectly gated on node)
+# Architecture mapping:
+#   - base-pi2 is x86_64 → vtms-web + vtms-sdr build for linux/amd64 (native, no QEMU)
+#   - car-pi is ARM64    → vtms + vtms-ota build for linux/arm64 (QEMU emulation)
+#
+# Key improvements:
+#   - Arch-appropriate images: no more QEMU emulation at runtime on base-pi2
+#   - amd64 builds run natively on CI runners — significantly faster
+#   - Deploy jobs start as soon as their arch group finishes (no cross-waiting)
+#   - Inline cache for insecure HTTP registry compatibility
+#   - BuildKit configured with Nexus as Docker Hub mirror (LAN pulls)
 
 jobs:
   # ── CI: Python lint & test (all 4 packages in one runner) ───
@@ -155,9 +158,87 @@ jobs:
       - name: Web build
         run: pnpm --filter web build
 
-  # ── Image builds (push to main only, matrix over 4 images) ──
-  build:
-    name: "Build: ${{ matrix.image }}"
+  # ── Image builds: amd64 (base-pi2: vtms-web + vtms-sdr) ───
+  build-amd64:
+    name: "Build: ${{ matrix.image }} (amd64)"
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    needs: [python, node]
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: vtms-web
+            context: .
+            dockerfile: Dockerfile.web
+          - image: vtms-sdr
+            context: sdr/
+            dockerfile: sdr/Dockerfile
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Docker CLI + buildx
+        run: |
+          echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm main" > /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-security-proxy/ bookworm-security main" >> /etc/apt/sources.list.d/nexus.list
+          echo "deb https://nexus.grizzlygeek.net/repository/apt-debian-proxy/ bookworm-updates main" >> /etc/apt/sources.list.d/nexus.list
+          rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin
+        timeout-minutes: 10
+
+      # No QEMU needed — amd64 builds run natively on x86_64 CI runners
+
+      - name: Write BuildKit config
+        run: |
+          mkdir -p /tmp/buildkit
+          cat > /tmp/buildkit/buildkitd.toml <<'TOML'
+          [registry."192.168.50.46:5000"]
+            http = true
+            insecure = true
+
+          [registry."docker.io"]
+            mirrors = ["nexus.grizzlygeek.net"]
+
+          [registry."nexus.grizzlygeek.net"]
+            http = false
+          TOML
+
+      - name: Create buildx builder
+        run: |
+          docker buildx create \
+            --name amd64-builder \
+            --driver docker-container \
+            --driver-opt network=host \
+            --config /tmp/buildkit/buildkitd.toml \
+            --use
+          docker buildx inspect --bootstrap
+
+      - name: Build & push
+        run: |
+          docker buildx build \
+            --platform linux/amd64 \
+            --network=host \
+            -f ${{ matrix.dockerfile }} \
+            -t ${{ env.REGISTRY }}/${{ matrix.image }}:latest \
+            --cache-from type=registry,ref=${{ env.REGISTRY }}/${{ matrix.image }}:latest \
+            --cache-to type=inline \
+            --output type=image,push=true,registry.insecure=true \
+            ${{ matrix.context }}
+
+  # ── Image builds: arm64 (car-pi: vtms + vtms-ota) ────────
+  build-arm64:
+    name: "Build: ${{ matrix.image }} (arm64)"
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     needs: [python, node]
@@ -170,12 +251,6 @@ jobs:
           - image: vtms
             context: client/
             dockerfile: client/Dockerfile
-          - image: vtms-sdr
-            context: sdr/
-            dockerfile: sdr/Dockerfile
-          - image: vtms-web
-            context: .
-            dockerfile: Dockerfile.web
           - image: vtms-ota
             context: .
             dockerfile: Dockerfile.ota
@@ -205,9 +280,6 @@ jobs:
 
       - name: Write BuildKit config
         run: |
-          # Allow pushing to our insecure (HTTP) local registry and
-          # use Nexus as a pull-through mirror for Docker Hub so base
-          # image fetches stay on the LAN.
           mkdir -p /tmp/buildkit
           cat > /tmp/buildkit/buildkitd.toml <<'TOML'
           [registry."192.168.50.46:5000"]
@@ -248,7 +320,7 @@ jobs:
     name: "Deploy: car-pi"
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    needs: [build]
+    needs: [build-arm64]
 
     steps:
       - uses: actions/checkout@v4
@@ -296,7 +368,7 @@ jobs:
     name: "Deploy: base-pi"
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    needs: [build]
+    needs: [build-amd64]
 
     steps:
       - uses: actions/checkout@v4
