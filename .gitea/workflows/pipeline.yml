@@ -159,7 +159,7 @@ jobs:
   build:
     name: "Build: ${{ matrix.image }}"
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/main'
     needs: [python, node]
     timeout-minutes: 45
 
@@ -247,7 +247,7 @@ jobs:
   deploy-car-pi:
     name: "Deploy: car-pi"
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/main'
     needs: [build]
 
     steps:
@@ -295,7 +295,7 @@ jobs:
   deploy-base-pi:
     name: "Deploy: base-pi"
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/main'
     needs: [build]
 
     steps:
