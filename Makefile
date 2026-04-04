@@ -98,7 +98,7 @@ server-test:
 	pnpm --filter vtms-server test
 
 # ── Docker images ──────────────────────────────────────
-.PHONY: image-client image-sdr image-web image-client-push image-sdr-push image-web-push image-gopro-ble image-gopro-ble-push
+.PHONY: image-client image-sdr image-web image-ingest image-client-push image-sdr-push image-web-push image-ingest-push
 
 image-client:
 	docker buildx build --network=host --platform linux/arm64 -t $(REGISTRY)/vtms:latest --load client/
@@ -124,13 +124,13 @@ image-ota:
 image-ota-push: image-ota
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-ota:latest docker://$(REGISTRY)/vtms-ota:latest
 
-image-gopro-ble:
-	docker buildx build --network=host --platform linux/arm64 -t $(REGISTRY)/vtms-gopro-ble:latest --load gopro-ble/
+image-ingest:
+	docker buildx build --network=host --platform linux/amd64 -t $(REGISTRY)/vtms-ingest:latest --load ingest/
 
-image-gopro-ble-push: image-gopro-ble
-	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-gopro-ble:latest docker://$(REGISTRY)/vtms-gopro-ble:latest
+image-ingest-push: image-ingest
+	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-ingest:latest docker://$(REGISTRY)/vtms-ingest:latest
 
-deploy-push: image-client-push image-sdr-push image-web-push image-ota-push image-gopro-ble-push
+deploy-push: image-client-push image-sdr-push image-web-push image-ota-push image-ingest-push
 	@echo "All images pushed to $(REGISTRY)"
 
 # ── CI helpers ─────────────────────────────────────────

@@ -11,31 +11,47 @@
       - gnupg
       - apt-transport-https
       - ca-certificates
+      - iputils-arping
     state: present
 
 # ── Docker ──────────────────────────────────────────────
-- name: Check if Docker is installed
-  ansible.builtin.command: docker --version
-  register: docker_check
-  ignore_errors: yes
-  changed_when: false
+- name: Ensure apt keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
 
-- name: Install Docker via get.docker.com
-  ansible.builtin.shell: curl -sSL https://get.docker.com | sh
-  args:
-    creates: /usr/bin/docker
-  when: docker_check.rc != 0
+- name: Add Docker GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Add Docker APT repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') | replace('aarch64', 'arm64') }}
+      signed-by=/etc/apt/keyrings/docker.asc]
+      https://download.docker.com/linux/{{ ansible_distribution | lower }}
+      {{ ansible_distribution_release }} stable
+    filename: docker
+    state: present
+
+- name: Install Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+    update_cache: yes
 
 - name: Add car user to docker group
   ansible.builtin.user:
     name: car
     groups: docker
     append: yes
-
-- name: Install Docker Compose plugin
-  ansible.builtin.apt:
-    name: docker-compose-plugin
-    state: present
 
 - name: Configure Docker daemon (insecure registry)
   ansible.builtin.template:
@@ -56,17 +72,26 @@
   ansible.builtin.meta: flush_handlers
 
 # ── Tailscale ───────────────────────────────────────────
-- name: Check if Tailscale is installed
-  ansible.builtin.command: tailscale --version
-  register: tailscale_check
-  ignore_errors: yes
-  changed_when: false
+- name: Add Tailscale GPG key
+  ansible.builtin.get_url:
+    url: https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}.noarmor.gpg
+    dest: /etc/apt/keyrings/tailscale.gpg
+    mode: "0644"
+
+- name: Add Tailscale APT repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by=/etc/apt/keyrings/tailscale.gpg]
+      https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}
+      {{ ansible_distribution_release }} main
+    filename: tailscale
+    state: present
 
 - name: Install Tailscale
-  ansible.builtin.shell: curl -fsSL https://tailscale.com/install.sh | sh
-  args:
-    creates: /usr/bin/tailscale
-  when: tailscale_check.rc != 0
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: yes
 
 - name: Check Tailscale connection status
   ansible.builtin.command: tailscale status --self --json
@@ -91,6 +116,7 @@
     --accept-routes
     --exit-node={{ tailscale_exit_node }}
     --exit-node-allow-lan-access=true
+  changed_when: false
 
 # ── Static route for registry subnet ──────────────────
 # When on the same LAN as the registry and using a Tailscale exit node,

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vtms-ingest
+  namespace: vtms
+  labels:
+    app.kubernetes.io/name: ingest
+    app.kubernetes.io/instance: vtms-ingest
+    app.kubernetes.io/part-of: vtms
+data:
+  MQTT_SERVER: "192.168.50.24"
+  MQTT_PORT: "1883"
+  POSTGRES_HOST: "vtms-postgres.vtms.svc.cluster.local"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DATABASE: "vtms"
+  POSTGRES_USER: "vtms"
+  BATCH_SIZE: "50"
+  FLUSH_INTERVAL: "2.0"
+  LOG_LEVEL: "INFO"
+  FUEL_MQTT_TOPIC: "lemons/fuel/fuel_level"

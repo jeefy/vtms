@@ -1,6 +1,6 @@
 # deploy/
 
-Ansible-driven provisioning for the VTMS field deployment. This directory contains everything needed to set up two Raspberry Pis from scratch: a **car-pi** that rides in the vehicle and a **base-pi** that stays at the operations post. Both Pis get Docker, Tailscale, and Cockpit via a shared common role, then receive their specific workloads via Docker Compose.
+Ansible-driven provisioning for the VTMS field deployment. This directory contains everything needed to set up two Raspberry Pis from scratch: a **car-pi** that rides in the vehicle and a **base-pi** that stays at the operations post. Both Pis get Docker and Tailscale via a shared common role, then receive their specific workloads via Docker Compose.
 
 ## Architecture
 
@@ -59,11 +59,10 @@ ANSIBLE_CONFIG=deploy/ansible.cfg ansible-playbook deploy/playbooks/site.yml
 
 Applied to both Pis. Installs baseline infrastructure:
 
-- apt packages: `curl`, `gnupg`, `apt-transport-https`, `ca-certificates`, `cockpit`
-- Enables Cockpit (web admin on port 9090)
-- Installs Docker via `get.docker.com`, adds `car` to the docker group, installs the Compose plugin
+- apt packages: `curl`, `gnupg`, `apt-transport-https`, `ca-certificates`, `iputils-arping`
+- Installs Docker via the official APT repository, adds `car` to the docker group, installs the Compose plugin
 - Configures Docker to trust the insecure registry at `192.168.50.46:5000`
-- Installs Tailscale, authenticates with the provided auth key, and configures Archives (`100.90.165.127`) as the exit node via `tailscale set`
+- Installs Tailscale via the official APT repository, authenticates with the provided auth key, and configures Archives (`100.90.165.127`) as the exit node via `tailscale set`
 - Creates `/opt/vtms` as the compose project directory
 
 ### car_pi
@@ -169,7 +168,7 @@ deploy/
 │   └── base-pi.yml                   # Base-pi only
 ├── roles/
 │   ├── common/
-│   │   ├── tasks/main.yml            # Docker, Tailscale, Cockpit, apt baseline
+│   │   ├── tasks/main.yml            # Docker, Tailscale, apt baseline
 │   │   ├── handlers/main.yml         # Restart Docker handler
 │   │   └── templates/daemon.json.j2  # Docker daemon config (insecure registry)
 │   ├── car_pi/

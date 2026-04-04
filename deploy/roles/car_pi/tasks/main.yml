@@ -97,7 +97,7 @@
   changed_when: false
 
 - name: Start car-pi services
-  ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
+  ansible.builtin.command: docker compose up -d --remove-orphans
   args:
     chdir: "{{ compose_dir }}"
   changed_when: false

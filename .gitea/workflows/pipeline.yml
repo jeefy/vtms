@@ -9,11 +9,11 @@ on:
 env:
   REGISTRY: 192.168.50.46:5000
 
-# Optimized pipeline: 7 jobs (CI ×3, Build ×2, Deploy ×2).
+# Optimized pipeline: 8 jobs (CI ×3, Build ×2, Deploy ×3).
 #
 # CI:     python (client + ingest + lemons) | python-sdr (sdr only) | node (server + web)
-# Build:  build-amd64 (vtms-web, vtms-sdr)  |  build-arm64 (vtms, vtms-ota)
-# Deploy: deploy-base-pi (needs build-amd64) |  deploy-car-pi (needs build-arm64)
+# Build:  build-amd64 (vtms-web, vtms-sdr, vtms-ingest)  |  build-arm64 (vtms, vtms-ota)
+# Deploy: deploy-base-pi (needs build-amd64) |  deploy-car-pi (needs build-arm64) | deploy-k8s (needs build-amd64)
 #
 # Architecture mapping:
 #   - base-pi2 is x86_64 → vtms-web + vtms-sdr build for linux/amd64 (native, no QEMU)
@@ -208,6 +208,9 @@ jobs:
           - image: vtms-sdr
             context: sdr/
             dockerfile: sdr/Dockerfile
+          - image: vtms-ingest
+            context: ingest/
+            dockerfile: ingest/Dockerfile
 
     steps:
       - uses: actions/checkout@v4
@@ -443,3 +446,24 @@ jobs:
         working-directory: deploy
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+
+  # ── Deploy: K8s (vtms-ingest → archives cluster) ────────────
+  deploy-k8s:
+    name: "Deploy: K8s (ingest)"
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    needs: [build-amd64]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG }}" > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Restart vtms-ingest to pull new image
+        run: |
+          kubectl rollout restart deployment/vtms-ingest -n vtms
+          kubectl rollout status deployment/vtms-ingest -n vtms --timeout=120s

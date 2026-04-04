@@ -1,11 +1,8 @@
 ---
 hotspot_ssid: "{{ lookup('env', 'HOTSPOT_SSID') | default('vtms', true) }}"
-hotspot_password: "{{ lookup('env', 'HOTSPOT_PASSWORD') }}"
+hotspot_password: "{{ lookup('env', 'HOTSPOT_PASSWORD') | mandatory }}"
 hotspot_band: "bg"
 hotspot_channel: 6
 # NetworkManager hotspot subnet (default 10.42.0.0/24)
 hotspot_subnet: "10.42.0.0/24"
-# GoPro BLE: serial suffix for SDK name regex (used as fallback)
-gopro_target: "1410"
-# GoPro BLE: exact MAC of the Open GoPro 0xFEA6 endpoint
-gopro_address: "EE:50:B5:74:DF:29"
+
