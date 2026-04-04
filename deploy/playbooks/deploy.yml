@@ -29,6 +29,15 @@
         state: restarted
       when: docker_daemon_cfg.changed
 
+    - name: Wait for Docker daemon readiness
+      ansible.builtin.command: docker info
+      register: docker_ready
+      retries: 5
+      delay: 3
+      until: docker_ready.rc == 0
+      changed_when: false
+      when: docker_daemon_cfg.changed
+
     - name: Deploy car-pi docker-compose file
       ansible.builtin.template:
         src: ../roles/car_pi/templates/docker-compose.yml.j2
@@ -38,16 +47,20 @@
         mode: "0644"
 
     - name: Pull latest images
-      ansible.builtin.command: docker compose pull
+      ansible.builtin.command: docker compose pull --quiet
       args:
         chdir: "{{ compose_dir }}"
       changed_when: false
+      timeout: 300
 
     - name: Restart services
       ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
       args:
         chdir: "{{ compose_dir }}"
+      environment:
+        COMPOSE_PROGRESS: plain
       changed_when: false
+      timeout: 120
 
     - name: Verify all containers are running
       ansible.builtin.shell: |
@@ -94,6 +107,15 @@
         state: restarted
       when: docker_daemon_cfg.changed
 
+    - name: Wait for Docker daemon readiness
+      ansible.builtin.command: docker info
+      register: docker_ready
+      retries: 5
+      delay: 3
+      until: docker_ready.rc == 0
+      changed_when: false
+      when: docker_daemon_cfg.changed
+
     - name: Deploy base-pi docker-compose file
       ansible.builtin.template:
         src: ../roles/base_pi/templates/docker-compose.yml.j2
@@ -103,16 +125,20 @@
         mode: "0644"
 
     - name: Pull latest images
-      ansible.builtin.command: docker compose pull
+      ansible.builtin.command: docker compose pull --quiet
       args:
         chdir: "{{ compose_dir }}"
       changed_when: false
+      timeout: 300
 
     - name: Restart services
       ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
       args:
         chdir: "{{ compose_dir }}"
+      environment:
+        COMPOSE_PROGRESS: plain
       changed_when: false
+      timeout: 120
 
     - name: Verify all containers are running
       ansible.builtin.shell: |
