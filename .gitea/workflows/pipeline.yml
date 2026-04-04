@@ -238,8 +238,8 @@ jobs:
             --network=host \
             -f ${{ matrix.dockerfile }} \
             -t ${{ env.REGISTRY }}/${{ matrix.image }}:latest \
-            --cache-from type=registry,ref=${{ env.REGISTRY }}/cache/${{ matrix.image }}:buildcache \
-            --cache-to   type=registry,ref=${{ env.REGISTRY }}/cache/${{ matrix.image }}:buildcache,mode=max \
+            --cache-from type=registry,ref=${{ env.REGISTRY }}/${{ matrix.image }}:latest \
+            --cache-to type=inline \
             --output type=image,push=true,registry.insecure=true \
             ${{ matrix.context }}
 
