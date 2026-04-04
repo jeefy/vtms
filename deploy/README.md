@@ -151,12 +151,46 @@ The Gitea Actions workflow (`.gitea/workflows/deploy.yml`) builds, pushes, and d
 | `vtms_sdr_args` | `record --freq 462.5625` | Default SDR recording arguments |
 | `kiosk_url` | `http://localhost:3001` | URL opened by Chromium kiosk |
 
+## Kubernetes (vtms-ingest)
+
+The `vtms-ingest` service runs on the `archives` K8s cluster in the `vtms` namespace, managed by ArgoCD.
+
+### How it works
+
+- **ArgoCD Application** `vtms-ingest` watches `deploy/k8s/` in this repo (main branch)
+- Manifest changes in `deploy/k8s/` are auto-synced by ArgoCD
+- CI pushes new images then runs `kubectl rollout restart` to pick up `:latest`
+- The Deployment references the `vtms-postgres` Secret for database credentials (no duplicate secrets)
+
+### Bootstrap (one-time)
+
+The ArgoCD Application and repo credentials were applied directly to the cluster. To recreate:
+
+```sh
+kubectl apply -f deploy/argocd/vtms-ingest.yml
+```
+
+### Manifests
+
+| File | Resource | Purpose |
+|------|----------|---------|
+| `deploy/k8s/ingest-deployment.yml` | Deployment | vtms-ingest pod (1 replica, Recreate strategy) |
+| `deploy/k8s/ingest-configmap.yml` | ConfigMap | MQTT broker, Postgres host, batch settings |
+| `deploy/argocd/vtms-ingest.yml` | Application | ArgoCD Application CR (for reference/recreation) |
+
+The Postgres password comes from the existing `vtms-postgres` Secret (managed by the homelab gitops repo).
+
 ## Directory Structure
 
 ```
 deploy/
 ├── ansible.cfg                       # Ansible config (inventory, remote user, roles path)
 ├── inventory.yml                     # Host inventory: car_pi and base_pi groups
+├── argocd/
+│   └── vtms-ingest.yml               # ArgoCD Application CR (bootstrap reference)
+├── k8s/
+│   ├── ingest-deployment.yml         # K8s Deployment for vtms-ingest
+│   └── ingest-configmap.yml          # ConfigMap (MQTT, Postgres, batch config)
 ├── group_vars/
 │   └── all.yml                       # Variables shared across all hosts
 ├── host_vars/
