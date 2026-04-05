@@ -1,5 +1,5 @@
 import { Router, type Router as RouterType } from "express";
-import { readdir, stat } from "fs/promises";
+import { readdir, stat, unlink } from "fs/promises";
 import { join, extname, basename } from "path";
 
 const RECORDINGS_DIR = process.env.SDR_RECORDINGS_DIR ?? "/app/recordings";
@@ -57,4 +57,32 @@ recordingsRouter.get("/:filename", (req, res) => {
   res.sendFile(filePath, {
     headers: { "Content-Type": "audio/wav" },
   });
+});
+
+// DELETE /:filename — delete a WAV recording
+recordingsRouter.delete("/:filename", async (req, res) => {
+  const filename = basename(req.params.filename);
+
+  if (extname(filename).toLowerCase() !== ".wav") {
+    res.status(400).json({ error: "Only .wav files can be deleted" });
+    return;
+  }
+
+  if (filename.includes("..") || filename.includes("/")) {
+    res.status(400).json({ error: "Invalid filename" });
+    return;
+  }
+
+  try {
+    await unlink(join(RECORDINGS_DIR, filename));
+    res.json({ deleted: filename });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") {
+      res.status(404).json({ error: "File not found" });
+    } else {
+      console.error("[recordings-api] Failed to delete recording:", err);
+      res.status(500).json({ error: "Failed to delete" });
+    }
+  }
 });

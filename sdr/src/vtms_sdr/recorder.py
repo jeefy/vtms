@@ -271,13 +271,14 @@ class AudioRecorder:
                 if self._squelch_callback is not None:
                     self._squelch_callback(is_above, float(iq_power))
 
-                if is_above and not self._paused.is_set():
+                if not self._paused.is_set():
+                    block = audio_block.copy() if is_above else np.zeros_like(audio_block)
                     try:
-                        write_queue.put_nowait(audio_block.copy())
+                        write_queue.put_nowait(block)
                     except queue.Full:
                         logger.warning("WAV write queue full; dropping audio block")
                     self._samples_written += len(audio_block)
-                    if self._audio_monitor is not None:
+                    if is_above and self._audio_monitor is not None:
                         self._audio_monitor.feed(audio_block)
 
                 # Print progress

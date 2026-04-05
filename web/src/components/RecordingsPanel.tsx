@@ -32,6 +32,20 @@ export function RecordingsPanel({ serverUrl }: RecordingsPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
+  const handleDelete = useCallback(async (name: string) => {
+    try {
+      const res = await fetch(
+        `${serverUrl}/api/recordings/${encodeURIComponent(name)}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setRecordings((prev) => prev.filter((r) => r.name !== name));
+      if (selected === name) setSelected(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    }
+  }, [serverUrl, selected]);
+
   const fetchRecordings = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -95,6 +109,16 @@ export function RecordingsPanel({ serverUrl }: RecordingsPanelProps) {
             <span className="recordings-panel__meta">
               {formatSize(rec.size)} · {formatDate(rec.modified)}
             </span>
+            <button
+              className="recordings-panel__delete-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDelete(rec.name);
+              }}
+              title="Delete recording"
+            >
+              ✕
+            </button>
           </li>
         ))}
       </ul>

@@ -875,6 +875,32 @@
   font-family: monospace;
 }
 
+.recordings-panel__delete-btn {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.recordings-panel__item:hover .recordings-panel__delete-btn {
+  opacity: 1;
+}
+
+.recordings-panel__delete-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: var(--red);
+}
+
 
 /* ── Lap Timer Panel ─────────────────────────────────────── */
 .lap-timer__panel {

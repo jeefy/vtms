@@ -104,12 +104,17 @@ class TestAudioRecorderWav:
 
 class TestAudioRecorderSquelch:
     def test_squelch_blocks_silence(self, tmp_path):
-        """Silent audio should not be written when squelch is active."""
+        """Below-squelch audio should be written as silence (zeros)."""
+        import soundfile as sf
+
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20)
         stats = recorder.record(make_silent_generator())
 
-        assert stats["samples_written"] == 0
+        # All blocks written (silence-fill), but content should be zeros
+        assert stats["samples_written"] > 0
+        data, _sr = sf.read(str(output))
+        assert float(np.max(np.abs(data))) == 0.0
 
     def test_squelch_passes_loud_signal(self, tmp_path):
         """Loud audio should pass through squelch."""
@@ -128,14 +133,18 @@ class TestAudioRecorderSquelch:
         assert stats["samples_written"] == 3 * 4800
 
     def test_squelch_mixed_signal(self, tmp_path):
-        """Only loud blocks should be recorded with squelch active."""
+        """Mixed signal: loud blocks have audio, quiet blocks are silence-filled."""
+        import soundfile as sf
+
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20, squelch_hold_s=0)
         stats = recorder.record(make_mixed_generator(loud_blocks=3, quiet_blocks=3))
 
-        # Should have recorded roughly 3 blocks worth
-        expected_samples = 3 * 4800
-        assert stats["samples_written"] == expected_samples
+        # All 6 blocks written (silence-fill for quiet blocks)
+        assert stats["samples_written"] == 6 * 4800
+        data, _sr = sf.read(str(output))
+        # File should contain both non-zero audio and zero (silence) regions
+        assert float(np.max(np.abs(data))) > 0.0
 
 
 class TestAudioRecorderValidation:
@@ -382,8 +391,8 @@ class TestAudioRecorderDCSSquelch:
                 yield (iq_power, audio, audio)  # pre_hp = same as audio for test
 
         stats = recorder.record(gen_with_pre_hp())
-        # Nothing should be recorded because DCS never matched
-        assert stats["samples_written"] == 0
+        # All blocks written as silence because DCS never matched
+        assert stats["samples_written"] == 3 * 4800
 
     def test_records_when_dcs_matches(self, tmp_path):
         """When DCS decoder matches, audio should be recorded."""

@@ -278,6 +278,7 @@ class FMDemodulator(Demodulator):
 
         # --- AGC state ---
         self._agc_gain = 3.0  # Initial gain (same as old fixed gain)
+        self._prev_agc_gain = 3.0  # Previous block's gain for ramp interpolation
 
         # --- Block-boundary glitch repair ---
         # RTL-SDR drops samples between synchronous reads, causing IQ
@@ -562,14 +563,20 @@ class FMDemodulator(Demodulator):
 
         Uses a slow envelope follower to track signal level and adjust
         gain to maintain a consistent output level. Includes a noise
-        gate to prevent amplifying silence.
+        gate to prevent amplifying silence. Gain is ramped linearly
+        across each block to prevent step-change clicks at boundaries.
         """
         rms = float(np.sqrt(np.mean(audio**2)))
+        prev_gain = self._prev_agc_gain
 
         if rms < self._AGC_NOISE_GATE_RMS:
             # Below noise gate — apply current gain but don't increase it.
             # This prevents pumping up noise during silence.
-            return audio * self._agc_gain
+            self._prev_agc_gain = self._agc_gain
+            if abs(prev_gain - self._agc_gain) < 1e-6:
+                return audio * self._agc_gain
+            ramp = np.linspace(prev_gain, self._agc_gain, len(audio), dtype=np.float64)
+            return audio * ramp
 
         # Compute desired gain to reach target RMS
         desired_gain = self._AGC_TARGET_RMS / (rms + 1e-10)
@@ -589,7 +596,12 @@ class FMDemodulator(Demodulator):
             np.clip(self._agc_gain, self._AGC_MIN_GAIN, self._AGC_MAX_GAIN)
         )
 
-        return audio * self._agc_gain
+        # Ramp gain from previous block's value to eliminate boundary clicks
+        self._prev_agc_gain = self._agc_gain
+        if abs(prev_gain - self._agc_gain) < 1e-6:
+            return audio * self._agc_gain
+        ramp = np.linspace(prev_gain, self._agc_gain, len(audio), dtype=np.float64)
+        return audio * ramp
 
     def _multi_decimate_complex(self, signal: np.ndarray, factor: int) -> np.ndarray:
         """Decimate complex IQ signal in stages (I and Q independently)."""
@@ -678,6 +690,7 @@ class WBFMDemodulator(Demodulator):
 
         # --- AGC state ---
         self._agc_gain = 3.0
+        self._prev_agc_gain = 3.0
 
         self.pre_hp_audio: np.ndarray | None = None
         self._prev_sample = np.complex64(0)
@@ -753,9 +766,14 @@ class WBFMDemodulator(Demodulator):
 
     def _apply_agc(self, audio: np.ndarray) -> np.ndarray:
         rms = float(np.sqrt(np.mean(audio**2)))
+        prev_gain = self._prev_agc_gain
 
         if rms < self._AGC_NOISE_GATE_RMS:
-            return audio * self._agc_gain
+            self._prev_agc_gain = self._agc_gain
+            if abs(prev_gain - self._agc_gain) < 1e-6:
+                return audio * self._agc_gain
+            ramp = np.linspace(prev_gain, self._agc_gain, len(audio), dtype=np.float64)
+            return audio * ramp
 
         desired_gain = self._AGC_TARGET_RMS / (rms + 1e-10)
         desired_gain = np.clip(desired_gain, self._AGC_MIN_GAIN, self._AGC_MAX_GAIN)
@@ -771,7 +789,11 @@ class WBFMDemodulator(Demodulator):
             np.clip(self._agc_gain, self._AGC_MIN_GAIN, self._AGC_MAX_GAIN)
         )
 
-        return audio * self._agc_gain
+        self._prev_agc_gain = self._agc_gain
+        if abs(prev_gain - self._agc_gain) < 1e-6:
+            return audio * self._agc_gain
+        ramp = np.linspace(prev_gain, self._agc_gain, len(audio), dtype=np.float64)
+        return audio * ramp
 
     def _multi_decimate_complex(self, signal: np.ndarray, factor: int) -> np.ndarray:
         real = np.real(signal).astype(np.float64)
