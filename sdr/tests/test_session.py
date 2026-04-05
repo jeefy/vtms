@@ -406,7 +406,7 @@ class TestRecordingSession:
         assert len(recorded_audio) == 1
         power_db, audio = recorded_audio[0]
         assert isinstance(power_db, float)
-        assert audio is audio_out
+        np.testing.assert_array_equal(audio, audio_out)
 
 
 class TestSessionMonitorUIWiring:
@@ -628,7 +628,7 @@ class TestSessionAudioStreamPreHP:
         assert len(recorded_items[0]) == 3
         power_db, audio, pre_hp = recorded_items[0]
         assert isinstance(power_db, float)
-        assert audio is audio_out
+        np.testing.assert_array_equal(audio, audio_out)
         assert pre_hp is pre_hp_out
 
     @patch("vtms_sdr.sdr.SDRDevice")
@@ -686,7 +686,7 @@ class TestSessionAudioStreamPreHP:
         assert len(recorded_items[0]) == 2
         power_db, audio = recorded_items[0]
         assert isinstance(power_db, float)
-        assert audio is audio_out
+        np.testing.assert_array_equal(audio, audio_out)
 
 
 class TestSessionDCSWiring:

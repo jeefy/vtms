@@ -228,10 +228,17 @@ class RecordingSession:
                             )
 
                         def audio_stream():
+                            import numpy as np
+
                             # Track when signal was last above squelch for
                             # hold-time logic (keeps audio open briefly
                             # after signal drops to capture word tails).
                             last_above_t = 0.0
+                            # Squelch crossfade state — prevents clicks at
+                            # silence↔signal transitions.
+                            _squelch_was_open = False
+                            _FADE_LEN = 96  # ~2 ms @ 48 kHz
+                            _last_signal_tail = np.float32(0.0)
 
                             for iq_block in sdr.stream():
                                 # Drain pending control commands
@@ -256,24 +263,47 @@ class RecordingSession:
 
                                 if channel_pwr > cfg.squelch_db:
                                     last_above_t = now
-                                ws_open = (now - last_above_t) < cfg.squelch_hold_s
+                                squelch_open = (
+                                    channel_pwr > cfg.squelch_db
+                                    or (now - last_above_t) < cfg.squelch_hold_s
+                                )
+
+                                # --- Squelch crossfade ---
+                                # Smooth the silence↔signal transitions to
+                                # prevent hard-onset clicks at block boundaries.
+                                n = len(audio)
+                                fade = min(_FADE_LEN, n)
+                                if squelch_open and not _squelch_was_open:
+                                    # Fade-in: ramp first samples from 0→1
+                                    ramp = np.linspace(
+                                        0.0, 1.0, fade, dtype=np.float32
+                                    )
+                                    audio = audio.copy()
+                                    audio[:fade] *= ramp
+                                elif not squelch_open and _squelch_was_open:
+                                    # Fade-out: ramp from last signal value→0
+                                    # into the silence block
+                                    audio = np.zeros_like(audio)
+                                    ramp = np.linspace(
+                                        _last_signal_tail, 0.0, fade,
+                                        dtype=np.float32,
+                                    )
+                                    audio[:fade] = ramp
+                                elif not squelch_open:
+                                    audio = np.zeros_like(audio)
+
+                                if squelch_open:
+                                    _last_signal_tail = audio[-1] if n > 0 else np.float32(0.0)
+                                _squelch_was_open = squelch_open
 
                                 # Publish signal power to StateManager
                                 if sm is not None:
                                     sm.update("signal_power", float(channel_pwr))
-                                # Broadcast audio via WebSocket with squelch
-                                # gating + hold time: send real audio while
-                                # signal is above threshold or within the
-                                # hold window, silence otherwise.
+                                # Broadcast audio via WebSocket.
                                 # Continuous frames maintain the browser's
                                 # jitter buffer scheduling.
                                 if cfg.audio_ws is not None:
-                                    if channel_pwr > cfg.squelch_db or ws_open:
-                                        cfg.audio_ws.broadcast(audio.tobytes())
-                                    else:
-                                        cfg.audio_ws.broadcast(
-                                            b"\x00" * audio.nbytes
-                                        )
+                                    cfg.audio_ws.broadcast(audio.tobytes())
                                 # Include pre-HP audio if the demodulator provides it
                                 pre_hp = getattr(demod_holder[0], "pre_hp_audio", None)
                                 if pre_hp is not None:

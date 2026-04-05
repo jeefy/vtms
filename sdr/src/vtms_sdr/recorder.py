@@ -272,9 +272,10 @@ class AudioRecorder:
                     self._squelch_callback(is_above, float(iq_power))
 
                 if not self._paused.is_set():
-                    block = audio_block.copy() if is_above else np.zeros_like(audio_block)
+                    # audio_block arrives pre-gated from audio_stream()
+                    # (crossfaded silence when squelch is closed).
                     try:
-                        write_queue.put_nowait(block)
+                        write_queue.put_nowait(audio_block.copy())
                     except queue.Full:
                         logger.warning("WAV write queue full; dropping audio block")
                     self._samples_written += len(audio_block)

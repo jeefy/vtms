@@ -111,10 +111,10 @@ class TestAudioRecorderSquelch:
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20)
         stats = recorder.record(make_silent_generator())
 
-        # All blocks written (silence-fill), but content should be zeros
+        # All blocks written (silence-fill), but content should be near-zero
         assert stats["samples_written"] > 0
         data, _sr = sf.read(str(output))
-        assert float(np.max(np.abs(data))) == 0.0
+        assert float(np.max(np.abs(data))) < 1e-6
 
     def test_squelch_passes_loud_signal(self, tmp_path):
         """Loud audio should pass through squelch."""
