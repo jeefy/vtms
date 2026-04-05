@@ -5,6 +5,8 @@ interface SDRAudioPlayerProps {
   wsUrl: string;
   /** Whether the SDR session is active */
   isActive: boolean;
+  /** When false, gain node is zeroed for instant squelch muting */
+  squelchOpen?: boolean;
 }
 
 /** PCM sample rate from the SDR audio WebSocket */
@@ -21,7 +23,7 @@ const SCHEDULE_AHEAD_S = 0.2;
  * frames, and plays them through a GainNode for volume control.
  * Uses a pre-roll jitter buffer to absorb network timing variation.
  */
-export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
+export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerProps) {
   const [muted, setMuted] = useState(true);
   const [volume, setVolume] = useState(0.5);
   const [connected, setConnected] = useState(false);
@@ -35,12 +37,13 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
   const prerollRef = useRef<Float32Array[]>([]);
   const drainingRef = useRef(false);
 
-  // Update gain when volume or muted state changes
+  // Update gain when volume, muted, or squelch state changes
   useEffect(() => {
     if (gainNodeRef.current) {
-      gainNodeRef.current.gain.value = muted ? 0 : volume;
+      const squelchMuted = squelchOpen === false;
+      gainNodeRef.current.gain.value = muted || squelchMuted ? 0 : volume;
     }
-  }, [volume, muted]);
+  }, [volume, muted, squelchOpen]);
 
   // Manage WebSocket connection
   useEffect(() => {
@@ -135,12 +138,18 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
       }
 
       // Already draining — check if we've fallen behind
-      if (nextTimeRef.current < ctx.currentTime) {
-        // Timeline exhausted — reset to pre-roll accumulation
-        drainingRef.current = false;
-        prerollRef.current = [float32];
-        setDropCount((c) => c + 1);
-        return;
+      const drift = ctx.currentTime - nextTimeRef.current;
+      if (drift > 0) {
+        if (drift < 0.5) {
+          // Small drift (clock skew, minor jitter) — soft reset
+          nextTimeRef.current = ctx.currentTime + 0.05;
+        } else {
+          // Major disruption — full preroll reset
+          drainingRef.current = false;
+          prerollRef.current = [float32];
+          setDropCount((c) => c + 1);
+          return;
+        }
       }
 
       scheduleFrame(float32);
