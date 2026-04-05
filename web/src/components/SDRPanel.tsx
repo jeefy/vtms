@@ -7,6 +7,7 @@ import { TranscriptionLog } from "./TranscriptionLog";
 import { SDRAudioPlayer } from "./SDRAudioPlayer";
 import { ScanDialog } from "./ScanDialog";
 import { ScanResults } from "./ScanResults";
+import { RecordingsPanel } from "./RecordingsPanel";
 
 interface SDRPanelProps {
   /** SDR state from useSDR hook */
@@ -19,6 +20,8 @@ interface SDRPanelProps {
   onPublish: (action: SDRControlAction, value: string | number | Record<string, unknown>) => void;
   /** WebSocket URL for audio streaming */
   audioWsUrl: string;
+  /** Base URL of the VTMS server for API calls */
+  serverUrl: string;
   /** Callback to clear transcription log */
   onClearTranscriptions?: () => void;
   
@@ -42,6 +45,7 @@ export function SDRPanel({
   connectionStatus,
   onPublish,
   audioWsUrl,
+  serverUrl,
   onClearTranscriptions,
   scanStatus,
   scanProgress,
@@ -159,6 +163,8 @@ export function SDRPanel({
       <SDRAudioPlayer wsUrl={audioWsUrl} isActive={isActive} squelchOpen={state.squelch_open} />
 
       <TranscriptionLog lines={transcriptions} onClear={onClearTranscriptions} />
+
+      <RecordingsPanel serverUrl={serverUrl} />
 
       {scanResults.length > 0 && (
         <ScanResults 

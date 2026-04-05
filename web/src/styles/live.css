@@ -748,6 +748,134 @@
 }
 
 
+/* ── Recordings Panel ───────────────────────────────────── */
+.recordings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recordings-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.recordings-panel__title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+.recordings-panel__refresh {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.recordings-panel__refresh:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.recordings-panel__error {
+  padding: 4px 8px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 3px;
+  color: var(--red);
+  font-size: 11px;
+}
+
+.recordings-panel__empty {
+  color: var(--text-dim);
+  font-size: 11px;
+  font-style: italic;
+  text-align: center;
+  padding: 8px 0;
+}
+
+.recordings-panel__player {
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.recordings-panel__player-name {
+  display: block;
+  font-size: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recordings-panel__audio {
+  width: 100%;
+  height: 28px;
+}
+
+.recordings-panel__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.recordings-panel__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 11px;
+  border-bottom: 1px solid var(--border);
+}
+
+.recordings-panel__item:last-child {
+  border-bottom: none;
+}
+
+.recordings-panel__item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.recordings-panel__item--selected {
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.recordings-panel__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.recordings-panel__meta {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-family: monospace;
+}
+
+
 /* ── Lap Timer Panel ─────────────────────────────────────── */
 .lap-timer__panel {
   padding: 10px 12px;

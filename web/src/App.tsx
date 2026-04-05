@@ -129,6 +129,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             connectionStatus={sdr.connectionStatus}
             onPublish={sdr.publish}
             audioWsUrl={config.sdr.audioWsUrl}
+            serverUrl={config.server.url}
             onClearTranscriptions={sdr.clearTranscriptions}
             scanStatus={sdr.scanStatus}
             scanProgress={sdr.scanProgress}

@@ -26,6 +26,7 @@ import { createStrategyRouter } from "./strategy-api.js";
 import { eventRouter } from "./event-api.js";
 import { checklistTemplateRouter } from "./checklist-api.js";
 import { createChecklistRunRouter } from "./checklist-run-api.js";
+import { recordingsRouter } from "./recordings-api.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -152,6 +153,7 @@ app.use("/api/sessions", reportRouter);
 app.use("/api/events", eventRouter);
 app.use("/api/events/:eventId/checklist-runs", createChecklistRunRouter());
 app.use("/api/checklist-templates", checklistTemplateRouter);
+app.use("/api/recordings", recordingsRouter);
 
 app.post("/api/migrate", async (_req, res) => {
   try {

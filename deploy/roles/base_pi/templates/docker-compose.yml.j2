@@ -6,6 +6,7 @@ services:
     network_mode: host
     volumes:
       - vtms-web-data:/app/server/data
+      - /home/car/sdr-recordings:/app/recordings:ro
     environment:
       - PORT=3001
       - HOST=0.0.0.0
