@@ -13,16 +13,13 @@ const SAMPLE_RATE = 48_000;
 const PREROLL_FRAMES = 3;
 /** Schedule-ahead time (seconds) when (re)starting playback */
 const SCHEDULE_AHEAD_S = 0.2;
-/** Fade length in samples for anti-click smoothing at frame boundaries */
-const FADE_LEN = 64;
 
 /**
  * Web Audio API player for live PCM audio from the SDR WebSocket.
  *
  * Connects to the audio WebSocket when active, decodes float32 PCM
  * frames, and plays them through a GainNode for volume control.
- * Uses a pre-roll jitter buffer to absorb network timing variation
- * and applies short fades at frame boundaries to prevent clicks.
+ * Uses a pre-roll jitter buffer to absorb network timing variation.
  */
 export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
   const [muted, setMuted] = useState(true);
@@ -98,17 +95,7 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
       if (numSamples === 0) return;
 
       const buffer = ctx.createBuffer(1, numSamples, SAMPLE_RATE);
-      const channel = buffer.getChannelData(0);
-      channel.set(samples);
-
-      // Apply short fade-in/out to prevent discontinuity clicks
-      // at frame boundaries (~1.3 ms at 48 kHz — inaudible)
-      const fadeLen = Math.min(FADE_LEN, numSamples >> 1);
-      for (let i = 0; i < fadeLen; i++) {
-        const t = i / fadeLen;
-        channel[i] *= t;
-        channel[numSamples - 1 - i] *= t;
-      }
+      buffer.getChannelData(0).set(samples);
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;

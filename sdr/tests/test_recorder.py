@@ -130,7 +130,7 @@ class TestAudioRecorderSquelch:
     def test_squelch_mixed_signal(self, tmp_path):
         """Only loud blocks should be recorded with squelch active."""
         output = tmp_path / "test.wav"
-        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20)
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20, squelch_hold_s=0)
         stats = recorder.record(make_mixed_generator(loud_blocks=3, quiet_blocks=3))
 
         # Should have recorded roughly 3 blocks worth
@@ -253,6 +253,7 @@ class TestAudioRecorderSquelchCallback:
             output,
             audio_format="wav",
             squelch_db=-30.0,
+            squelch_hold_s=0,
             squelch_callback=lambda is_open, power: calls.append((is_open, power)),
         )
         recorder.record(make_mixed_generator(loud_blocks=3, quiet_blocks=3))
@@ -315,7 +316,7 @@ class TestAudioRecorderMonitor:
         monitor = MagicMock()
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(
-            output, audio_format="wav", squelch_db=-20, audio_monitor=monitor
+            output, audio_format="wav", squelch_db=-20, squelch_hold_s=0, audio_monitor=monitor
         )
         recorder.record(make_mixed_generator(loud_blocks=3, quiet_blocks=3))
 

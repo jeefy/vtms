@@ -58,6 +58,14 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
             if sm:
                 sm.update("squelch_db", db)
 
+        elif action == "set_squelch_hold":
+            hold_s = float(value)
+            cfg.squelch_hold_s = max(0.0, hold_s)
+            if recorder:
+                recorder.squelch_hold_s = cfg.squelch_hold_s
+            if sm:
+                sm.update("squelch_hold_s", cfg.squelch_hold_s)
+
         elif action == "set_ppm":
             ppm = int(value)
             sdr.set_ppm(ppm)
@@ -143,6 +151,7 @@ class RecordConfig:
     duration: float | None = None
     gain: str | float = "auto"
     squelch_db: float = -30.0
+    squelch_hold_s: float = 0.3
     device: int = 0
     ppm: int = 0
     transcriber: Transcriber | None = None
@@ -199,6 +208,7 @@ class RecordingSession:
                             sm.update("mod", cfg.mod)
                             sm.update("gain", cfg.gain)
                             sm.update("squelch_db", cfg.squelch_db)
+                            sm.update("squelch_hold_s", cfg.squelch_hold_s)
                             sm.update("ppm", cfg.ppm)
                             sm.update("recording", True)
                             sm.update("status", "recording")
@@ -218,6 +228,11 @@ class RecordingSession:
                             )
 
                         def audio_stream():
+                            # Track when signal was last above squelch for
+                            # hold-time logic (keeps audio open briefly
+                            # after signal drops to capture word tails).
+                            last_above_t = 0.0
+
                             for iq_block in sdr.stream():
                                 # Drain pending control commands
                                 while True:
@@ -237,17 +252,28 @@ class RecordingSession:
 
                                 audio = demod_holder[0].demodulate(iq_block)
                                 channel_pwr = demod_holder[0].channel_power_db
+                                now = time.monotonic()
+
+                                if channel_pwr > cfg.squelch_db:
+                                    last_above_t = now
+                                ws_open = (now - last_above_t) < cfg.squelch_hold_s
+
                                 # Publish signal power to StateManager
                                 if sm is not None:
                                     sm.update("signal_power", float(channel_pwr))
-                                # Broadcast all audio via WebSocket so the
-                                # browser receives a continuous stream —
-                                # matching the TUI monitor's PortAudio
-                                # behavior.  Squelch-gated broadcast caused
-                                # choppy playback (scheduling resets on
-                                # every transmission gap).
+                                # Broadcast audio via WebSocket with squelch
+                                # gating + hold time: send real audio while
+                                # signal is above threshold or within the
+                                # hold window, silence otherwise.
+                                # Continuous frames maintain the browser's
+                                # jitter buffer scheduling.
                                 if cfg.audio_ws is not None:
-                                    cfg.audio_ws.broadcast(audio.tobytes())
+                                    if channel_pwr > cfg.squelch_db or ws_open:
+                                        cfg.audio_ws.broadcast(audio.tobytes())
+                                    else:
+                                        cfg.audio_ws.broadcast(
+                                            b"\x00" * audio.nbytes
+                                        )
                                 # Include pre-HP audio if the demodulator provides it
                                 pre_hp = getattr(demod_holder[0], "pre_hp_audio", None)
                                 if pre_hp is not None:
@@ -327,6 +353,7 @@ class RecordingSession:
             output_path=cfg.output_path,
             audio_format=cfg.audio_format,
             squelch_db=cfg.squelch_db,
+            squelch_hold_s=cfg.squelch_hold_s,
             transcriber=cfg.transcriber,
             audio_monitor=cfg.monitor,
             dcs_decoder=dcs_decoder,
@@ -365,6 +392,7 @@ class RecordingSession:
                 output_path=cfg.output_path,
                 audio_format=cfg.audio_format,
                 squelch_db=cfg.squelch_db,
+                squelch_hold_s=cfg.squelch_hold_s,
                 transcriber=cfg.transcriber,
                 audio_monitor=cfg.monitor,
                 dcs_decoder=dcs_decoder,

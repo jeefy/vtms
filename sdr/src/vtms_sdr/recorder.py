@@ -45,6 +45,7 @@ class AudioRecorder:
         audio_format: str = "wav",
         sample_rate: int = AUDIO_SAMPLE_RATE,
         squelch_db: float = -30.0,
+        squelch_hold_s: float = 0.3,
         transcriber: Transcriber | None = None,
         audio_monitor: AudioMonitor | None = None,
         dcs_decoder=None,
@@ -58,6 +59,9 @@ class AudioRecorder:
             sample_rate: Audio sample rate (default: 48000).
             squelch_db: Squelch threshold in dB. Audio below this
                         level is not recorded. Use -100 to disable.
+            squelch_hold_s: Time in seconds to keep squelch open after
+                signal drops below threshold. Prevents clipping word
+                tails on fading signals.
             transcriber: Optional Transcriber for live speech-to-text.
             audio_monitor: Optional AudioMonitor for live audio playback.
             dcs_decoder: Optional DCS decoder. When set, squelch requires
@@ -69,6 +73,7 @@ class AudioRecorder:
         self.audio_format = audio_format.lower()
         self.sample_rate = sample_rate
         self.squelch_db = squelch_db
+        self.squelch_hold_s = squelch_hold_s
         self._transcriber = transcriber
         self._audio_monitor = audio_monitor
         self._dcs_decoder = dcs_decoder
@@ -80,6 +85,7 @@ class AudioRecorder:
         self._start_time: float = 0.0
         self._original_sigint = None
         self._squelch_was_open = False
+        self._last_above_time: float = 0.0
         self._progress_callback: Callable[[float, int, int], None] | None = None
 
         if self.audio_format not in ("wav",):
@@ -131,6 +137,11 @@ class AudioRecorder:
     def _is_above_squelch(self, iq_power: float) -> bool:
         """Check if IQ signal power is above squelch threshold.
 
+        Includes hold-time logic: once the signal rises above the
+        threshold, squelch stays open for ``squelch_hold_s`` seconds
+        after the signal drops below. This prevents clipping word
+        endings on fading transmissions.
+
         Args:
             iq_power: Signal power in dB measured from raw IQ samples
                       (before demodulation).
@@ -138,7 +149,13 @@ class AudioRecorder:
         if self.squelch_db <= -100:
             return True  # Squelch disabled
 
-        return iq_power > self.squelch_db
+        now = time.monotonic()
+        if iq_power > self.squelch_db:
+            self._last_above_time = now
+            return True
+
+        # Hold window: stay open briefly after signal drops
+        return (now - self._last_above_time) < self.squelch_hold_s
 
     def _process_squelch_and_transcribe(
         self, audio_block: np.ndarray, is_above: bool

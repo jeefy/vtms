@@ -120,6 +120,7 @@ class TestSessionPublishesState:
 
         mock_demod = MagicMock()
         mock_demod.demodulate.return_value = np.zeros(128, dtype=np.float32)
+        mock_demod.channel_power_db = -25.0
         mock_demod.pre_hp_audio = None
         MockDemod.create.return_value = mock_demod
 
@@ -366,6 +367,7 @@ class TestSessionControlQueue:
 
         mock_demod = MagicMock()
         mock_demod.demodulate.return_value = np.zeros(128, dtype=np.float32)
+        mock_demod.channel_power_db = -25.0
         mock_demod.pre_hp_audio = None
         MockDemod.create.return_value = mock_demod
 
@@ -417,6 +419,7 @@ class TestSessionControlQueue:
 
         mock_demod = MagicMock()
         mock_demod.demodulate.return_value = np.zeros(128, dtype=np.float32)
+        mock_demod.channel_power_db = -25.0
         mock_demod.pre_hp_audio = None
         MockDemod.create.return_value = mock_demod
 
@@ -496,6 +499,7 @@ class TestSessionControlQueue:
 
         mock_demod = MagicMock()
         mock_demod.demodulate.return_value = np.zeros(128, dtype=np.float32)
+        mock_demod.channel_power_db = -25.0
         mock_demod.pre_hp_audio = None
         MockDemod.create.return_value = mock_demod
 

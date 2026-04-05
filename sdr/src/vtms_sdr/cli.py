@@ -116,6 +116,13 @@ def main(ctx, verbose):
     help="Squelch threshold in dB. Use -100 to disable (default: -40).",
 )
 @click.option(
+    "--squelch-hold",
+    type=float,
+    default=0.3,
+    show_default=True,
+    help="Seconds to keep squelch open after signal drops (captures word tails).",
+)
+@click.option(
     "--device",
     type=int,
     default=0,
@@ -234,6 +241,7 @@ def record(
     duration,
     gain,
     squelch,
+    squelch_hold,
     device,
     transcribe,
     whisper_model,
@@ -457,6 +465,7 @@ def record(
             duration=duration,
             gain=gain_val,
             squelch_db=squelch,
+            squelch_hold_s=squelch_hold,
             device=device,
             ppm=ppm,
             transcriber=transcriber_instance,
