@@ -268,6 +268,7 @@ function resolveConfigUrls(config: AppConfig, req: Request): AppConfig {
   }
 
   const resolved = structuredClone(config);
+  resolved.mqtt.url = rewriteLocalhost(resolved.mqtt.url);
   resolved.camera.whepUrl = rewriteLocalhost(resolved.camera.whepUrl);
   resolved.camera.mjpegUrl = rewriteLocalhost(resolved.camera.mjpegUrl);
   resolved.sdr.audioWsUrl = rewriteLocalhost(resolved.sdr.audioWsUrl);
