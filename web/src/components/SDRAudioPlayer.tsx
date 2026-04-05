@@ -9,13 +9,20 @@ interface SDRAudioPlayerProps {
 
 /** PCM sample rate from the SDR audio WebSocket */
 const SAMPLE_RATE = 48_000;
+/** Frames to buffer before starting playback (jitter absorption) */
+const PREROLL_FRAMES = 3;
+/** Schedule-ahead time (seconds) when (re)starting playback */
+const SCHEDULE_AHEAD_S = 0.2;
+/** Fade length in samples for anti-click smoothing at frame boundaries */
+const FADE_LEN = 64;
 
 /**
  * Web Audio API player for live PCM audio from the SDR WebSocket.
  *
  * Connects to the audio WebSocket when active, decodes float32 PCM
  * frames, and plays them through a GainNode for volume control.
- * Provides mute/unmute toggle and volume slider.
+ * Uses a pre-roll jitter buffer to absorb network timing variation
+ * and applies short fades at frame boundaries to prevent clicks.
  */
 export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
   const [muted, setMuted] = useState(true);
@@ -28,6 +35,8 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
   const wsRef = useRef<WebSocket | null>(null);
   const nextTimeRef = useRef(0);
   const lastMsgTimeRef = useRef(0);
+  const prerollRef = useRef<Float32Array[]>([]);
+  const drainingRef = useRef(false);
 
   // Update gain when volume or muted state changes
   useEffect(() => {
@@ -56,8 +65,10 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
     const ctx = audioCtxRef.current;
     const gainNode = gainNodeRef.current!;
 
-    // Reset scheduling timeline
+    // Reset jitter buffer state
     nextTimeRef.current = 0;
+    prerollRef.current = [];
+    drainingRef.current = false;
 
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
@@ -81,6 +92,31 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
       setConnected(false);
     });
 
+    /** Schedule a single PCM frame for playback at nextTimeRef. */
+    const scheduleFrame = (samples: Float32Array) => {
+      const numSamples = samples.length;
+      if (numSamples === 0) return;
+
+      const buffer = ctx.createBuffer(1, numSamples, SAMPLE_RATE);
+      const channel = buffer.getChannelData(0);
+      channel.set(samples);
+
+      // Apply short fade-in/out to prevent discontinuity clicks
+      // at frame boundaries (~1.3 ms at 48 kHz — inaudible)
+      const fadeLen = Math.min(FADE_LEN, numSamples >> 1);
+      for (let i = 0; i < fadeLen; i++) {
+        const t = i / fadeLen;
+        channel[i] *= t;
+        channel[numSamples - 1 - i] *= t;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gainNode);
+      source.start(nextTimeRef.current);
+      nextTimeRef.current += numSamples / SAMPLE_RATE;
+    };
+
     ws.addEventListener("message", (event: MessageEvent) => {
       const perfNow = performance.now();
       if (lastMsgTimeRef.current > 0) {
@@ -94,25 +130,33 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
       if (!(event.data instanceof ArrayBuffer)) return;
 
       const float32 = new Float32Array(event.data);
-      const numSamples = float32.length;
-      if (numSamples === 0) return;
+      if (float32.length === 0) return;
 
-      // Create an AudioBuffer from the PCM data
-      const buffer = ctx.createBuffer(1, numSamples, SAMPLE_RATE);
-      buffer.getChannelData(0).set(float32);
-
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(gainNode);
-
-      // Schedule playback — ensure frames play back-to-back
-      const now = ctx.currentTime;
-      if (nextTimeRef.current < now) {
-        // Fallen behind or first frame — start from now with small buffer
-        nextTimeRef.current = now + 0.05;
+      if (!drainingRef.current) {
+        // Accumulating pre-roll frames for jitter absorption
+        prerollRef.current.push(float32);
+        if (prerollRef.current.length >= PREROLL_FRAMES) {
+          // Start playback with schedule-ahead buffer
+          drainingRef.current = true;
+          nextTimeRef.current = ctx.currentTime + SCHEDULE_AHEAD_S;
+          for (const buf of prerollRef.current) {
+            scheduleFrame(buf);
+          }
+          prerollRef.current = [];
+        }
+        return;
       }
-      source.start(nextTimeRef.current);
-      nextTimeRef.current += numSamples / SAMPLE_RATE;
+
+      // Already draining — check if we've fallen behind
+      if (nextTimeRef.current < ctx.currentTime) {
+        // Timeline exhausted — reset to pre-roll accumulation
+        drainingRef.current = false;
+        prerollRef.current = [float32];
+        setDropCount((c) => c + 1);
+        return;
+      }
+
+      scheduleFrame(float32);
     });
 
     return () => {
