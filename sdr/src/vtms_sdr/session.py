@@ -379,6 +379,17 @@ class RecordingSession:
             def squelch_cb(is_open: bool, power_db: float) -> None:
                 sm.update("squelch_open", is_open)
 
+        # Wire transcriber output to StateManager so transcriptions
+        # reach the web UI via MQTT in headless mode.
+        if cfg.transcriber is not None and cfg.state_manager is not None:
+            _sm = cfg.state_manager
+
+            def _transcription_cb(timestamp: str, label: str, text: str) -> None:
+                display = f"[{label}] {text}" if label else text
+                _sm.update("last_transcription", f"{timestamp} {display}")
+
+            cfg.transcriber._ui_callback = _transcription_cb
+
         recorder = AudioRecorder(
             output_path=cfg.output_path,
             audio_format=cfg.audio_format,

@@ -11,17 +11,14 @@ interface SDRAudioPlayerProps {
 
 /** PCM sample rate from the SDR audio WebSocket */
 const SAMPLE_RATE = 48_000;
-/** Frames to buffer before starting playback (jitter absorption) */
-const PREROLL_FRAMES = 3;
-/** Schedule-ahead time (seconds) when (re)starting playback */
-const SCHEDULE_AHEAD_S = 0.2;
+/** Schedule-ahead buffer (seconds) added when playback resets */
+const SCHEDULE_AHEAD_S = 0.1;
 
 /**
  * Web Audio API player for live PCM audio from the SDR WebSocket.
  *
  * Connects to the audio WebSocket when active, decodes float32 PCM
  * frames, and plays them through a GainNode for volume control.
- * Uses a pre-roll jitter buffer to absorb network timing variation.
  */
 export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerProps) {
   const [muted, setMuted] = useState(true);
@@ -34,8 +31,6 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
   const wsRef = useRef<WebSocket | null>(null);
   const nextTimeRef = useRef(0);
   const lastMsgTimeRef = useRef(0);
-  const prerollRef = useRef<Float32Array[]>([]);
-  const drainingRef = useRef(false);
 
   // Update gain when volume, muted, or squelch state changes
   useEffect(() => {
@@ -65,10 +60,8 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
     const ctx = audioCtxRef.current;
     const gainNode = gainNodeRef.current!;
 
-    // Reset jitter buffer state
+    // Reset scheduling timeline
     nextTimeRef.current = 0;
-    prerollRef.current = [];
-    drainingRef.current = false;
 
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
@@ -122,34 +115,10 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
       const float32 = new Float32Array(event.data);
       if (float32.length === 0) return;
 
-      if (!drainingRef.current) {
-        // Accumulating pre-roll frames for jitter absorption
-        prerollRef.current.push(float32);
-        if (prerollRef.current.length >= PREROLL_FRAMES) {
-          // Start playback with schedule-ahead buffer
-          drainingRef.current = true;
-          nextTimeRef.current = ctx.currentTime + SCHEDULE_AHEAD_S;
-          for (const buf of prerollRef.current) {
-            scheduleFrame(buf);
-          }
-          prerollRef.current = [];
-        }
-        return;
-      }
-
-      // Already draining — check if we've fallen behind
-      const drift = ctx.currentTime - nextTimeRef.current;
-      if (drift > 0) {
-        if (drift < 0.5) {
-          // Small drift (clock skew, minor jitter) — soft reset
-          nextTimeRef.current = ctx.currentTime + 0.05;
-        } else {
-          // Major disruption — full preroll reset
-          drainingRef.current = false;
-          prerollRef.current = [float32];
-          setDropCount((c) => c + 1);
-          return;
-        }
+      // If scheduled audio has been fully consumed, reset the
+      // timeline with a small buffer to absorb jitter.
+      if (nextTimeRef.current < ctx.currentTime) {
+        nextTimeRef.current = ctx.currentTime + SCHEDULE_AHEAD_S;
       }
 
       scheduleFrame(float32);
