@@ -422,6 +422,25 @@ class FMDemodulator(Demodulator):
         phase_diff = np.angle(filtered * np.conj(delayed))
         audio = phase_diff * self._discriminator_gain
 
+        # Stage 4b: Tail-region spike suppressor.
+        # The RTL-SDR drops IQ samples between synchronous read_samples()
+        # calls.  The gap appears near the END of each block (at
+        # block_size - processing_delay, typically 80-95%).  The FM
+        # discriminator converts this phase gap into a massive spike.
+        # Only scan the last 20% of the block to avoid false positives
+        # on legitimate high-deviation FM peaks in the body of the block.
+        n = len(audio)
+        tail_start = int(n * 0.8)
+        tail = audio[tail_start:]
+        spike_mask = np.abs(tail) > 3.0
+        if np.any(spike_mask):
+            spike_idx = tail_start + np.where(spike_mask)[0]
+            lo = max(0, int(spike_idx[0]) - 48)
+            hi = min(n, int(spike_idx[-1]) + 49)
+            left = audio[lo - 1] if lo > 0 else 0.0
+            right = audio[hi] if hi < n else 0.0
+            audio[lo:hi] = np.linspace(left, right, hi - lo)
+
         # Stage 5: De-emphasis filter (75 µs).
         audio = self._apply_deemphasis(audio)
 
@@ -736,6 +755,19 @@ class WBFMDemodulator(Demodulator):
 
         phase_diff = np.angle(filtered * np.conj(delayed))
         audio = phase_diff * self._discriminator_gain
+
+        # Tail-region spike suppressor (same as FMDemodulator stage 4b)
+        n_wb = len(audio)
+        tail_start_wb = int(n_wb * 0.8)
+        tail_wb = audio[tail_start_wb:]
+        spike_mask_wb = np.abs(tail_wb) > 3.0
+        if np.any(spike_mask_wb):
+            spike_idx_wb = tail_start_wb + np.where(spike_mask_wb)[0]
+            lo_wb = max(0, int(spike_idx_wb[0]) - 48)
+            hi_wb = min(n_wb, int(spike_idx_wb[-1]) + 49)
+            left_wb = audio[lo_wb - 1] if lo_wb > 0 else 0.0
+            right_wb = audio[hi_wb] if hi_wb < n_wb else 0.0
+            audio[lo_wb:hi_wb] = np.linspace(left_wb, right_wb, hi_wb - lo_wb)
 
         # Stage 5: De-emphasis.
         audio, self._deemph_zi = lfilter(
