@@ -812,6 +812,14 @@ class AMDemodulator(Demodulator):
     DSP chain: IQ -> bandpass -> envelope (abs) -> DC removal -> decimate -> audio
     """
 
+    # AGC constants (same as FM)
+    _AGC_TARGET_RMS = 0.25
+    _AGC_ATTACK_TIME = 0.05
+    _AGC_RELEASE_TIME = 0.4
+    _AGC_MAX_GAIN = 10.0
+    _AGC_MIN_GAIN = 0.5
+    _AGC_NOISE_GATE_RMS = 0.02
+
     def _setup_filters(self) -> None:
         # AM channel bandwidth ~10 kHz
         channel_bw = 10_000
@@ -820,13 +828,51 @@ class AMDemodulator(Demodulator):
         self._channel_filter = firwin(101, cutoff)
         self._channel_zi = np.zeros(100)  # 101 taps - 1
 
-        # DC removal filter (simple highpass)
-        hp_cutoff = 100 / self.sample_rate  # 100 Hz highpass
+        self._decimation_factor = self.sample_rate // self.audio_rate
+
+        # DC removal at audio rate (48 kHz) where a 100 Hz HP is
+        # effective.  The old approach applied the HP at 2.4 Msps where
+        # 100/2400000 normalized cutoff was too small for a 101-tap FIR.
+        hp_cutoff = 100 / self.audio_rate
         hp_cutoff = max(hp_cutoff, 0.001)
         self._dc_filter = firwin(101, hp_cutoff, pass_zero=False)
-        self._dc_zi = np.zeros(100)  # 101 taps - 1
+        self._dc_zi = np.zeros(100)
 
-        self._decimation_factor = self.sample_rate // self.audio_rate
+        # AGC state
+        self._agc_gain = 3.0
+        self._prev_agc_gain = 3.0
+
+    def _apply_agc(self, audio: np.ndarray) -> np.ndarray:
+        """AGC with gain ramp (same as FM demodulator)."""
+        rms = float(np.sqrt(np.mean(audio**2)))
+        prev_gain = self._prev_agc_gain
+
+        if rms < self._AGC_NOISE_GATE_RMS:
+            self._prev_agc_gain = self._agc_gain
+            if abs(prev_gain - self._agc_gain) < 1e-6:
+                return audio * self._agc_gain
+            ramp = np.linspace(prev_gain, self._agc_gain, len(audio), dtype=np.float64)
+            return audio * ramp
+
+        desired_gain = self._AGC_TARGET_RMS / (rms + 1e-10)
+        desired_gain = np.clip(desired_gain, self._AGC_MIN_GAIN, self._AGC_MAX_GAIN)
+
+        block_duration = len(audio) / self.audio_rate
+        if desired_gain < self._agc_gain:
+            alpha = 1.0 - np.exp(-block_duration / self._AGC_ATTACK_TIME)
+        else:
+            alpha = 1.0 - np.exp(-block_duration / self._AGC_RELEASE_TIME)
+
+        self._agc_gain += alpha * (desired_gain - self._agc_gain)
+        self._agc_gain = float(
+            np.clip(self._agc_gain, self._AGC_MIN_GAIN, self._AGC_MAX_GAIN)
+        )
+
+        self._prev_agc_gain = self._agc_gain
+        if abs(prev_gain - self._agc_gain) < 1e-6:
+            return audio * self._agc_gain
+        ramp = np.linspace(prev_gain, self._agc_gain, len(audio), dtype=np.float64)
+        return audio * ramp
 
     def demodulate(self, iq_samples: np.ndarray) -> np.ndarray:
         # Apply channel filter (stateful across blocks)
@@ -837,15 +883,20 @@ class AMDemodulator(Demodulator):
         self._update_channel_power(filtered)
 
         # AM envelope detection: magnitude of complex signal
-        envelope = np.abs(filtered)
+        envelope = np.abs(filtered).astype(np.float64)
 
-        # Remove DC offset (stateful across blocks)
-        audio, self._dc_zi = lfilter(self._dc_filter, 1.0, envelope, zi=self._dc_zi)
+        # Decimate to audio rate FIRST, then process at 48 kHz
+        if self._decimation_factor > 1:
+            audio = self._multi_decimate(envelope, self._decimation_factor)
+        else:
+            audio = envelope
+
+        # Remove DC (carrier) at audio rate where the HP filter works
+        audio, self._dc_zi = lfilter(self._dc_filter, 1.0, audio, zi=self._dc_zi)
         audio = np.asarray(audio)
 
-        # Decimate to audio rate
-        if self._decimation_factor > 1:
-            audio = self._multi_decimate(audio, self._decimation_factor)
+        # AGC — normalize voice level after carrier removal
+        audio = self._apply_agc(audio)
 
         # Soft-clip to [-1, 1] using tanh to avoid hard clipping distortion.
         audio = np.tanh(audio)
