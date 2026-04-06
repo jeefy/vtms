@@ -15,11 +15,12 @@
 }
 
 .event-list-panel-header h3 {
+  font-family: var(--font-display);
   margin: 0;
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
 }
 
@@ -32,12 +33,12 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .event-new-btn:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
 }
 
 .event-list {
@@ -81,7 +82,7 @@
 .event-item-dates {
   font-size: 11px;
   color: var(--text-dim);
-  font-family: monospace;
+  font-family: var(--font-mono);
   margin-left: auto;
 }
 
@@ -106,9 +107,12 @@
 }
 
 .event-modal h2 {
+  font-family: var(--font-display);
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .event-modal-error {
@@ -116,7 +120,7 @@
   font-size: 12px;
   margin-bottom: 8px;
   padding: 6px 10px;
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--danger-bg);
   border-radius: 4px;
 }
 
@@ -141,7 +145,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 13px;
-  font-family: inherit;
+  font-family: var(--font-body);
   box-sizing: border-box;
 }
 
@@ -167,13 +171,14 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .event-modal-actions button[type="submit"] {
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   border-color: var(--accent);
+  font-weight: 700;
 }
 
 .event-modal-actions button:disabled {
@@ -217,7 +222,7 @@
   color: var(--text-dim);
   font-size: 13px;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .event-detail-error button:hover {
@@ -235,9 +240,12 @@
 }
 
 .event-detail-title h2 {
+  font-family: var(--font-display);
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .event-detail-track {
@@ -249,7 +257,7 @@
 .event-detail-dates {
   font-size: 12px;
   color: var(--text-dim);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .event-detail-actions {
@@ -266,7 +274,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .event-detail-actions button:hover {
@@ -302,10 +310,12 @@
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-dim);
+  font-family: var(--font-display);
   font-size: 13px;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  font-family: inherit;
   transition: color 0.15s, border-color 0.15s;
 }
 
@@ -360,7 +370,7 @@
 .event-session-date {
   font-size: 11px;
   color: var(--text-dim);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .event-session-driver {
@@ -404,7 +414,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .event-session-link button {
@@ -416,7 +426,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   white-space: nowrap;
 }
 
@@ -468,7 +478,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .schedule-day-header button:hover {
@@ -501,7 +511,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .schedule-add-block input:focus,
@@ -536,7 +546,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .schedule-add-block-actions button:first-child {
@@ -573,7 +583,7 @@
 }
 
 .schedule-block-time {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
   color: var(--text);
@@ -629,7 +639,7 @@
   color: var(--text-dim);
   font-size: 11px;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .schedule-block-actions button:hover {
@@ -668,7 +678,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .schedule-block-edit input:focus,
@@ -704,7 +714,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .schedule-block-edit-actions button:first-child {
@@ -750,7 +760,7 @@
 }
 
 .driver-plan-stint {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
   font-size: 11px;
   color: var(--text-dim);
@@ -765,7 +775,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .driver-plan-row select {
@@ -808,7 +818,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .driver-plan-add select {
@@ -829,7 +839,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   white-space: nowrap;
 }
 
@@ -872,7 +882,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .checklist-panel-actions button:hover {
@@ -903,7 +913,7 @@
 
 .checklist-progress-text {
   font-size: 12px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -992,7 +1002,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .checklist-add-item input:focus {
@@ -1009,7 +1019,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   white-space: nowrap;
 }
 
@@ -1039,7 +1049,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .checklist-load-template button {
@@ -1051,7 +1061,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   white-space: nowrap;
 }
 
@@ -1101,7 +1111,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .template-manager-header button:hover {
@@ -1122,7 +1132,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 13px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .template-manager-create input:focus {
@@ -1139,7 +1149,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .template-manager-create button:hover:not(:disabled) {
@@ -1223,7 +1233,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .template-detail-item input:focus {
@@ -1264,7 +1274,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .template-add-item input:focus {
@@ -1281,7 +1291,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .template-add-item button:hover:not(:disabled) {
@@ -1383,7 +1393,7 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   transition: border-color 0.15s, background 0.15s;
 }
 
@@ -1461,7 +1471,7 @@
 
 .checklists-progress-text {
   font-size: 12px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -1524,7 +1534,7 @@
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .checklists-run-signoff input:focus {
@@ -1541,7 +1551,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   white-space: nowrap;
 }
 
@@ -1596,10 +1606,13 @@
 }
 
 .events-view__header h2 {
-  font-size: 18px;
+  font-family: var(--font-display);
+  font-size: 20px;
   font-weight: 700;
   color: var(--text);
   margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .events-view__create-btn {

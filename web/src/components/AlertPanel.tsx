@@ -8,8 +8,8 @@ interface AlertPanelProps {
 
 const SEVERITY_COLORS: Record<string, string> = {
   info: "#60a5fa",
-  warning: "#facc15",
-  critical: "#ef4444",
+  warning: "#fbbf24",
+  critical: "#f87171",
 };
 
 function formatTime(ts: number): string {

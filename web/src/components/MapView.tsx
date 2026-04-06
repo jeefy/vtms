@@ -86,7 +86,7 @@ export function MapView({ gps, trail }: MapViewProps) {
           <Polyline
             positions={trail}
             pathOptions={{
-              color: "#3b82f6",
+              color: "#f59e0b",
               weight: 3,
               opacity: 0.7,
             }}
