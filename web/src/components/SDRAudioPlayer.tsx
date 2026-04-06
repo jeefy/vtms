@@ -5,22 +5,21 @@ interface SDRAudioPlayerProps {
   wsUrl: string;
   /** Whether the SDR session is active */
   isActive: boolean;
-  /** When false, gain node is zeroed for instant squelch muting */
-  squelchOpen?: boolean;
 }
 
 /** PCM sample rate from the SDR audio WebSocket */
 const SAMPLE_RATE = 48_000;
-/** Schedule-ahead buffer (seconds) added when playback resets */
-const SCHEDULE_AHEAD_S = 0.1;
+/** Bytes used by the uint32 sequence header prepended by the server */
+const SEQ_HEADER_BYTES = 4;
 
 /**
  * Web Audio API player for live PCM audio from the SDR WebSocket.
  *
- * Connects to the audio WebSocket when active, decodes float32 PCM
- * frames, and plays them through a GainNode for volume control.
+ * Receives sequenced float32 PCM frames, detects dropped frames via
+ * sequence gaps, and inserts silence to maintain a gapless timeline
+ * that matches the server-side recording.
  */
-export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerProps) {
+export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
   const [muted, setMuted] = useState(true);
   const [volume, setVolume] = useState(0.5);
   const [connected, setConnected] = useState(false);
@@ -30,15 +29,15 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
   const gainNodeRef = useRef<GainNode | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const nextTimeRef = useRef(0);
-  const lastMsgTimeRef = useRef(0);
+  const lastSeqRef = useRef(-1);
+  const lastFrameSamplesRef = useRef(0);
 
-  // Update gain when volume, muted, or squelch state changes
+  // Update gain when volume or muted state changes
   useEffect(() => {
     if (gainNodeRef.current) {
-      const squelchMuted = squelchOpen === false;
-      gainNodeRef.current.gain.value = muted || squelchMuted ? 0 : volume;
+      gainNodeRef.current.gain.value = muted ? 0 : volume;
     }
-  }, [volume, muted, squelchOpen]);
+  }, [volume, muted]);
 
   // Manage WebSocket connection
   useEffect(() => {
@@ -46,8 +45,7 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
       return;
     }
 
-    // Lazy-init AudioContext (requires user gesture on some browsers,
-    // but we start muted so autoplay policy is satisfied)
+    // Lazy-init AudioContext
     if (!audioCtxRef.current) {
       const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
       const gain = ctx.createGain();
@@ -60,8 +58,9 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
     const ctx = audioCtxRef.current;
     const gainNode = gainNodeRef.current!;
 
-    // Reset scheduling timeline
     nextTimeRef.current = 0;
+    lastSeqRef.current = -1;
+    lastFrameSamplesRef.current = 0;
 
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
@@ -69,23 +68,16 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
 
     ws.addEventListener("open", () => {
       setConnected(true);
-      lastMsgTimeRef.current = 0;
       setDropCount(0);
-      // Resume AudioContext if suspended (autoplay policy)
       if (ctx.state === "suspended") {
         ctx.resume();
       }
     });
 
-    ws.addEventListener("close", () => {
-      setConnected(false);
-    });
+    ws.addEventListener("close", () => setConnected(false));
+    ws.addEventListener("error", () => setConnected(false));
 
-    ws.addEventListener("error", () => {
-      setConnected(false);
-    });
-
-    /** Schedule a single PCM frame for playback at nextTimeRef. */
+    /** Schedule PCM samples at nextTimeRef, advancing the timeline. */
     const scheduleFrame = (samples: Float32Array) => {
       const numSamples = samples.length;
       if (numSamples === 0) return;
@@ -96,32 +88,60 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(gainNode);
+
+      // Schedule at nextTimeRef. If it's in the past, Web Audio
+      // plays immediately (catch-up) — no gap inserted.
       source.start(nextTimeRef.current);
       nextTimeRef.current += numSamples / SAMPLE_RATE;
     };
 
     ws.addEventListener("message", (event: MessageEvent) => {
-      const perfNow = performance.now();
-      if (lastMsgTimeRef.current > 0) {
-        const gap = perfNow - lastMsgTimeRef.current;
-        if (gap > 500) {
-          setDropCount((c) => c + 1);
+      if (!(event.data instanceof ArrayBuffer)) return;
+      if (event.data.byteLength <= SEQ_HEADER_BYTES) return;
+
+      // Parse sequence number (uint32 LE) and PCM payload
+      const view = new DataView(event.data);
+      const seq = view.getUint32(0, true);
+      const pcm = new Float32Array(
+        event.data,
+        SEQ_HEADER_BYTES,
+      );
+      if (pcm.length === 0) return;
+
+      const now = ctx.currentTime;
+
+      // First frame after connect — start timeline ahead of now
+      if (lastSeqRef.current < 0) {
+        nextTimeRef.current = now + 0.1;
+        lastSeqRef.current = seq;
+        lastFrameSamplesRef.current = pcm.length;
+        scheduleFrame(pcm);
+        return;
+      }
+
+      // Detect dropped frames via sequence gap
+      const expected = (lastSeqRef.current + 1) & 0xFFFFFFFF;
+      if (seq !== expected) {
+        // Calculate how many frames were dropped
+        let gap = seq - expected;
+        if (gap < 0) gap += 0x100000000; // uint32 wrap
+        if (gap > 0 && gap < 100) {
+          // Insert silence for each dropped frame to maintain timeline
+          const silenceLen = lastFrameSamplesRef.current || pcm.length;
+          const silence = new Float32Array(silenceLen);
+          for (let i = 0; i < gap; i++) {
+            scheduleFrame(silence);
+          }
+          setDropCount((c) => c + gap);
+        } else if (gap >= 100) {
+          // Major discontinuity (reconnect, etc.) — reset timeline
+          nextTimeRef.current = now + 0.1;
         }
       }
-      lastMsgTimeRef.current = perfNow;
 
-      if (!(event.data instanceof ArrayBuffer)) return;
-
-      const float32 = new Float32Array(event.data);
-      if (float32.length === 0) return;
-
-      // If scheduled audio has been fully consumed, reset the
-      // timeline with a small buffer to absorb jitter.
-      if (nextTimeRef.current < ctx.currentTime) {
-        nextTimeRef.current = ctx.currentTime + SCHEDULE_AHEAD_S;
-      }
-
-      scheduleFrame(float32);
+      lastSeqRef.current = seq;
+      lastFrameSamplesRef.current = pcm.length;
+      scheduleFrame(pcm);
     });
 
     return () => {
@@ -133,7 +153,6 @@ export function SDRAudioPlayer({ wsUrl, isActive, squelchOpen }: SDRAudioPlayerP
   }, [isActive, wsUrl]);
 
   const toggleMute = useCallback(() => {
-    // Resume AudioContext on user gesture if needed
     if (audioCtxRef.current?.state === "suspended") {
       audioCtxRef.current.resume();
     }

@@ -160,7 +160,7 @@ export function SDRPanel({
         onPublish={onPublish}
       />
 
-      <SDRAudioPlayer wsUrl={audioWsUrl} isActive={isActive} squelchOpen={state.squelch_open} />
+      <SDRAudioPlayer wsUrl={audioWsUrl} isActive={isActive} />
 
       <TranscriptionLog lines={transcriptions} onClear={onClearTranscriptions} />
 
