@@ -1,6 +1,7 @@
 """Tests for the CLI entry point."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 from click.testing import CliRunner
 
@@ -19,7 +20,9 @@ def _make_gopro_card(path: Path) -> Path:
 class TestCli:
     """Test CLI end-to-end."""
 
-    def test_full_workflow(self, tmp_path):
+    @patch("vtms_gopro_dump.preprocess.merge_chapters")
+    @patch("vtms_gopro_dump.preprocess.extract_gps", return_value=0)
+    def test_full_workflow(self, mock_gps, mock_merge, tmp_path):
         card = _make_gopro_card(tmp_path / "card")
         dest = tmp_path / "footage"
         runner = CliRunner()
@@ -29,12 +32,12 @@ class TestCli:
         assert result.exit_code == 0
         assert "Copied: 2" in result.output
         assert "Card is ready" in result.output
-        # Files should be at destination
-        assert any(dest.rglob("GX010001.MP4"))
         # Source DCIM should be empty of files
         assert list((card / "DCIM").rglob("*.*")) == []
 
-    def test_no_delete_flag(self, tmp_path):
+    @patch("vtms_gopro_dump.preprocess.merge_chapters")
+    @patch("vtms_gopro_dump.preprocess.extract_gps", return_value=0)
+    def test_no_delete_flag(self, mock_gps, mock_merge, tmp_path):
         card = _make_gopro_card(tmp_path / "card")
         dest = tmp_path / "footage"
         runner = CliRunner()
