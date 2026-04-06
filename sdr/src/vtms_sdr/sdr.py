@@ -78,7 +78,14 @@ __all__ = [
 
 # Default sample rate suitable for wideband FM and general use
 DEFAULT_SAMPLE_RATE = 2_400_000  # 2.4 Msps
-DEFAULT_BLOCK_SIZE = 262_144  # ~109ms of samples at 2.4 Msps
+# Block size aligned to one librtlsdr async USB buffer (262144 bytes =
+# 131072 complex samples).  The previous 262144-sample block spanned two
+# async buffers; the junction between them dropped IQ samples, producing
+# a phase spike that the FM discriminator converted into a periodic
+# audible "flap" at the block rate.  Halving the block keeps each read
+# within a single USB transfer, pushing any gap to the block boundary
+# where the existing glitch repair (demod stage 9) catches it.
+DEFAULT_BLOCK_SIZE = 131_072  # ~54.6ms of samples at 2.4 Msps
 
 
 class SDRDevice:
