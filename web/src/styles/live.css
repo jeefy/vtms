@@ -52,20 +52,21 @@
   display: flex;
   gap: 12px;
   padding: 6px 12px;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(12, 15, 24, 0.9);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-size: 12px;
-  font-family: monospace;
+  font-size: 11px;
+  font-family: var(--font-mono);
   color: var(--text-dim);
+  backdrop-filter: blur(8px);
 }
 
 .map-overlay__speed-toggle {
   background: none;
   border: none;
   color: var(--text);
-  font-family: monospace;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   cursor: pointer;
   padding: 0;
   border-bottom: 1px dashed var(--text-dim);
@@ -84,6 +85,7 @@
   gap: 0;
   padding: 4px;
   height: 100%;
+  background: var(--bg);
 }
 
 .gauge-cell {
@@ -92,6 +94,10 @@
   justify-content: center;
   min-height: 0;
   overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  margin: 2px;
+  background: linear-gradient(180deg, rgba(22, 27, 46, 0.5) 0%, rgba(12, 15, 24, 0.8) 100%);
 }
 
 .radial-gauge {
@@ -125,17 +131,18 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .gopro-placeholder-icon {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: 0.1em;
+  font-family: var(--font-display);
 }
 
 .gopro-placeholder-text {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 /* ── GoPro Controls Overlay ───────────────────────────────── */
@@ -145,7 +152,8 @@
   left: 0;
   right: 0;
   padding: 8px 12px;
-  background: rgba(15, 23, 42, 0.75);
+  background: rgba(12, 15, 24, 0.8);
+  backdrop-filter: blur(8px);
   transition: opacity 0.3s ease;
   display: flex;
   flex-direction: column;
@@ -182,7 +190,7 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .gopro-record-btn.recording {
@@ -203,11 +211,6 @@
   animation: pulse-record 1s infinite;
 }
 
-@keyframes pulse-record {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
 .gopro-presets {
   display: flex;
   gap: 4px;
@@ -222,12 +225,12 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .gopro-preset-btn.active {
   background: var(--accent);
-  color: var(--text);
+  color: var(--bg);
   border-color: var(--accent);
 }
 
@@ -236,7 +239,7 @@
   gap: 12px;
   font-size: 11px;
   color: var(--text-dim);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .gopro-status-item {
@@ -255,18 +258,19 @@
 }
 
 .sdr-panel__title {
+  font-family: var(--font-display);
   font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
   color: var(--text-dim);
   margin: 0;
 }
 
 .sdr-panel__offline {
   padding: 6px 10px;
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--danger-bg);
+  border: 1px solid rgba(248, 113, 113, 0.3);
   border-radius: 4px;
   color: var(--red);
   font-size: 12px;
@@ -280,10 +284,10 @@
   justify-content: center;
   gap: 8px;
   padding: 6px 10px;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: var(--warning-bg);
+  border: 1px solid rgba(251, 191, 36, 0.3);
   border-radius: 4px;
-  color: #f59e0b;
+  color: var(--yellow);
   font-size: 12px;
   font-weight: 600;
 }
@@ -293,7 +297,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #f59e0b;
+  background: var(--yellow);
   animation: pulse-amber 1.5s ease-in-out infinite;
 }
 
@@ -318,7 +322,7 @@
 .signal-meter__label {
   font-size: 11px;
   color: var(--text-dim);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .signal-meter__squelch-state {
@@ -328,17 +332,18 @@
   letter-spacing: 0.04em;
   color: var(--text-dim);
   opacity: 0.7;
+  font-family: var(--font-mono);
 }
 
 .signal-meter__squelch-state--open {
-  color: var(--green, #22c55e);
+  color: var(--green);
   opacity: 1;
 }
 
 .signal-meter__track {
   position: relative;
   height: 12px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -376,9 +381,9 @@
   padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text);
-  font-family: monospace;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--accent);
+  font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 700;
 }
@@ -391,6 +396,7 @@
   font-size: 12px;
   color: var(--text-dim);
   font-weight: 600;
+  font-family: var(--font-mono);
 }
 
 .sdr-controls__freq-set {
@@ -402,7 +408,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .sdr-controls__freq-set:hover:not(:disabled) {
@@ -433,10 +439,10 @@
   padding: 2px 6px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text);
   font-size: 12px;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .sdr-controls__mod-select:disabled {
@@ -452,7 +458,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   margin-left: auto;
 }
 
@@ -462,13 +468,13 @@
 }
 
 .sdr-controls__recording-toggle--active {
-  color: var(--red, #ef4444);
-  border-color: var(--red, #ef4444);
+  color: var(--red);
+  border-color: var(--red);
 }
 
 .sdr-controls__recording-toggle--active:hover:not(:disabled) {
-  border-color: var(--red, #ef4444);
-  color: var(--red, #ef4444);
+  border-color: var(--red);
+  color: var(--red);
   opacity: 0.8;
 }
 
@@ -507,7 +513,7 @@
 .sdr-controls__slider-value {
   flex: 0 0 60px;
   text-align: right;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 
@@ -527,6 +533,7 @@
   color: var(--text-dim);
   cursor: pointer;
   white-space: nowrap;
+  font-family: var(--font-mono);
 }
 
 .sdr-controls__gain-mode:hover:not(:disabled) {
@@ -560,7 +567,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   flex-shrink: 0;
 }
 
@@ -576,14 +583,14 @@
 
 .sdr-controls__autotune--running {
   animation: pulse-amber 1.2s ease-in-out infinite;
-  border-color: var(--yellow, #f59e0b);
-  color: var(--yellow, #f59e0b);
+  border-color: var(--yellow);
+  color: var(--yellow);
 }
 
 .sdr-controls__autotune-result {
   font-size: 11px;
   color: var(--text-dim);
-  font-family: monospace;
+  font-family: var(--font-mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -606,7 +613,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   min-width: 60px;
 }
 
@@ -631,7 +638,7 @@
 
 .sdr-audio-player__status {
   font-size: 11px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-dim);
   min-width: 24px;
 }
@@ -652,10 +659,11 @@
 }
 
 .transcription-log__title {
+  font-family: var(--font-display);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
 }
 
@@ -668,7 +676,7 @@
   font-size: 10px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .transcription-log__clear-btn:hover {
@@ -679,7 +687,7 @@
 .transcription-log__count {
   font-size: 10px;
   color: var(--text-dim);
-  font-family: monospace;
+  font-family: var(--font-mono);
   margin-left: auto;
   margin-right: 6px;
 }
@@ -696,12 +704,12 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   text-align: center;
 }
 
 .transcription-log__scroll-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text);
 }
 
@@ -715,11 +723,11 @@
   border-radius: 4px;
   padding: 6px 8px;
   font-size: 12px;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .transcription-log__empty {
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-style: italic;
   padding: 8px 0;
   text-align: center;
@@ -737,7 +745,7 @@
 }
 
 .transcription-log__time {
-  color: var(--text-dim);
+  color: var(--text-muted);
   flex-shrink: 0;
   font-size: 10px;
 }
@@ -763,10 +771,11 @@
 }
 
 .recordings-panel__title {
+  font-family: var(--font-display);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
   margin: 0;
 }
@@ -780,7 +789,7 @@
   font-size: 10px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .recordings-panel__refresh:hover:not(:disabled) {
@@ -790,15 +799,15 @@
 
 .recordings-panel__error {
   padding: 4px 8px;
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--danger-bg);
+  border: 1px solid rgba(248, 113, 113, 0.3);
   border-radius: 3px;
   color: var(--red);
   font-size: 11px;
 }
 
 .recordings-panel__empty {
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-size: 11px;
   font-style: italic;
   text-align: center;
@@ -821,6 +830,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--font-mono);
 }
 
 .recordings-panel__audio {
@@ -845,7 +855,7 @@
   padding: 4px 8px;
   cursor: pointer;
   font-size: 11px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .recordings-panel__item:last-child {
@@ -853,11 +863,11 @@
 }
 
 .recordings-panel__item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .recordings-panel__item--selected {
-  background: rgba(59, 130, 246, 0.1);
+  background: var(--accent-glow);
 }
 
 .recordings-panel__name {
@@ -872,7 +882,7 @@
   flex-shrink: 0;
   color: var(--text-dim);
   font-size: 10px;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .recordings-panel__delete-btn {
@@ -897,7 +907,7 @@
 }
 
 .recordings-panel__delete-btn:hover {
-  background: rgba(239, 68, 68, 0.2);
+  background: var(--danger-bg);
   color: var(--red);
 }
 
@@ -912,7 +922,7 @@
 }
 
 .lap-timer__no-line {
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-style: italic;
   text-align: center;
   padding: 16px 0;
@@ -924,7 +934,7 @@
   color: var(--accent);
   font-style: italic;
   font-size: inherit;
-  font-family: inherit;
+  font-family: var(--font-body);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -943,15 +953,16 @@
 }
 
 .lap-timer__label {
+  font-family: var(--font-display);
   font-size: 11px;
   color: var(--text-dim);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   font-weight: 600;
 }
 
 .lap-timer__time {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 16px;
   font-weight: 700;
 }
@@ -989,7 +1000,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .lap-timer__btn:hover {
@@ -1007,7 +1018,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 11px;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .lap-timer__table th {
@@ -1050,17 +1061,18 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .camera-placeholder-icon {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: 0.1em;
+  font-family: var(--font-display);
 }
 
 .camera-placeholder-text {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .camera-overlay {
@@ -1091,13 +1103,13 @@
 .sdr-audio-player__drops {
   font-size: 10px;
   color: var(--yellow);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 /* ── SDR Keyboard Hint ───────────────────────────────────── */
 .sdr-panel__kbd-hint {
   font-size: 12px;
-  color: var(--text-dim);
+  color: var(--text-muted);
   cursor: help;
   margin-left: 8px;
   opacity: 0.5;
@@ -1136,7 +1148,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .sdr-controls__preset-btn:hover:not(:disabled) {
@@ -1146,7 +1158,7 @@
 
 .sdr-controls__preset-btn--active {
   background: var(--accent);
-  color: var(--bg, #0f172a);
+  color: var(--bg);
   border-color: var(--accent);
 }
 
@@ -1180,14 +1192,14 @@
 
 .sdr-panel__scan-btn {
   background: var(--accent);
-  color: var(--text);
+  color: var(--bg);
   border: none;
   padding: 4px 12px;
   border-radius: 4px;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .sdr-panel__scan-btn:hover:not(:disabled) {
@@ -1215,6 +1227,7 @@
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1228,12 +1241,13 @@
   padding: 24px;
   width: 100%;
   max-width: 400px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
 
 .scan-dialog__title {
   margin: 0 0 16px 0;
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-size: 18px;
   font-weight: 600;
   color: var(--text);
 }
@@ -1275,15 +1289,15 @@
   padding: 6px 16px;
   border-radius: 4px;
   border: none;
-  font-family: inherit;
+  font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .scan-dialog__btn--start {
   background: var(--accent);
-  color: var(--text);
+  color: var(--bg);
 }
 
 .scan-dialog__btn--start:hover {
@@ -1310,11 +1324,14 @@
 
 .scan-results__header {
   padding: 8px;
+  font-family: var(--font-display);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-dim);
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .scan-results__table-container {
@@ -1326,14 +1343,14 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
 }
 
 .scan-results__table th,
 .scan-results__table td {
   padding: 6px 8px;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .scan-results__table th {
@@ -1346,7 +1363,7 @@
 }
 
 .scan-results__row--active {
-  background: rgba(74, 222, 128, 0.1);
+  background: var(--success-bg);
 }
 
 .scan-results__freq {
@@ -1363,7 +1380,7 @@
   padding: 16px;
   text-align: center;
   font-size: 12px;
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .scan-results__progress-container {

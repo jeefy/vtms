@@ -12,8 +12,11 @@
 }
 
 .session-panel-header h3 {
+  font-family: var(--font-display);
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .session-panel-actions {
@@ -30,6 +33,7 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.8rem;
+  font-family: var(--font-body);
 }
 
 .session-end-btn {
@@ -45,10 +49,11 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.8rem;
+  font-family: var(--font-body);
 }
 
 .session-compare-toggle.active {
-  background: rgba(59, 130, 246, 0.15);
+  background: var(--accent-glow);
   border-color: var(--accent);
 }
 
@@ -59,8 +64,8 @@
   padding: 0.3rem 0.5rem;
   margin-bottom: 0.4rem;
   border-radius: 4px;
-  background: rgba(40, 120, 40, 0.15);
-  border: 1px solid rgba(80, 200, 80, 0.3);
+  background: var(--success-bg);
+  border: 1px solid rgba(52, 211, 153, 0.25);
   font-size: 0.82rem;
 }
 
@@ -70,16 +75,6 @@
   border-radius: 50%;
   background: var(--green);
   animation: pulse 1.5s infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
 }
 
 .session-active-driver {
@@ -93,7 +88,7 @@
   align-items: center;
   padding: 0.3rem 0.5rem;
   margin-bottom: 0.4rem;
-  background: rgba(60, 60, 120, 0.2);
+  background: rgba(42, 51, 82, 0.3);
   border-radius: 4px;
   font-size: 0.8rem;
 }
@@ -105,6 +100,7 @@
   background: var(--bg-secondary);
   color: inherit;
   cursor: pointer;
+  font-family: var(--font-body);
 }
 
 .session-compare-bar button:disabled {
@@ -125,12 +121,12 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.3rem 0.4rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
   cursor: pointer;
 }
 
 .session-item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .session-item-active {
@@ -138,7 +134,7 @@
 }
 
 .session-item-selected {
-  background: rgba(60, 60, 120, 0.15);
+  background: var(--accent-glow);
 }
 
 .session-item-info {
@@ -189,6 +185,7 @@
 }
 
 .session-detail-header h4 {
+  font-family: var(--font-display);
   margin: 0;
   font-size: 0.9rem;
 }
@@ -201,6 +198,7 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.75rem;
+  font-family: var(--font-body);
 }
 
 .session-detail-notes {
@@ -214,8 +212,11 @@
 }
 
 .session-detail-laps h4 {
+  font-family: var(--font-display);
   margin: 0 0 0.3rem;
   font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .session-detail-laps table {
@@ -228,7 +229,7 @@
 .session-detail-laps td {
   padding: 0.2rem 0.4rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .session-detail-loading {
@@ -253,7 +254,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -268,11 +270,15 @@
   width: min(400px, 90vw);
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
 
 .session-modal h2 {
+  font-family: var(--font-display);
   margin: 0 0 0.8rem;
-  font-size: 1.1rem;
+  font-size: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .session-modal-error {
@@ -280,7 +286,7 @@
   font-size: 0.82rem;
   margin-bottom: 0.5rem;
   padding: 0.3rem 0.5rem;
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--danger-bg);
   border-radius: 4px;
 }
 
@@ -304,7 +310,7 @@
   border-radius: 4px;
   background: var(--bg-secondary);
   color: inherit;
-  font-family: inherit;
+  font-family: var(--font-body);
   font-size: 0.85rem;
   box-sizing: border-box;
 }
@@ -323,10 +329,11 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.78rem;
+  font-family: var(--font-body);
 }
 
 .session-modal-preset.active {
-  background: rgba(59, 130, 246, 0.15);
+  background: var(--accent-glow);
   border-color: var(--accent);
 }
 
@@ -345,11 +352,14 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.85rem;
+  font-family: var(--font-body);
 }
 
 .session-modal-actions button[type="submit"] {
-  background: var(--surface);
+  background: var(--accent);
   border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
 }
 
 .session-modal-actions button:disabled {
@@ -371,9 +381,12 @@
 }
 
 .setup-sheet-header h3 {
+  font-family: var(--font-display);
   margin: 0;
   font-size: 0.9rem;
   flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .setup-sheet-toggle {
@@ -392,6 +405,7 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.78rem;
+  font-family: var(--font-body);
 }
 
 .setup-sheet-error {
@@ -406,9 +420,12 @@
 
 .setup-sheet-category summary {
   cursor: pointer;
+  font-family: var(--font-display);
   font-weight: 600;
   font-size: 0.82rem;
   padding: 0.2rem 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .setup-sheet-table {
@@ -421,7 +438,7 @@
 .setup-sheet-table td {
   padding: 0.15rem 0.3rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .setup-sheet-table input {
@@ -432,16 +449,18 @@
   background: var(--bg-secondary);
   color: inherit;
   font-size: 0.8rem;
+  font-family: var(--font-mono);
   box-sizing: border-box;
 }
 
 .setup-unit {
   opacity: 0.6;
   font-size: 0.75rem;
+  font-family: var(--font-mono);
 }
 
 .setup-changed td {
-  background: rgba(200, 200, 50, 0.08);
+  background: rgba(245, 158, 11, 0.06);
 }
 
 .setup-remove-btn {
@@ -475,6 +494,7 @@
   background: var(--bg-secondary);
   color: inherit;
   font-size: 0.78rem;
+  font-family: var(--font-body);
 }
 
 .setup-sheet-add select {
@@ -494,6 +514,7 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.78rem;
+  font-family: var(--font-body);
 }
 
 .setup-sheet-add button:disabled {
@@ -508,8 +529,11 @@
 }
 
 .driver-manager h3 {
+  font-family: var(--font-display);
   margin: 0 0 0.3rem;
   font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .driver-manager-error {
@@ -532,6 +556,7 @@
   background: var(--bg-secondary);
   color: inherit;
   font-size: 0.82rem;
+  font-family: var(--font-body);
 }
 
 .driver-manager-form button {
@@ -542,6 +567,7 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.82rem;
+  font-family: var(--font-body);
 }
 
 .driver-manager-list {
@@ -555,7 +581,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.2rem 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 0.82rem;
 }
 
@@ -584,6 +610,7 @@
   width: min(600px, 95vw);
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
 
 .session-compare-header {
@@ -594,8 +621,11 @@
 }
 
 .session-compare-header h2 {
+  font-family: var(--font-display);
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .session-compare-header button {
@@ -606,13 +636,14 @@
   color: inherit;
   cursor: pointer;
   font-size: 0.8rem;
+  font-family: var(--font-body);
 }
 
 .session-compare-warning {
   padding: 0.4rem 0.6rem;
   margin-bottom: 0.6rem;
-  background: rgba(200, 150, 50, 0.15);
-  border: 1px solid rgba(200, 150, 50, 0.3);
+  background: var(--warning-bg);
+  border: 1px solid rgba(251, 191, 36, 0.25);
   border-radius: 4px;
   font-size: 0.82rem;
   color: var(--warning-text);
@@ -623,8 +654,11 @@
 }
 
 .session-compare-section h3 {
+  font-family: var(--font-display);
   margin: 0 0 0.4rem;
   font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .session-compare-stats,
@@ -640,7 +674,7 @@
 .session-compare-diff td {
   padding: 0.25rem 0.4rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .session-compare-stats th,
@@ -677,15 +711,19 @@
 }
 
 .analysis-header h2 {
+  font-family: var(--font-display);
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .analysis-driver {
   font-weight: 400;
   color: var(--text-dim);
   font-size: 14px;
+  font-family: var(--font-body);
 }
 
 .analysis-close-btn {
@@ -697,7 +735,7 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .analysis-close-btn:hover {
@@ -720,11 +758,13 @@
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-dim);
+  font-family: var(--font-display);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
-  transition: color 0.15s, border-color 0.15s;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .analysis-tab:hover {
@@ -748,7 +788,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -771,7 +811,7 @@
   color: var(--text-dim);
   font-size: 13px;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .analysis-error button:hover {
@@ -792,33 +832,6 @@
   flex-wrap: wrap;
 }
 
-.stat-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  min-width: 100px;
-}
-
-.stat-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.stat-value {
-  font-size: 18px;
-  font-weight: 700;
-  font-family: monospace;
-  color: var(--text);
-}
-
 .lap-table {
   width: 100%;
   border-collapse: collapse;
@@ -828,6 +841,7 @@
 .lap-table th {
   text-align: left;
   padding: 8px 12px;
+  font-family: var(--font-display);
   font-size: 11px;
   font-weight: 600;
   color: var(--text-dim);
@@ -839,16 +853,16 @@
 
 .lap-table td {
   padding: 6px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .lap-table .lap-time {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
 }
 
 .lap-row-best {
-  background: rgba(74, 222, 128, 0.08);
+  background: var(--success-bg);
 }
 
 .lap-row-best .lap-time {
@@ -857,16 +871,16 @@
 
 .lap-delta-fast {
   color: var(--green);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .lap-delta-slow {
   color: var(--red);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .sector-time {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-dim);
 }
@@ -925,7 +939,7 @@
 
 .telemetry-empty {
   text-align: center;
-  color: var(--text-dim);
+  color: var(--text-muted);
   padding: 40px 0;
   font-size: 14px;
 }
@@ -975,7 +989,7 @@
   align-items: center;
   gap: 12px;
   padding: 40px 0;
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .sector-empty button {
@@ -987,12 +1001,12 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .sector-empty button:hover:not(:disabled) {
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
 }
 
 .sector-empty button:disabled {
@@ -1044,7 +1058,7 @@
 .sector-bar-label {
   font-size: 12px;
   font-weight: 600;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-dim);
   min-width: 32px;
   text-align: right;
@@ -1070,7 +1084,7 @@
 
 .sector-bar-total {
   font-size: 12px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-dim);
   min-width: 80px;
   text-align: left;
@@ -1085,6 +1099,7 @@
 .sector-table th {
   text-align: left;
   padding: 8px 12px;
+  font-family: var(--font-display);
   font-size: 11px;
   font-weight: 600;
   color: var(--text-dim);
@@ -1096,8 +1111,8 @@
 
 .sector-table td {
   padding: 6px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  font-family: monospace;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
 }
 
 .sector-best {
@@ -1115,7 +1130,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .sector-recompute:hover:not(:disabled) {
@@ -1153,6 +1168,7 @@
 .trend-table th {
   text-align: left;
   padding: 8px 12px;
+  font-family: var(--font-display);
   font-size: 11px;
   font-weight: 600;
   color: var(--text-dim);
@@ -1164,14 +1180,14 @@
 
 .trend-table td {
   padding: 6px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  font-family: monospace;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
 }
 
 .trend-loading,
 .trend-empty {
   text-align: center;
-  color: var(--text-dim);
+  color: var(--text-muted);
   padding: 40px 0;
   font-size: 14px;
 }
@@ -1194,12 +1210,12 @@
   cursor: pointer;
   font-size: 0.75rem;
   font-weight: 600;
-  font-family: inherit;
+  font-family: var(--font-body);
 }
 
 .session-report-btn:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
 }
 
 
@@ -1214,10 +1230,13 @@
 }
 
 .sessions-view__header h2 {
-  font-size: 18px;
+  font-family: var(--font-display);
+  font-size: 20px;
   font-weight: 700;
   color: var(--text);
   margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .sessions-view__analysis {
@@ -1225,4 +1244,3 @@
   padding-top: 16px;
   margin-top: 8px;
 }
-
