@@ -88,6 +88,17 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
             recording = str(value).lower() in ("true", "1", "on")
             if recorder:
                 if recording:
+                    # Generate a new output file on resume so the user
+                    # gets a fresh recording (the old file may have been
+                    # deleted while paused).
+                    from datetime import datetime
+
+                    rec_dir = cfg.output_path.parent
+                    rec_dir.mkdir(parents=True, exist_ok=True)
+                    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+                    freq_str = format_frequency(cfg.freq).replace(" ", "").replace(".", "_")
+                    new_path = rec_dir / f"recording_{freq_str}_{cfg.mod}_{ts}.wav"
+                    recorder.rotate_file(new_path)
                     recorder.unpause()
                 else:
                     recorder.pause()

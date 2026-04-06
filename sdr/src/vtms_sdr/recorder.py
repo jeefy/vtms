@@ -87,6 +87,7 @@ class AudioRecorder:
         self._squelch_was_open = False
         self._last_above_time: float = 0.0
         self._progress_callback: Callable[[float, int, int], None] | None = None
+        self._rotate_path: Path | None = None
 
         if self.audio_format not in ("wav",):
             raise ValueError(f"Unsupported format '{self.audio_format}'. Use 'wav'.")
@@ -98,6 +99,13 @@ class AudioRecorder:
     def unpause(self) -> None:
         """Resume recording after a pause."""
         self._paused.clear()
+
+    def rotate_file(self, new_path: str | Path) -> None:
+        """Request the writer to close the current file and open a new one.
+
+        Takes effect on the next audio block. Safe to call from any thread.
+        """
+        self._rotate_path = Path(new_path)
 
     def stop(self) -> None:
         """Signal the recorder to stop after the current block."""
@@ -222,26 +230,42 @@ class AudioRecorder:
         if not wav_path.suffix:
             wav_path = wav_path.with_suffix(".wav")
 
-        with sf.SoundFile(
-            str(wav_path),
-            mode="w",
-            samplerate=self.sample_rate,
-            channels=1,
-            format="WAV",
-            subtype="FLOAT",
-        ) as wav_file:
-            write_queue: queue.Queue = queue.Queue(maxsize=_WRITE_QUEUE_SIZE)
+        def _open_wav(path: Path) -> sf.SoundFile:
+            return sf.SoundFile(
+                str(path),
+                mode="w",
+                samplerate=self.sample_rate,
+                channels=1,
+                format="WAV",
+                subtype="FLOAT",
+            )
 
-            def _writer_thread() -> None:
-                while True:
-                    block = write_queue.get()
-                    if block is None:
-                        break
-                    wav_file.write(block)
+        wav_file = _open_wav(wav_path)
+        write_queue: queue.Queue = queue.Queue(maxsize=_WRITE_QUEUE_SIZE)
+        _ROTATE = object()  # sentinel
 
-            writer = threading.Thread(target=_writer_thread, daemon=True)
-            writer.start()
+        def _writer_thread() -> None:
+            nonlocal wav_file, wav_path
+            while True:
+                block = write_queue.get()
+                if block is None:
+                    break
+                if block is _ROTATE:
+                    # Close current file, open new one
+                    wav_file.close()
+                    new_path = self._rotate_path
+                    if new_path is not None:
+                        wav_path = new_path
+                        self._rotate_path = None
+                    wav_file = _open_wav(wav_path)
+                    self._samples_written = 0
+                    continue
+                wav_file.write(block)
 
+        writer = threading.Thread(target=_writer_thread, daemon=True)
+        writer.start()
+
+        try:
             for item in audio_generator:
                 if self._stopped.is_set():
                     break
@@ -257,6 +281,13 @@ class AudioRecorder:
                     elapsed = time.time() - self._start_time
                     if elapsed >= duration:
                         break
+
+                # Check for file rotation request
+                if self._rotate_path is not None:
+                    try:
+                        write_queue.put_nowait(_ROTATE)
+                    except queue.Full:
+                        pass
 
                 is_above = self._is_above_squelch(iq_power)
 
@@ -285,8 +316,10 @@ class AudioRecorder:
                 # Print progress
                 self._print_progress()
 
+        finally:
             write_queue.put(None)
             writer.join()
+            wav_file.close()
 
         # Flush any remaining transcription buffer on stop
         if self._transcriber and self._squelch_was_open:

@@ -435,10 +435,9 @@ class FMDemodulator(Demodulator):
         # Stage 7: AGC — adjust gain based on signal level.
         audio = self._apply_agc(audio)
 
-        # Stage 8: Soft-clip to [-1, 1] — no per-block normalization.
-        # The discriminator gain gives us properly scaled audio;
-        # just clip any over-deviated peaks.
-        audio = np.clip(audio, -1.0, 1.0)
+        # Stage 8: Soft-clip to [-1, 1] using tanh to avoid hard
+        # clipping distortion on over-deviated peaks.
+        audio = np.tanh(audio)
 
         if np.any(~np.isfinite(audio)):
             logger.warning(
@@ -753,8 +752,8 @@ class WBFMDemodulator(Demodulator):
         # Stage 7: AGC.
         audio = self._apply_agc(audio)
 
-        # Stage 8: Soft-clip.
-        audio = np.clip(audio, -1.0, 1.0)
+        # Stage 8: Soft-clip using tanh.
+        audio = np.tanh(audio)
 
         if np.any(~np.isfinite(audio)):
             logger.warning(
@@ -848,9 +847,8 @@ class AMDemodulator(Demodulator):
         if self._decimation_factor > 1:
             audio = self._multi_decimate(audio, self._decimation_factor)
 
-        # Clip to [-1, 1] — no per-block normalization to preserve
-        # relative amplitude across blocks.
-        audio = np.clip(audio, -1.0, 1.0)
+        # Soft-clip to [-1, 1] using tanh to avoid hard clipping distortion.
+        audio = np.tanh(audio)
 
         if np.any(~np.isfinite(audio)):
             logger.warning(
@@ -925,9 +923,8 @@ class SSBDemodulator(Demodulator):
         if self._decimation_factor > 1:
             audio = self._multi_decimate(audio, self._decimation_factor)
 
-        # Clip to [-1, 1] — no per-block normalization to preserve
-        # relative amplitude across blocks.
-        audio = np.clip(audio, -1.0, 1.0)
+        # Soft-clip to [-1, 1] using tanh to avoid hard clipping distortion.
+        audio = np.tanh(audio)
 
         if np.any(~np.isfinite(audio)):
             logger.warning(
