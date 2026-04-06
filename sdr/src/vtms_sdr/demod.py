@@ -422,6 +422,38 @@ class FMDemodulator(Demodulator):
         phase_diff = np.angle(filtered * np.conj(delayed))
         audio = phase_diff * self._discriminator_gain
 
+        # Stage 4b: Intra-block spike blanker.
+        # RTL-SDR drops IQ samples mid-block at async USB buffer
+        # boundaries, producing a phase discontinuity that the FM
+        # discriminator converts to a massive spike (±4.8 for a
+        # full π jump).  The boundary glitch repair (stage 9) only
+        # checks the start of each block; this catches glitches
+        # anywhere inside the block.
+        # Threshold: legitimate NBFM deviation produces |audio|≤1.0
+        # (with slight over-deviation up to ~1.5).  Phase glitches
+        # produce |audio|>2.0.
+        spike_mask = np.abs(audio) > 2.0
+        if np.any(spike_mask):
+            spike_indices = np.where(spike_mask)[0]
+            # Expand the repair region by a guard of ±32 samples
+            # to cover filter ringing from the spike.
+            repair_mask = np.zeros(len(audio), dtype=bool)
+            for idx in spike_indices:
+                lo = max(0, idx - 32)
+                hi = min(len(audio), idx + 33)
+                repair_mask[lo:hi] = True
+            # Replace repaired samples with linear interpolation
+            # between the nearest clean samples on each side.
+            regions = np.diff(
+                np.concatenate(([0], repair_mask.astype(int), [0]))
+            )
+            starts = np.where(regions == 1)[0]
+            ends = np.where(regions == -1)[0]
+            for s, e in zip(starts, ends):
+                left = audio[s - 1] if s > 0 else 0.0
+                right = audio[e] if e < len(audio) else 0.0
+                audio[s:e] = np.linspace(left, right, e - s)
+
         # Stage 5: De-emphasis filter (75 µs).
         audio = self._apply_deemphasis(audio)
 
@@ -736,6 +768,25 @@ class WBFMDemodulator(Demodulator):
 
         phase_diff = np.angle(filtered * np.conj(delayed))
         audio = phase_diff * self._discriminator_gain
+
+        # Spike blanker (same as FMDemodulator — USB buffer glitches)
+        spike_mask = np.abs(audio) > 2.0
+        if np.any(spike_mask):
+            spike_indices = np.where(spike_mask)[0]
+            repair_mask = np.zeros(len(audio), dtype=bool)
+            for idx in spike_indices:
+                lo = max(0, idx - 32)
+                hi = min(len(audio), idx + 33)
+                repair_mask[lo:hi] = True
+            regions = np.diff(
+                np.concatenate(([0], repair_mask.astype(int), [0]))
+            )
+            starts = np.where(regions == 1)[0]
+            ends = np.where(regions == -1)[0]
+            for s, e in zip(starts, ends):
+                left = audio[s - 1] if s > 0 else 0.0
+                right = audio[e] if e < len(audio) else 0.0
+                audio[s:e] = np.linspace(left, right, e - s)
 
         # Stage 5: De-emphasis.
         audio, self._deemph_zi = lfilter(
