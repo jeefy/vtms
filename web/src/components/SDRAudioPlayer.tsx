@@ -82,15 +82,18 @@ export function SDRAudioPlayer({ wsUrl, isActive }: SDRAudioPlayerProps) {
       const numSamples = samples.length;
       if (numSamples === 0) return;
 
+      // Prevent scheduling in the past — Web Audio starts all
+      // past-scheduled sources at currentTime, causing overlap.
+      if (nextTimeRef.current < ctx.currentTime) {
+        nextTimeRef.current = ctx.currentTime;
+      }
+
       const buffer = ctx.createBuffer(1, numSamples, SAMPLE_RATE);
       buffer.getChannelData(0).set(samples);
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(gainNode);
-
-      // Schedule at nextTimeRef. If it's in the past, Web Audio
-      // plays immediately (catch-up) — no gap inserted.
       source.start(nextTimeRef.current);
       nextTimeRef.current += numSamples / SAMPLE_RATE;
     };
