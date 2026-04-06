@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/uv
-          key: uv-python-${{ hashFiles('client/uv.lock', 'ingest/uv.lock', 'lemons/uv.lock') }}
+          key: uv-python-${{ hashFiles('client/uv.lock', 'ingest/uv.lock', 'lemons/uv.lock', 'gopro-dump/uv.lock') }}
           restore-keys: uv-python-
 
       - name: Configure Nexus apt proxy
@@ -103,6 +103,20 @@ jobs:
       - name: "lemons: test"
         run: uv run pytest tests/ -v
         working-directory: lemons
+        timeout-minutes: 5
+
+      - name: "gopro-dump: install"
+        run: uv sync
+        working-directory: gopro-dump
+        timeout-minutes: 5
+
+      - name: "gopro-dump: lint"
+        run: uv run ruff check src/ tests/
+        working-directory: gopro-dump
+
+      - name: "gopro-dump: test"
+        run: uv run pytest tests/ -v
+        working-directory: gopro-dump
         timeout-minutes: 5
 
   # ── CI: Python SDR lint & test (isolated — 716 tests, heavy memory) ──

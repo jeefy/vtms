@@ -73,6 +73,24 @@ lemons-lint:
 lemons-test:
 	cd lemons && uv run pytest tests/ -v
 
+# ── Python (gopro-dump) ──────────────────────────────────
+.PHONY: gopro-dump-install gopro-dump-test gopro-dump-lint gopro-dump-format gopro-dump-run
+
+gopro-dump-install:
+	cd gopro-dump && uv sync
+
+gopro-dump-test:
+	cd gopro-dump && uv run pytest tests/ -v
+
+gopro-dump-lint:
+	cd gopro-dump && uv run ruff check src/ tests/
+
+gopro-dump-format:
+	cd gopro-dump && uv run ruff format src/ tests/
+
+gopro-dump-run:
+	cd gopro-dump && uv run vtms-gopro-dump --help
+
 # ── Node (server + web) ───────────────────────────────
 .PHONY: node-install server-build server-dev web-build web-dev
 
@@ -140,10 +158,11 @@ ci-client: client-lint client-test
 ci-sdr: sdr-lint sdr-test
 ci-lemons: lemons-lint lemons-test
 ci-node: server-build web-build
-ci: ci-client ci-sdr ci-node ingest-test web-test server-test
+ci-gopro-dump: gopro-dump-lint gopro-dump-test
+ci: ci-client ci-sdr ci-gopro-dump ci-node ingest-test web-test server-test
 
-test: client-test sdr-test esp32-test ota-test ingest-test web-test server-test lemons-test
-lint: client-lint sdr-lint ingest-lint lemons-lint
+test: client-test sdr-test esp32-test ota-test ingest-test web-test server-test lemons-test gopro-dump-test
+lint: client-lint sdr-lint ingest-lint lemons-lint gopro-dump-lint
 
 # ── ESP32 MicroPython Devices ──────────────────────────
 .PHONY: esp32-test flash-micropython monitor-esp32
