@@ -233,6 +233,32 @@ def main(ctx, verbose):
     default=False,
     help="Disable automatic frequency correction. Use if PPM is already calibrated.",
 )
+@click.option(
+    "--audio-source",
+    type=click.Choice(["k1pro", "sdr", "auto"], case_sensitive=False),
+    default="auto",
+    show_default=True,
+    help="Audio source: k1pro (USB audio), sdr (RTL-SDR), auto (detect K1 PRO, fallback to SDR).",
+)
+@click.option(
+    "--alsa-device",
+    type=str,
+    default=None,
+    help="ALSA device name for K1 PRO capture (auto-detected if not specified).",
+)
+@click.option(
+    "--tx-enabled",
+    is_flag=True,
+    default=False,
+    help="Enable alert-triggered TTS radio transmission via K1 PRO.",
+)
+@click.option(
+    "--tx-cooldown",
+    type=float,
+    default=60.0,
+    show_default=True,
+    help="Minimum seconds between alert transmissions per alert type.",
+)
 def record(
     freq,
     mod,
@@ -259,6 +285,10 @@ def record(
     mqtt_prefix,
     audio_ws_port,
     no_afc,
+    audio_source,
+    alsa_device,
+    tx_enabled,
+    tx_cooldown,
 ):
     """Record audio from a frequency.
 
@@ -316,13 +346,23 @@ def record(
         if dcs_code is None and "dcs_code" in preset:
             dcs_code = int(preset["dcs_code"])
 
+    # --- Resolve audio source ---
+    if audio_source == "auto":
+        from .audio_capture import detect_k1pro
+
+        if detect_k1pro() is not None:
+            audio_source = "k1pro"
+            click.echo("Audio source: K1 PRO (auto-detected)", err=True)
+        else:
+            audio_source = "sdr"
+
     # Apply defaults for values still unset
     if mod is None:
         mod = "fm"
     if gain is None:
         gain = "auto"
     if squelch is None:
-        squelch = -30.0
+        squelch = -40.0 if audio_source == "k1pro" else -30.0
     if ppm is None:
         ppm = 0
 
@@ -334,18 +374,25 @@ def record(
             click.echo(f"Error: Invalid DCS code {dcs_code}.", err=True)
             sys.exit(1)
 
-    # Freq is required (either from CLI or preset)
-    if freq is None:
-        click.echo("Error: Must provide -f/--freq or --preset.", err=True)
-        sys.exit(1)
-
-    # Parse the frequency string
-    try:
-        freq = parse_frequency(freq) if isinstance(freq, str) else freq
-        validate_frequency(freq)
-    except ValueError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+    if audio_source == "k1pro":
+        if freq is not None:
+            try:
+                freq = parse_frequency(freq) if isinstance(freq, str) else freq
+            except ValueError as e:
+                click.echo(f"Error: {e}", err=True)
+                sys.exit(1)
+        else:
+            freq = 0
+    else:
+        if freq is None:
+            click.echo("Error: Must provide -f/--freq or --preset.", err=True)
+            sys.exit(1)
+        try:
+            freq = parse_frequency(freq) if isinstance(freq, str) else freq
+            validate_frequency(freq)
+        except ValueError as e:
+            click.echo(f"Error: {e}", err=True)
+            sys.exit(1)
 
     # Generate output filename if not specified
     if output is None:
@@ -420,6 +467,7 @@ def record(
         click.echo(f"DCS Code:   {dcs_code}", err=True)
     click.echo(f"Output:     {output_path}", err=True)
     click.echo(f"Format:     {audio_format.upper()}", err=True)
+    click.echo(f"Source:     {audio_source.upper()}", err=True)
     if transcriber_instance:
         click.echo(
             f"Transcribe: {transcriber_instance.model_size} model | "
@@ -440,13 +488,25 @@ def record(
     audio_ws_server = None
 
     try:
+        # Set up alert transmitter if requested
+        alert_tx_instance = None
+        if tx_enabled:
+            from .alert_tx import AlertTransmitter
+
+            alert_tx_instance = AlertTransmitter(
+                device=alsa_device,
+                cooldown_s=tx_cooldown,
+            )
+            alert_tx_instance.enabled = True
+
         if mqtt_broker is not None:
             from .mqtt_bridge import MqttBridge
             from .state import StateManager
 
             state_manager = StateManager()
             mqtt_bridge = MqttBridge(
-                state_manager, broker=mqtt_broker, prefix=mqtt_prefix
+                state_manager, broker=mqtt_broker, prefix=mqtt_prefix,
+                alert_tx=alert_tx_instance,
             )
             mqtt_bridge.start()
 
@@ -476,6 +536,9 @@ def record(
             state_manager=state_manager,
             audio_ws=audio_ws_server,
             afc=not no_afc,
+            audio_source=audio_source,
+            alsa_device=alsa_device,
+            alert_tx=alert_tx_instance,
         )
         stats = RecordingSession(config).run()
 

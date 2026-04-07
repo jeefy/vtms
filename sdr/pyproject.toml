@@ -28,6 +28,9 @@ transcribe = [
 monitor = [
     "sounddevice>=0.4.6",
 ]
+tx = [
+    "pyttsx3>=2.90",
+]
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
@@ -43,7 +46,7 @@ where = ["src"]
 
 [tool.uv]
 python-preference = "system"
-default-groups = ["dev", "transcribe", "monitor"]
+default-groups = ["dev", "transcribe", "monitor", "tx"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

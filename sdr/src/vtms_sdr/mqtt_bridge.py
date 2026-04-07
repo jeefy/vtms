@@ -81,6 +81,7 @@ class MqttBridge:
         sdr_device_index: int = 0,
         sdr_gain: str | float = "auto",
         sdr_ppm: int = 0,
+        alert_tx=None,
     ) -> None:
         self._state_manager = state_manager
         self._broker = broker
@@ -97,6 +98,7 @@ class MqttBridge:
         self._scan_thread: threading.Thread | None = None
         self._scan_scanner: FrequencyScanner | None = None
         self._scan_lock = threading.Lock()
+        self._alert_tx = alert_tx
 
     def start(self) -> None:
         """Connect to the broker and begin bridging state/control."""
@@ -140,6 +142,11 @@ class MqttBridge:
         client.subscribe(scan_topic)
         logger.info("Subscribed to %s and %s", control_topic, scan_topic)
 
+        if self._alert_tx is not None:
+            alert_topic = f"{self._prefix}alert/tx"
+            client.subscribe(alert_topic)
+            logger.info("Subscribed to %s", alert_topic)
+
     def _on_message(self, client, userdata, msg) -> None:
         """Route incoming MQTT messages to control or scan handlers."""
         control_prefix = f"{self._prefix}sdr/control/"
@@ -149,6 +156,8 @@ class MqttBridge:
             self._handle_control(msg, control_prefix)
         elif msg.topic.startswith(scan_prefix):
             self._handle_scan(msg, scan_prefix)
+        elif msg.topic == f"{self._prefix}alert/tx":
+            self._handle_alert_tx(msg)
 
     def _handle_control(self, msg, control_prefix: str) -> None:
         action = msg.topic[len(control_prefix) :]
@@ -177,6 +186,25 @@ class MqttBridge:
 
         elif action == "cancel":
             self._cancel_scan()
+
+    def _handle_alert_tx(self, msg) -> None:
+        """Handle an alert TX request from MQTT."""
+        if self._alert_tx is None:
+            return
+
+        try:
+            payload = json.loads(msg.payload.decode("utf-8", errors="replace"))
+            text = payload.get("text", "")
+            alert_type = payload.get("alert_type", "default")
+            if text:
+                threading.Thread(
+                    target=self._alert_tx.speak,
+                    args=(text, alert_type),
+                    daemon=True,
+                    name="alert-tx",
+                ).start()
+        except (json.JSONDecodeError, ValueError):
+            logger.warning("Invalid alert TX payload: %s", msg.payload)
 
     # -- State publishing -----------------------------------------------------
 

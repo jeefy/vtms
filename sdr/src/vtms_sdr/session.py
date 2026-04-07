@@ -16,6 +16,7 @@ from .errors import SDRStreamError
 from .utils import format_frequency
 
 if TYPE_CHECKING:
+    from .alert_tx import AlertTransmitter
     from .audio_ws import AudioWSServer
     from .monitor import AudioMonitor
     from .state import StateManager
@@ -151,6 +152,55 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
         logger.warning("Failed to apply control %s=%r", action, value, exc_info=True)
 
 
+def _apply_k1pro_control(action, value, recorder, sm, cfg):
+    """Apply a control command in K1 PRO mode (no SDR hardware)."""
+    try:
+        if action == "set_squelch":
+            db = float(value)
+            if recorder:
+                recorder.squelch_db = db
+            cfg.squelch_db = db
+            if sm:
+                sm.update("squelch_db", db)
+
+        elif action == "set_squelch_hold":
+            hold_s = float(value)
+            cfg.squelch_hold_s = max(0.0, hold_s)
+            if recorder:
+                recorder.squelch_hold_s = cfg.squelch_hold_s
+            if sm:
+                sm.update("squelch_hold_s", cfg.squelch_hold_s)
+
+        elif action == "set_recording":
+            recording = str(value).lower() in ("true", "1", "on")
+            if recorder:
+                if recording:
+                    from datetime import datetime
+
+                    rec_dir = cfg.output_path.parent
+                    rec_dir.mkdir(parents=True, exist_ok=True)
+                    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+                    new_path = rec_dir / f"recording_k1pro_{ts}.wav"
+                    recorder.rotate_file(new_path)
+                    recorder.unpause()
+                else:
+                    recorder.pause()
+            if sm:
+                sm.update("recording", recording)
+
+        elif action == "set_tx_enabled":
+            enabled = str(value).lower() in ("true", "1", "on")
+            if cfg.alert_tx is not None:
+                cfg.alert_tx.enabled = enabled
+            if sm:
+                sm.update("tx_enabled", enabled)
+
+    except Exception:
+        logger.warning(
+            "Failed to apply K1 PRO control %s=%r", action, value, exc_info=True
+        )
+
+
 @dataclass
 class RecordConfig:
     """Resolved configuration for a recording session."""
@@ -175,6 +225,9 @@ class RecordConfig:
     reconnect_interval_s: float = 5.0
     max_reconnects: int = 0  # 0 = unlimited
     afc: bool = True  # Enable automatic frequency correction
+    audio_source: str = "sdr"  # "k1pro" or "sdr"
+    alsa_device: str | None = None
+    alert_tx: AlertTransmitter | None = None
 
 
 class RecordingSession:
@@ -194,10 +247,13 @@ class RecordingSession:
             Stats dict from the recorder with keys:
             file, audio_duration_sec, file_size_bytes.
         """
+        cfg = self.config
+        if cfg.audio_source == "k1pro":
+            return self._run_k1pro()
+
         from .demod import Demodulator
         from .sdr import SDRDevice
 
-        cfg = self.config
         sm = cfg.state_manager
         cmd_queue = _queue.SimpleQueue()
         recorder_holder = [None]
@@ -370,6 +426,112 @@ class RecordingSession:
 
         return {}
 
+    def _run_k1pro(self) -> dict:
+        """Execute a K1 PRO recording session (ALSA capture, no SDR)."""
+        from .audio_capture import audio_rms_db, capture_stream
+
+        cfg = self.config
+        sm = cfg.state_manager
+        cmd_queue = _queue.SimpleQueue()
+        recorder_holder = [None]
+
+        if sm is not None:
+            sm.on_control(lambda action, value: cmd_queue.put((action, value)))
+
+        try:
+            if sm is not None:
+                sm.update("freq", cfg.freq)
+                sm.update("audio_source", "k1pro")
+                sm.update("squelch_db", cfg.squelch_db)
+                sm.update("squelch_hold_s", cfg.squelch_hold_s)
+                sm.update("recording", True)
+                sm.update("status", "recording")
+
+            if cfg.transcriber:
+                cfg.transcriber.write_log_header(
+                    format_frequency(cfg.freq), "k1pro"
+                )
+
+            def audio_stream():
+                import numpy as np
+
+                last_above_t = 0.0
+                _squelch_was_open = False
+                _FADE_LEN = 96  # ~2 ms @ 48 kHz
+                _last_signal_tail = np.float32(0.0)
+
+                for raw_block in capture_stream(device=cfg.alsa_device):
+                    # Drain pending control commands
+                    while True:
+                        try:
+                            action, value = cmd_queue.get_nowait()
+                        except _queue.Empty:
+                            break
+                        _apply_k1pro_control(
+                            action, value, recorder_holder[0], sm, cfg,
+                        )
+
+                    audio_power = audio_rms_db(raw_block)
+                    now = time.monotonic()
+
+                    if audio_power > cfg.squelch_db:
+                        last_above_t = now
+                    squelch_open = (
+                        audio_power > cfg.squelch_db
+                        or (now - last_above_t) < cfg.squelch_hold_s
+                    )
+
+                    # Squelch crossfade
+                    audio = raw_block
+                    n = len(audio)
+                    fade = min(_FADE_LEN, n)
+                    if squelch_open and not _squelch_was_open:
+                        ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
+                        audio = audio.copy()
+                        audio[:fade] *= ramp
+                    elif not squelch_open and _squelch_was_open:
+                        audio = np.zeros_like(audio)
+                        ramp = np.linspace(
+                            _last_signal_tail, 0.0, fade, dtype=np.float32,
+                        )
+                        audio[:fade] = ramp
+                    elif not squelch_open:
+                        audio = np.zeros_like(audio)
+
+                    if squelch_open:
+                        _last_signal_tail = (
+                            audio[-1] if n > 0 else np.float32(0.0)
+                        )
+                    _squelch_was_open = squelch_open
+
+                    if sm is not None:
+                        sm.update("signal_power", float(audio_power))
+                    if cfg.audio_ws is not None:
+                        cfg.audio_ws.broadcast(audio.tobytes())
+
+                    yield (audio_power, audio)
+
+            if cfg.monitor:
+                stats = self._run_with_monitor(
+                    cfg, audio_stream, recorder_holder=recorder_holder,
+                )
+            else:
+                stats = self._run_headless(
+                    cfg, audio_stream, recorder_holder=recorder_holder,
+                )
+            return stats
+
+        except KeyboardInterrupt:
+            logger.info("Recording interrupted by user")
+
+        finally:
+            if sm is not None:
+                sm.update("status", "stopped")
+            if cfg.transcriber:
+                cfg.transcriber.close()
+
+        return {}
+
     def _run_headless(
         self, cfg: RecordConfig, audio_stream, recorder_holder=None
     ) -> dict:
@@ -413,6 +575,8 @@ class RecordingSession:
         )
         if recorder_holder is not None:
             recorder_holder[0] = recorder
+        if cfg.alert_tx is not None:
+            cfg.alert_tx.set_mute_callbacks(recorder.pause, recorder.unpause)
         return recorder.record(audio_stream(), duration=cfg.duration)
 
     def _run_with_monitor(
@@ -451,6 +615,8 @@ class RecordingSession:
             )
             if recorder_holder is not None:
                 recorder_holder[0] = recorder
+            if cfg.alert_tx is not None:
+                cfg.alert_tx.set_mute_callbacks(recorder.pause, recorder.unpause)
 
             monitor_ui = MonitorUI(
                 freq=cfg.freq,
