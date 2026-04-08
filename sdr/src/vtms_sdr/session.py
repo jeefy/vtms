@@ -265,7 +265,7 @@ class RecordingSession:
                             sm.update("squelch_db", cfg.squelch_db)
                             sm.update("squelch_hold_s", cfg.squelch_hold_s)
                             sm.update("ppm", cfg.ppm)
-                            sm.update("recording", True)
+                            sm.update("recording", False)
                             sm.update("status", "recording")
 
                         demod = Demodulator.create(
@@ -430,7 +430,7 @@ class RecordingSession:
             if sm is not None:
                 sm.update("freq", cfg.freq)
                 sm.update("audio_source", "k1pro")
-                sm.update("recording", True)
+                sm.update("recording", False)
                 sm.update("status", "recording")
 
             if cfg.transcriber:
@@ -525,6 +525,7 @@ class RecordingSession:
             dcs_decoder=dcs_decoder,
             squelch_callback=squelch_cb,
         )
+        recorder.pause()  # Start paused; recording triggered via control
         if recorder_holder is not None:
             recorder_holder[0] = recorder
         if cfg.alert_tx is not None:
@@ -565,6 +566,7 @@ class RecordingSession:
                 audio_monitor=cfg.monitor,
                 dcs_decoder=dcs_decoder,
             )
+            recorder.pause()  # Start paused; recording triggered via control
             if recorder_holder is not None:
                 recorder_holder[0] = recorder
             if cfg.alert_tx is not None:
