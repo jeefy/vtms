@@ -18,6 +18,9 @@ services:
       - POSTGRES_USER={{ postgres_user }}
       - POSTGRES_PASSWORD={{ postgres_password }}
       - POSTGRES_DATABASE={{ postgres_database }}
+      - GOPRO_DUMP_ENABLED={{ gopro_dump_enabled | default('true') }}
+      - GOPRO_DUMP_DEST={{ gopro_dump_dest | default('/mnt/footage') }}
+      - GOPRO_DUMP_POLL_S={{ gopro_dump_poll_s | default('5') }}
 
   vtms-sdr:
     image: {{ registry }}/vtms-sdr:latest
@@ -27,14 +30,18 @@ services:
     network_mode: host
     volumes:
       - /dev/bus/usb:/dev/bus/usb
+      - /dev/snd:/dev/snd
       - /home/car/sdr-recordings:/app/recordings
     command: >-
       record
-      --freq 462.5625M
+      --freq {{ sdr_freq | default('462.5625M') }}
+      --audio-source k1pro
       --mqtt-broker {{ mqtt_server }}
       --mqtt-prefix {{ mqtt_prefix | default('lemons/') }}
       --audio-ws-port {{ sdr_audio_ws_port | default('9003') }}
       --transcribe
+      --tx-enabled
+      --tx-cooldown {{ sdr_tx_cooldown | default('60') }}
 
 volumes:
   vtms-web-data:
