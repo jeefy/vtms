@@ -28,6 +28,7 @@ _K1PRO_NAMES = (
     "C-Media",
     "USB Audio Device",
     "USB PnP Sound Device",
+    "USB Audio",
 )
 
 CAPTURE_SAMPLE_RATE = 48000
