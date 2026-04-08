@@ -127,6 +127,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
               recording: sdr.recording,
               squelch_open: sdr.squelch_open,
               autotune_status: sdr.autotune_status,
+              audio_source: sdr.audio_source,
             }}
             transcriptions={sdr.transcriptions}
             connectionStatus={sdr.connectionStatus}
