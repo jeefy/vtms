@@ -58,6 +58,7 @@ export function SDRPanel({
   const isActive = state.status === "recording" && connectionStatus === "connected";
   const isReconnecting = state.status === "reconnecting" && connectionStatus === "connected";
   const isScanning = scanStatus === "scanning";
+  const isK1Pro = state.audio_source === "k1pro";
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -71,10 +72,10 @@ export function SDRPanel({
       switch (e.key) {
         case "+":
         case "=":
-          onPublish("set_gain", typeof state.gain === "number" ? Math.min(50, state.gain + 1) : 20);
+          if (!isK1Pro) onPublish("set_gain", typeof state.gain === "number" ? Math.min(50, state.gain + 1) : 20);
           break;
         case "-":
-          onPublish("set_gain", typeof state.gain === "number" ? Math.max(0, state.gain - 1) : 20);
+          if (!isK1Pro) onPublish("set_gain", typeof state.gain === "number" ? Math.max(0, state.gain - 1) : 20);
           break;
         case "s":
           onPublish("set_squelch", (state.squelch_db ?? -30) - 1);
@@ -83,7 +84,7 @@ export function SDRPanel({
           onPublish("set_squelch", (state.squelch_db ?? -30) + 1);
           break;
         case "a":
-          onPublish("autotune", "");
+          if (!isK1Pro) onPublish("autotune", "");
           break;
         case " ":
           e.preventDefault();
@@ -98,25 +99,25 @@ export function SDRPanel({
   return (
     <div className="sdr-panel">
       <div className="sdr-panel__header">
-        <h2 className="sdr-panel__title">SDR Radio</h2>
+        <h2 className="sdr-panel__title">{isK1Pro ? "Radio Monitor" : "SDR Radio"}</h2>
         <div className="sdr-panel__header-actions">
-          <span className="sdr-panel__kbd-hint" title="Keyboard: +/- gain, s/S squelch, a autotune, Space rec">⌨</span>
-          {isScanning ? (
-            <button 
-              className="sdr-panel__scan-btn sdr-panel__scan-btn--cancel" 
+          <span className="sdr-panel__kbd-hint" title={isK1Pro ? "Keyboard: s/S squelch, Space rec" : "Keyboard: +/- gain, s/S squelch, a autotune, Space rec"}>⌨</span>
+          {!isK1Pro && (isScanning ? (
+            <button
+              className="sdr-panel__scan-btn sdr-panel__scan-btn--cancel"
               onClick={onCancelScan}
             >
               Stop Scan {scanProgress !== null ? `(${scanProgress}%)` : ""}
             </button>
           ) : (
-            <button 
-              className="sdr-panel__scan-btn" 
+            <button
+              className="sdr-panel__scan-btn"
               onClick={() => setShowScanDialog(true)}
               disabled={connectionStatus !== "connected"}
             >
               Scan
             </button>
-          )}
+          ))}
         </div>
       </div>
 
@@ -158,6 +159,7 @@ export function SDRPanel({
         recording={state.recording}
         autotuneStatus={state.autotune_status}
         onPublish={onPublish}
+        isK1Pro={isK1Pro}
       />
 
       <SDRAudioPlayer wsUrl={audioWsUrl} isActive={isActive} />
@@ -166,15 +168,15 @@ export function SDRPanel({
 
       <RecordingsPanel serverUrl={serverUrl} />
 
-      {scanResults.length > 0 && (
-        <ScanResults 
-          results={scanResults} 
-          onTune={(freq) => onPublish("set_freq", freq)} 
+      {!isK1Pro && scanResults.length > 0 && (
+        <ScanResults
+          results={scanResults}
+          onTune={(freq) => onPublish("set_freq", freq)}
         />
       )}
 
-      {showScanDialog && (
-        <ScanDialog 
+      {!isK1Pro && showScanDialog && (
+        <ScanDialog
           initialFreqHz={state.freq || 144000000}
           onClose={() => setShowScanDialog(false)}
           onStart={onStartScan}

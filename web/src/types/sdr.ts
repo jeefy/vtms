@@ -23,6 +23,8 @@ export interface SDRState {
   squelch_open: boolean;
   /** Autotune status message (e.g. "Analyzing..." or result summary) */
   autotune_status: string | null;
+  /** Audio source: "k1pro" for USB audio interface, "sdr" for RTL-SDR */
+  audio_source: "k1pro" | "sdr" | null;
 }
 
 /** A single transcription line from the SDR session */
@@ -42,6 +44,7 @@ export type SDRControlAction =
   | "set_mod"
   | "set_recording"
   | "set_config"
+  | "set_tx_enabled"
   | "autotune";
 
 export interface ScanResultItem {

@@ -27,6 +27,8 @@ interface SDRControlsProps {
   autotuneStatus: string | null;
   /** Publish a control command to MQTT */
   onPublish: (action: SDRControlAction, value: string | number | Record<string, unknown>) => void;
+  /** K1 PRO mode — hide SDR-specific tuning controls */
+  isK1Pro?: boolean;
 }
 
 function freqToMhz(hz: number): string {
@@ -49,6 +51,7 @@ export function SDRControls({
   recording,
   autotuneStatus,
   onPublish,
+  isK1Pro = false,
 }: SDRControlsProps) {
   const [freqInput, setFreqInput] = useState(freq != null ? freqToMhz(freq) : "");
   const [freqError, setFreqError] = useState<string | null>(null);
@@ -157,59 +160,75 @@ export function SDRControls({
 
   return (
     <div className="sdr-controls">
-      <div className="sdr-controls__freq">
-        <input
-          type="text"
-          className={`sdr-controls__freq-input ${freqError ? "sdr-controls__freq-input--error" : ""}`}
-          value={freqInput}
-          onChange={(e) => {
-            const val = e.target.value;
-            setFreqInput(val);
-            const mhz = parseFloat(val);
-            if (val && !isNaN(mhz) && (mhz < RTL_SDR_MIN_MHZ || mhz > RTL_SDR_MAX_MHZ)) {
-              setFreqError(`Range: ${RTL_SDR_MIN_MHZ}–${RTL_SDR_MAX_MHZ} MHz`);
-            } else {
-              setFreqError(null);
-            }
-          }}
-          onKeyDown={handleFreqKeyDown}
-          disabled={!isActive}
-          aria-label="Frequency in MHz"
-        />
-        <span className="sdr-controls__freq-unit">MHz</span>
-        <button
-          className="sdr-controls__freq-set"
-          onClick={handleFreqSubmit}
-          disabled={!isActive}
-        >
-          Set
-        </button>
-      </div>
-      {freqError && <span className="sdr-controls__freq-error">{freqError}</span>}
+      {!isK1Pro && (
+        <>
+          <div className="sdr-controls__freq">
+            <input
+              type="text"
+              className={`sdr-controls__freq-input ${freqError ? "sdr-controls__freq-input--error" : ""}`}
+              value={freqInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFreqInput(val);
+                const mhz = parseFloat(val);
+                if (val && !isNaN(mhz) && (mhz < RTL_SDR_MIN_MHZ || mhz > RTL_SDR_MAX_MHZ)) {
+                  setFreqError(`Range: ${RTL_SDR_MIN_MHZ}–${RTL_SDR_MAX_MHZ} MHz`);
+                } else {
+                  setFreqError(null);
+                }
+              }}
+              onKeyDown={handleFreqKeyDown}
+              disabled={!isActive}
+              aria-label="Frequency in MHz"
+            />
+            <span className="sdr-controls__freq-unit">MHz</span>
+            <button
+              className="sdr-controls__freq-set"
+              onClick={handleFreqSubmit}
+              disabled={!isActive}
+            >
+              Set
+            </button>
+          </div>
+          {freqError && <span className="sdr-controls__freq-error">{freqError}</span>}
 
-      <div className="sdr-controls__row">
-        <label className="sdr-controls__mod-label">
-          <span>Modulation</span>
-          <select
-            className="sdr-controls__mod-select"
-            value={mod?.toLowerCase() ?? "fm"}
-            onChange={handleModChange}
+          <div className="sdr-controls__row">
+            <label className="sdr-controls__mod-label">
+              <span>Modulation</span>
+              <select
+                className="sdr-controls__mod-select"
+                value={mod?.toLowerCase() ?? "fm"}
+                onChange={handleModChange}
+                disabled={!isActive}
+              >
+                <option value="fm">FM</option>
+                <option value="am">AM</option>
+                <option value="ssb">SSB</option>
+              </select>
+            </label>
+
+            <button
+              className={`sdr-controls__recording-toggle ${recording ? "sdr-controls__recording-toggle--active" : ""}`}
+              onClick={handleRecordingToggle}
+              disabled={!isActive}
+            >
+              {recording ? "Recording" : "Paused"}
+            </button>
+          </div>
+        </>
+      )}
+
+      {isK1Pro && (
+        <div className="sdr-controls__row">
+          <button
+            className={`sdr-controls__recording-toggle ${recording ? "sdr-controls__recording-toggle--active" : ""}`}
+            onClick={handleRecordingToggle}
             disabled={!isActive}
           >
-            <option value="fm">FM</option>
-            <option value="am">AM</option>
-            <option value="ssb">SSB</option>
-          </select>
-        </label>
-
-        <button
-          className={`sdr-controls__recording-toggle ${recording ? "sdr-controls__recording-toggle--active" : ""}`}
-          onClick={handleRecordingToggle}
-          disabled={!isActive}
-        >
-          {recording ? "Recording" : "Paused"}
-        </button>
-      </div>
+            {recording ? "Recording" : "Paused"}
+          </button>
+        </div>
+      )}
 
       <div className="sdr-controls__sliders">
         <label className="sdr-controls__slider">
@@ -228,64 +247,70 @@ export function SDRControls({
           </span>
         </label>
 
-        <label className="sdr-controls__slider">
-          <span className="sdr-controls__slider-header">
-            <span>Gain</span>
-            <button
-              className={`sdr-controls__gain-mode ${isAutoGain ? "sdr-controls__gain-mode--auto" : ""}`}
-              onClick={handleGainToggle}
-              disabled={!isActive}
-              title={isAutoGain ? "Switch to manual gain" : "Switch to auto gain"}
-            >
-              {isAutoGain ? "Auto" : "Manual"}
-            </button>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={50}
-            step={1}
-            value={numericGain}
-            onChange={handleGainChange}
-            disabled={!isActive || isAutoGain}
-          />
-          <span className="sdr-controls__slider-value">
-            {gain != null ? (typeof gain === "string" ? gain : `${gain}`) : "\u2014"}
-          </span>
-        </label>
+        {!isK1Pro && (
+          <>
+            <label className="sdr-controls__slider">
+              <span className="sdr-controls__slider-header">
+                <span>Gain</span>
+                <button
+                  className={`sdr-controls__gain-mode ${isAutoGain ? "sdr-controls__gain-mode--auto" : ""}`}
+                  onClick={handleGainToggle}
+                  disabled={!isActive}
+                  title={isAutoGain ? "Switch to manual gain" : "Switch to auto gain"}
+                >
+                  {isAutoGain ? "Auto" : "Manual"}
+                </button>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={50}
+                step={1}
+                value={numericGain}
+                onChange={handleGainChange}
+                disabled={!isActive || isAutoGain}
+              />
+              <span className="sdr-controls__slider-value">
+                {gain != null ? (typeof gain === "string" ? gain : `${gain}`) : "\u2014"}
+              </span>
+            </label>
 
-        <label className="sdr-controls__slider">
-          <span>PPM</span>
-          <input
-            type="range"
-            min={-100}
-            max={100}
-            step={1}
-            value={ppm ?? 0}
-            onChange={handlePpmChange}
-            disabled={!isActive}
-          />
-          <span className="sdr-controls__slider-value">{ppm ?? 0}</span>
-        </label>
-      </div>
-
-      <div className="sdr-controls__autotune-row">
-        <button
-          className={`sdr-controls__autotune ${autotuning ? "sdr-controls__autotune--running" : ""}`}
-          onClick={handleAutotune}
-          disabled={!isActive || autotuning}
-          title="Auto-tune gain, squelch, and modulation"
-        >
-          {autotuning ? "Tuning..." : "Autotune"}
-        </button>
-        {showAutotuneResult && autotuneStatus && (
-          <span className="sdr-controls__autotune-result">
-            {autotuneStatus}
-          </span>
+            <label className="sdr-controls__slider">
+              <span>PPM</span>
+              <input
+                type="range"
+                min={-100}
+                max={100}
+                step={1}
+                value={ppm ?? 0}
+                onChange={handlePpmChange}
+                disabled={!isActive}
+              />
+              <span className="sdr-controls__slider-value">{ppm ?? 0}</span>
+            </label>
+          </>
         )}
       </div>
 
-      <PresetSelector onPublish={onPublish} isActive={isActive} />
+      {!isK1Pro && (
+        <div className="sdr-controls__autotune-row">
+          <button
+            className={`sdr-controls__autotune ${autotuning ? "sdr-controls__autotune--running" : ""}`}
+            onClick={handleAutotune}
+            disabled={!isActive || autotuning}
+            title="Auto-tune gain, squelch, and modulation"
+          >
+            {autotuning ? "Tuning..." : "Autotune"}
+          </button>
+          {showAutotuneResult && autotuneStatus && (
+            <span className="sdr-controls__autotune-result">
+              {autotuneStatus}
+            </span>
+          )}
+        </div>
+      )}
+
+      {!isK1Pro && <PresetSelector onPublish={onPublish} isActive={isActive} />}
     </div>
   );
 }
