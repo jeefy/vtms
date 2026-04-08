@@ -153,25 +153,13 @@ def _apply_control(action, value, sdr, recorder, demod_holder, sm, cfg):
 
 
 def _apply_k1pro_control(action, value, recorder, sm, cfg):
-    """Apply a control command in K1 PRO mode (no SDR hardware)."""
+    """Apply a control command in K1 PRO mode (no SDR hardware).
+
+    Squelch controls are intentionally omitted — the K1 PRO's
+    hardware squelch is authoritative.
+    """
     try:
-        if action == "set_squelch":
-            db = float(value)
-            if recorder:
-                recorder.squelch_db = db
-            cfg.squelch_db = db
-            if sm:
-                sm.update("squelch_db", db)
-
-        elif action == "set_squelch_hold":
-            hold_s = float(value)
-            cfg.squelch_hold_s = max(0.0, hold_s)
-            if recorder:
-                recorder.squelch_hold_s = cfg.squelch_hold_s
-            if sm:
-                sm.update("squelch_hold_s", cfg.squelch_hold_s)
-
-        elif action == "set_recording":
+        if action == "set_recording":
             recording = str(value).lower() in ("true", "1", "on")
             if recorder:
                 if recording:
@@ -442,8 +430,6 @@ class RecordingSession:
             if sm is not None:
                 sm.update("freq", cfg.freq)
                 sm.update("audio_source", "k1pro")
-                sm.update("squelch_db", cfg.squelch_db)
-                sm.update("squelch_hold_s", cfg.squelch_hold_s)
                 sm.update("recording", True)
                 sm.update("status", "recording")
 
@@ -452,14 +438,11 @@ class RecordingSession:
                     format_frequency(cfg.freq), "k1pro"
                 )
 
+            # Trust the K1 PRO's hardware squelch — disable software squelch
+            # so audio passes through unmodified.
+            cfg.squelch_db = -100.0
+
             def audio_stream():
-                import numpy as np
-
-                last_above_t = 0.0
-                _squelch_was_open = False
-                _FADE_LEN = 96  # ~2 ms @ 48 kHz
-                _last_signal_tail = np.float32(0.0)
-
                 for raw_block in capture_stream(device=cfg.alsa_device):
                     # Drain pending control commands
                     while True:
@@ -472,44 +455,13 @@ class RecordingSession:
                         )
 
                     audio_power = audio_rms_db(raw_block)
-                    now = time.monotonic()
-
-                    if audio_power > cfg.squelch_db:
-                        last_above_t = now
-                    squelch_open = (
-                        audio_power > cfg.squelch_db
-                        or (now - last_above_t) < cfg.squelch_hold_s
-                    )
-
-                    # Squelch crossfade
-                    audio = raw_block
-                    n = len(audio)
-                    fade = min(_FADE_LEN, n)
-                    if squelch_open and not _squelch_was_open:
-                        ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
-                        audio = audio.copy()
-                        audio[:fade] *= ramp
-                    elif not squelch_open and _squelch_was_open:
-                        audio = np.zeros_like(audio)
-                        ramp = np.linspace(
-                            _last_signal_tail, 0.0, fade, dtype=np.float32,
-                        )
-                        audio[:fade] = ramp
-                    elif not squelch_open:
-                        audio = np.zeros_like(audio)
-
-                    if squelch_open:
-                        _last_signal_tail = (
-                            audio[-1] if n > 0 else np.float32(0.0)
-                        )
-                    _squelch_was_open = squelch_open
 
                     if sm is not None:
                         sm.update("signal_power", float(audio_power))
                     if cfg.audio_ws is not None:
-                        cfg.audio_ws.broadcast(audio.tobytes())
+                        cfg.audio_ws.broadcast(raw_block.tobytes())
 
-                    yield (audio_power, audio)
+                    yield (audio_power, raw_block)
 
             if cfg.monitor:
                 stats = self._run_with_monitor(

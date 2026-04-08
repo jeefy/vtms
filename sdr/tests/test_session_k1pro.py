@@ -83,12 +83,12 @@ class TestRecordingSessionK1Pro:
             assert audio.dtype == np.float32
 
     @patch("vtms_sdr.audio_capture.capture_stream")
-    def test_k1pro_squelch_silences_quiet_blocks(self, mock_capture, tmp_path):
-        """Blocks below squelch should be silence-filled."""
+    def test_k1pro_passes_audio_unmodified(self, mock_capture, tmp_path):
+        """K1 PRO mode should pass audio through without software squelch."""
         quiet = np.full(2400, 1e-6, dtype=np.float32)
         mock_capture.return_value = iter([quiet])
 
-        cfg = self._make_config(tmp_path, squelch_db=-20.0, squelch_hold_s=0)
+        cfg = self._make_config(tmp_path)
         session = RecordingSession(cfg)
 
         captured = []
@@ -103,23 +103,10 @@ class TestRecordingSessionK1Pro:
             session.run()
 
         _, audio = captured[0]
-        assert float(np.max(np.abs(audio))) < 1e-5  # silence
+        np.testing.assert_array_equal(audio, quiet)
 
 
 class TestApplyK1ProControl:
-    def test_set_squelch(self):
-        from vtms_sdr.session import _apply_k1pro_control
-
-        recorder = MagicMock()
-        sm = MagicMock()
-        cfg = MagicMock()
-
-        _apply_k1pro_control("set_squelch", "-25.0", recorder, sm, cfg)
-
-        assert cfg.squelch_db == -25.0
-        assert recorder.squelch_db == -25.0
-        sm.update.assert_called_with("squelch_db", -25.0)
-
     def test_set_tx_enabled(self):
         from vtms_sdr.session import _apply_k1pro_control
 

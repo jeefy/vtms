@@ -362,7 +362,7 @@ def record(
     if gain is None:
         gain = "auto"
     if squelch is None:
-        squelch = -40.0 if audio_source == "k1pro" else -30.0
+        squelch = -30.0
     if ppm is None:
         ppm = 0
 
@@ -460,7 +460,8 @@ def record(
     click.echo(f"Frequency:  {format_frequency(freq)}", err=True)
     click.echo(f"Modulation: {mod.upper()}", err=True)
     click.echo(f"Gain:       {gain_val}", err=True)
-    click.echo(f"Squelch:    {squelch:.0f} dB", err=True)
+    if audio_source != "k1pro":
+        click.echo(f"Squelch:    {squelch:.0f} dB", err=True)
     if ppm:
         click.echo(f"PPM:        {ppm}", err=True)
     if dcs_code:
