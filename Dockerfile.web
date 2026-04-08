@@ -34,12 +34,21 @@ FROM --platform=$TARGETPLATFORM node:22-alpine AS runtime
 
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
+# Python + ffmpeg for gopro-dump (spawned as child process by the server)
+RUN apk add --no-cache python3 py3-pip ffmpeg \
+ && python3 -m ensurepip
+
 WORKDIR /app/server
 
 # Install production dependencies only
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml /app/
 COPY server/package.json ./
 RUN cd /app && pnpm install --frozen-lockfile --filter vtms-server --prod
+
+# Install gopro-dump CLI
+COPY gopro-dump/ /tmp/gopro-dump/
+RUN pip install --no-cache-dir --break-system-packages /tmp/gopro-dump/ \
+ && rm -rf /tmp/gopro-dump/
 
 # Copy compiled server
 COPY --from=build-server /build/server/dist ./dist

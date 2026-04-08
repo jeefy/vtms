@@ -7,6 +7,9 @@ services:
     volumes:
       - vtms-web-data:/app/server/data
       - /home/car/sdr-recordings:/app/recordings
+      - /media:/media:ro
+      - /mnt:/mnt
+      - {{ gopro_dump_dest | default('/mnt/footage') }}:{{ gopro_dump_dest | default('/mnt/footage') }}
     environment:
       - PORT=3001
       - HOST=0.0.0.0
