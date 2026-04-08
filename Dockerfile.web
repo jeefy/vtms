@@ -35,8 +35,7 @@ FROM --platform=$TARGETPLATFORM node:22-alpine AS runtime
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Python + ffmpeg for gopro-dump (spawned as child process by the server)
-RUN apk add --no-cache python3 py3-pip ffmpeg \
- && python3 -m ensurepip
+RUN apk add --no-cache python3 py3-pip ffmpeg
 
 WORKDIR /app/server
 
