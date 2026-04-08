@@ -15,6 +15,7 @@ import { loadConfig, saveConfig, getDefaultConfig, type AppConfig } from "./conf
 import { runMigrations } from "./migrate.js";
 import { shutdownPool } from "./db.js";
 import { requireApiKey } from "./auth.js";
+import { startGoProWatcher, stopGoProWatcher } from "./gopro-watcher.js";
 
 import { telemetryRouter } from "./telemetry-api.js";
 import { driverRouter } from "./driver-api.js";
@@ -379,6 +380,34 @@ if (existsSync(publicDir)) {
     });
   });
 
+  // ── Backend MQTT client (for watcher + subscriptions) ──
+  let mqttClient: mqtt.MqttClient | null = null;
+  try {
+    const config = await loadConfig();
+    const mqttUrl = config.ota?.mqttUrl ?? "mqtt://localhost:1883";
+    mqttClient = mqtt.connect(mqttUrl, {
+      clientId: `vtms-server-${process.pid}`,
+      reconnectPeriod: 5000,
+    });
+    mqttClient.on("connect", () => {
+      console.log("[mqtt] Backend MQTT client connected");
+    });
+    mqttClient.on("error", (err) => {
+      console.error("[mqtt] Backend MQTT client error:", err.message);
+    });
+  } catch (err) {
+    console.error("[mqtt] Failed to create backend MQTT client:", err);
+  }
+
+  // ── GoPro SD card watcher ────────────────────────────
+  if (process.env.GOPRO_DUMP_ENABLED !== "false" && mqttClient) {
+    startGoProWatcher(mqttClient, {
+      pollIntervalMs:
+        parseInt(process.env.GOPRO_DUMP_POLL_S ?? "5", 10) * 1000,
+      dest: process.env.GOPRO_DUMP_DEST ?? "/mnt/footage",
+    });
+  }
+
   // ── Graceful shutdown ──────────────────────────────
 
   async function shutdown(signal: string): Promise<void> {
@@ -392,6 +421,14 @@ if (existsSync(publicDir)) {
     // Close all WebSocket proxy connections
     for (const ws of mqttProxyWss.clients) {
       ws.close();
+    }
+
+    // Stop GoPro watcher
+    stopGoProWatcher();
+
+    // Close backend MQTT client
+    if (mqttClient) {
+      mqttClient.end(true);
     }
 
     // Drain the database pool

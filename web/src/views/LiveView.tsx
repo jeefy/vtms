@@ -9,6 +9,7 @@ interface LiveViewProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
+  goProDump?: ReactNode;
 }
 
 export function LiveView(props: LiveViewProps) {

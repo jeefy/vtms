@@ -19,6 +19,8 @@ import { LapTimerProvider, useLapTimerContext } from "./contexts/LapTimerContext
 import { AlertProvider, useAlertContext } from "./contexts/AlertContext";
 import { useCamera } from "./hooks/useCamera";
 import { useSDR } from "./hooks/useSDR";
+import { useGoProDump } from "./hooks/useGoProDump";
+import { GoProDumpPanel } from "./components/GoProDumpPanel";
 import { useConfig } from "./hooks/useConfig";
 import { useFirmware } from "./hooks/useFirmware";
 import { useDrivers } from "./hooks/useDrivers";
@@ -52,6 +54,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
     loading || config.camera.mode !== "webrtc" ? "" : config.camera.whepUrl,
   );
   const sdr = useSDR(config.mqtt.topicPrefix);
+  const goProDump = useGoProDump(config.mqtt.topicPrefix);
   const drivers = useDrivers();
   const session = useSession();
   const firmware = useFirmware(config.mqtt.topicPrefix);
@@ -138,6 +141,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             onCancelScan={sdr.cancelScan}
           />
         }
+        goProDump={<GoProDumpPanel state={goProDump} />}
         lapTimer={
           <LapTimerPanel
             state={{

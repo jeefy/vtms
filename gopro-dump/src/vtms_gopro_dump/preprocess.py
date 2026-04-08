@@ -8,10 +8,14 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 import click
 
 from .gps import extract_gps
+
+# Callback signature: (event_type, *args) — see preprocess_directory for usage
+OnPreprocessProgress = Callable[..., None]
 
 # GoPro naming: GH010078.MP4 or GX010078.MP4
 # First 2 chars = mode (GH=H.264, GX=HEVC, GL=Lite)
@@ -132,6 +136,7 @@ def preprocess_directory(
     *,
     dry_run: bool = False,
     verbose: bool = False,
+    on_progress: OnPreprocessProgress | None = None,
 ) -> PreprocessResult:
     """Pre-process all GoPro footage in a directory.
 
@@ -175,6 +180,8 @@ def preprocess_directory(
             result.recordings_merged += 1
             result.gps_extracted += 1
             result.output_files.append(output_mp4)
+            if on_progress:
+                on_progress("merge", [c.name for c in chapters], output_mp4.name)
             continue
 
         # Step 3: Merge (or rename for single chapters)
@@ -182,6 +189,8 @@ def preprocess_directory(
             merge_chapters(chapters, output_mp4)
             result.recordings_merged += 1
             result.output_files.append(output_mp4)
+            if on_progress:
+                on_progress("merge", [c.name for c in chapters], output_mp4.name)
             if verbose:
                 if len(chapters) > 1:
                     click.echo(f"  merged {len(chapters)} chapters → {output_mp4.name}")
@@ -197,6 +206,8 @@ def preprocess_directory(
         if n_points > 0:
             result.gps_extracted += 1
             result.gps_points += n_points
+            if on_progress:
+                on_progress("gps", output_mp4.name, n_points, gpx_path.name)
             if verbose:
                 click.echo(f"  GPS: {n_points} points → {gpx_path.name}")
         elif verbose:

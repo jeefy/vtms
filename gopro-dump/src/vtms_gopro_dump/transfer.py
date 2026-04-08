@@ -7,8 +7,12 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 import click
+
+# Callback signature: (action, filename, size, done, total)
+OnTransferProgress = Callable[[str, str, int, int, int], None]
 
 
 @dataclass
@@ -49,6 +53,7 @@ def transfer_files(
     *,
     dry_run: bool = False,
     verbose: bool = False,
+    on_progress: OnTransferProgress | None = None,
 ) -> TransferResult:
     """Copy all files from source/DCIM/ to dest, organized by date.
 
@@ -64,8 +69,9 @@ def transfer_files(
         return result
 
     files = sorted(f for f in dcim.rglob("*") if f.is_file())
+    total = len(files)
 
-    for src_file in files:
+    for idx, src_file in enumerate(files):
         dest_file = _dest_path_for(src_file, dest)
         src_size = src_file.stat().st_size
 
@@ -73,6 +79,8 @@ def transfer_files(
             if dest_file.stat().st_size == src_size:
                 result.skipped += 1
                 result.file_map[src_file] = dest_file
+                if on_progress:
+                    on_progress("skip", src_file.name, src_size, idx + 1, total)
                 if verbose:
                     click.echo(f"  skip: {src_file.name} (already exists)")
                 continue
@@ -83,6 +91,8 @@ def transfer_files(
             result.copied += 1
             result.total_bytes += src_size
             result.file_map[src_file] = dest_file
+            if on_progress:
+                on_progress("copy", src_file.name, src_size, idx + 1, total)
             continue
 
         dest_file.parent.mkdir(parents=True, exist_ok=True)
@@ -91,6 +101,8 @@ def transfer_files(
             result.copied += 1
             result.total_bytes += src_size
             result.file_map[src_file] = dest_file
+            if on_progress:
+                on_progress("copy", src_file.name, src_size, idx + 1, total)
             if verbose:
                 click.echo(f"  copy: {src_file.name} ({src_size:,} bytes)")
         except OSError as exc:

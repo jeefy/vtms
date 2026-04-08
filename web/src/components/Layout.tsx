@@ -7,6 +7,7 @@ interface LayoutProps {
   gauges: ReactNode;
   sdr: ReactNode;
   lapTimer?: ReactNode;
+  goProDump?: ReactNode;
 }
 
 export function Layout({
@@ -16,6 +17,7 @@ export function Layout({
   gauges,
   sdr,
   lapTimer,
+  goProDump,
 }: LayoutProps) {
   return (
     <div className="layout">
@@ -30,9 +32,10 @@ export function Layout({
         <aside className="layout-sdr">{sdr}</aside>
       </main>
 
-      {lapTimer && (
+      {(lapTimer || goProDump) && (
         <footer className="layout-bottom">
-          <section className="layout-bottom-panel">{lapTimer}</section>
+          {lapTimer && <section className="layout-bottom-panel">{lapTimer}</section>}
+          {goProDump && <section className="layout-bottom-panel">{goProDump}</section>}
         </footer>
       )}
     </div>

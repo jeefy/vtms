@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 import click
+
+# Callback signature: (action, filename)
+OnCleanupProgress = Callable[[str, str], None]
 
 
 def cleanup_dcim(
@@ -13,6 +17,7 @@ def cleanup_dcim(
     *,
     dry_run: bool = False,
     verbose: bool = False,
+    on_progress: OnCleanupProgress | None = None,
 ) -> int:
     """Delete all files in source/DCIM/ that appear in file_map.
 
@@ -42,6 +47,8 @@ def cleanup_dcim(
     for f in all_files:
         f.unlink()
         count += 1
+        if on_progress:
+            on_progress("delete", f.name)
         if verbose:
             click.echo(f"  delete: {f.name}")
 
