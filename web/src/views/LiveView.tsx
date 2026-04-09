@@ -10,6 +10,8 @@ interface LiveViewProps {
   sdr: ReactNode;
   lapTimer?: ReactNode;
   goProDump?: ReactNode;
+  alertStrip?: ReactNode;
+  alertDrawer?: ReactNode;
 }
 
 export function LiveView(props: LiveViewProps) {

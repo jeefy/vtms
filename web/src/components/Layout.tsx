@@ -8,6 +8,8 @@ interface LayoutProps {
   sdr: ReactNode;
   lapTimer?: ReactNode;
   goProDump?: ReactNode;
+  alertStrip?: ReactNode;
+  alertDrawer?: ReactNode;
 }
 
 export function Layout({
@@ -18,26 +20,34 @@ export function Layout({
   sdr,
   lapTimer,
   goProDump,
+  alertStrip,
+  alertDrawer,
 }: LayoutProps) {
   return (
     <div className="layout">
       <header className="layout-header">{statusBar}</header>
 
-      <main className="layout-main">
-        <div className="layout-left">
-          <section className="layout-map">{map}</section>
-          <section className="layout-camera">{camera}</section>
-        </div>
-        <aside className="layout-gauges">{gauges}</aside>
-        <aside className="layout-sdr">{sdr}</aside>
-      </main>
+      {alertStrip}
 
-      {(lapTimer || goProDump) && (
-        <footer className="layout-bottom">
-          {lapTimer && <section className="layout-bottom-panel">{lapTimer}</section>}
-          {goProDump && <section className="layout-bottom-panel">{goProDump}</section>}
-        </footer>
-      )}
+      <div className="layout-content">
+        <main className="layout-main">
+          <div className="layout-left">
+            <section className="layout-map">{map}</section>
+            <section className="layout-camera">{camera}</section>
+          </div>
+          <aside className="layout-gauges">{gauges}</aside>
+          <aside className="layout-sdr">{sdr}</aside>
+        </main>
+
+        {(lapTimer || goProDump) && (
+          <footer className="layout-bottom">
+            {lapTimer && <section className="layout-bottom-panel">{lapTimer}</section>}
+            {goProDump && <section className="layout-bottom-panel">{goProDump}</section>}
+          </footer>
+        )}
+
+        {alertDrawer}
+      </div>
     </div>
   );
 }

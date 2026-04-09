@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { StatusBar } from "./components/StatusBar";
 import { Shell } from "./components/Shell";
 import { MapView } from "./components/MapView";
@@ -10,10 +10,12 @@ import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
 import { AlertPanel } from "./components/AlertPanel";
 import { AlertToast } from "./components/AlertToast";
+import { AlertStrip } from "./components/AlertStrip";
+import { AlertDrawer } from "./components/AlertDrawer";
 import { StrategyPanel } from "./components/StrategyPanel";
 import { MqttProvider } from "./contexts/MqttContext";
 import { useActiveEvent, ActiveEventProvider } from "./contexts/ActiveEventContext";
-import { RouterProvider } from "./contexts/RouterContext";
+import { RouterProvider, useRoute } from "./contexts/RouterContext";
 import { TelemetryProvider, useTelemetryContext } from "./contexts/TelemetryContext";
 import { LapTimerProvider, useLapTimerContext } from "./contexts/LapTimerContext";
 import { AlertProvider, useAlertContext } from "./contexts/AlertContext";
@@ -48,6 +50,15 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
   const lapTimer = useLapTimerContext();
   const { alerts, toasts, acknowledgeAlert, dismissToast, clearAlerts } =
     useAlertContext();
+
+  const { route } = useRoute();
+  const [alertDrawerOpen, setAlertDrawerOpen] = useState(false);
+
+  const unacknowledgedCount = alerts.filter((a) => !a.acknowledged).length;
+  const toggleAlertDrawer = useCallback(
+    () => setAlertDrawerOpen((prev) => !prev),
+    [],
+  );
 
   // ── View-specific hooks ──────────────────────────────────────
   const camera = useCamera(
@@ -91,6 +102,8 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
       events={eventsHook.events}
       activeEventId={activeEventId}
       onSetActiveEvent={setActiveEventId}
+      alertCount={unacknowledgedCount}
+      onToggleAlertDrawer={toggleAlertDrawer}
     />
   );
 
@@ -188,6 +201,22 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
             onReset={strategy.reset}
           />
         }
+        alertStrip={
+          <AlertStrip
+            toasts={toasts}
+            onDismiss={dismissToast}
+            onOpenDrawer={() => setAlertDrawerOpen(true)}
+          />
+        }
+        alertDrawer={
+          <AlertDrawer
+            open={alertDrawerOpen}
+            alerts={alerts}
+            onAcknowledge={acknowledgeAlert}
+            onClear={clearAlerts}
+            onClose={() => setAlertDrawerOpen(false)}
+          />
+        }
         alertRules={config.alerts ?? []}
         onAlertRulesChange={(alerts) => {
           saveConfig({ ...config, alerts });
@@ -210,7 +239,9 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         onCreateDriver={drivers.createDriver}
         onDeleteDriver={drivers.deleteDriver}
       />
-      <AlertToast toasts={toasts} onDismiss={dismissToast} />
+      {route.view !== "live" && (
+        <AlertToast toasts={toasts} onDismiss={dismissToast} />
+      )}
     </>
   );
 }

@@ -25,6 +25,8 @@ interface ShellProps {
   sdr: ReactNode;
   lapTimer?: ReactNode;
   goProDump?: ReactNode;
+  alertStrip?: ReactNode;
+  alertDrawer?: ReactNode;
   /** RaceView pass-through props */
   dtc?: ReactNode;
   firmware?: ReactNode;
@@ -63,6 +65,8 @@ export function Shell({
   sdr,
   lapTimer,
   goProDump,
+  alertStrip,
+  alertDrawer,
   dtc,
   firmware,
   alerts,
@@ -110,6 +114,8 @@ export function Shell({
             sdr={sdr}
             lapTimer={lapTimer}
             goProDump={goProDump}
+            alertStrip={alertStrip}
+            alertDrawer={alertDrawer}
           />
         );
       case "race":
@@ -149,6 +155,8 @@ export function Shell({
             sdr={sdr}
             lapTimer={lapTimer}
             goProDump={goProDump}
+            alertStrip={alertStrip}
+            alertDrawer={alertDrawer}
           />
         );
     }
