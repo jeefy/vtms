@@ -3,7 +3,7 @@
  * publishes progress to MQTT.
  */
 
-import { readdir, access } from "fs/promises";
+import { readdir, access, stat } from "fs/promises";
 import { spawn, type ChildProcess } from "child_process";
 import { createInterface } from "readline";
 import { join } from "path";
@@ -79,9 +79,24 @@ export async function detectGoProCard(): Promise<string | null> {
       }
     }
   }
-  if (found.length === 1) return found[0];
-  if (found.length > 1) {
-    console.warn("[gopro-watcher] Multiple GoPro cards found:", found);
+  // Deduplicate: same device mounted at multiple paths (e.g. /media and /run/media)
+  const uniqueByDevice = new Map<string, string>();
+  for (const path of found) {
+    try {
+      const s = await stat(path);
+      const key = `${s.dev}`;
+      if (!uniqueByDevice.has(key)) {
+        uniqueByDevice.set(key, path);
+      }
+    } catch {
+      uniqueByDevice.set(path, path);
+    }
+  }
+  const deduplicated = [...uniqueByDevice.values()];
+
+  if (deduplicated.length === 1) return deduplicated[0];
+  if (deduplicated.length > 1) {
+    console.warn("[gopro-watcher] Multiple GoPro cards found:", deduplicated);
   }
   return null;
 }
