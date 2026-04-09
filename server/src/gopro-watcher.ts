@@ -62,6 +62,20 @@ export async function detectGoProCard(): Promise<string | null> {
       const fullPath = join(dir, entry);
       if (await isGoProCard(fullPath)) {
         found.push(fullPath);
+        continue;
+      }
+      // Scan one level deeper for udisks2 mounts (/run/media/<user>/<label>)
+      let subEntries: string[];
+      try {
+        subEntries = await readdir(fullPath) as unknown as string[];
+      } catch {
+        continue;
+      }
+      for (const sub of subEntries) {
+        const subPath = join(fullPath, sub);
+        if (await isGoProCard(subPath)) {
+          found.push(subPath);
+        }
       }
     }
   }

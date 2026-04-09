@@ -81,6 +81,25 @@ describe("detectGoProCard", () => {
     expect(await detectGoProCard()).toBeNull();
   });
 
+  it("detects a GoPro card two levels deep (udisks2 mount)", async () => {
+    mockReaddir.mockImplementation(async (dir) => {
+      if (String(dir) === "/media") return [] as any;
+      if (String(dir) === "/mnt") return [] as any;
+      if (String(dir) === "/run/media") return ["root"] as any;
+      if (String(dir) === "/run/media/root") return ["9C33-6BBD"] as any;
+      return [] as any;
+    });
+    mockAccess.mockImplementation(async (path) => {
+      const p = String(path);
+      // /run/media/root is not a GoPro card, but /run/media/root/9C33-6BBD is
+      if (p === "/run/media/root/DCIM") throw new Error("ENOENT");
+      if (p === "/run/media/root/9C33-6BBD/DCIM") return undefined;
+      if (p === "/run/media/root/9C33-6BBD/MISC") return undefined;
+      throw new Error("ENOENT");
+    });
+    expect(await detectGoProCard()).toBe("/run/media/root/9C33-6BBD");
+  });
+
   it("returns null when multiple GoPro cards found", async () => {
     mockReaddir.mockImplementation(async (dir) => {
       if (String(dir) === "/media") return ["GOPRO1", "GOPRO2"] as any;
