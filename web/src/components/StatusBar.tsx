@@ -11,6 +11,8 @@ interface StatusBarProps {
   events: Event[];
   activeEventId: number | null;
   onSetActiveEvent: (id: number | null) => void;
+  alertCount?: number;
+  onToggleAlertDrawer?: () => void;
 }
 
 const statusIndicator: Record<MqttConnectionStatus, { color: string; label: string; pulse: boolean }> = {
@@ -35,6 +37,8 @@ export function StatusBar({
   events,
   activeEventId,
   onSetActiveEvent,
+  alertCount,
+  onToggleAlertDrawer,
 }: StatusBarProps) {
   const { navigate } = useRoute();
   const mqttStatus = statusIndicator[connectionStatus];
@@ -99,6 +103,23 @@ export function StatusBar({
             {dtcs.length} DTC{dtcs.length !== 1 ? "s" : ""}:{" "}
             {dtcs.map((d) => d.code).join(", ")}
           </span>
+        )}
+        {onToggleAlertDrawer && (
+          <button
+            className="status-alert-bell"
+            onClick={onToggleAlertDrawer}
+            aria-label="Toggle alert drawer"
+            title="Alert History"
+            type="button"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            {(alertCount ?? 0) > 0 && (
+              <span className="status-alert-bell__badge">{alertCount}</span>
+            )}
+          </button>
         )}
         <button
           className="status-pitboard-btn"
