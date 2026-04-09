@@ -7,13 +7,19 @@ services:
     volumes:
       - vtms-web-data:/app/server/data
       - /home/car/sdr-recordings:/app/recordings
-      - /media:/media:ro
+      - /media:/media
+      - type: bind
+        source: /run/media
+        target: /run/media
+        bind:
+          propagation: rslave
       - /mnt:/mnt
       - {{ gopro_dump_dest | default('/mnt/footage') }}:{{ gopro_dump_dest | default('/mnt/footage') }}
     environment:
       - PORT=3001
       - HOST=0.0.0.0
       - VITE_MQTT_URL=ws://{{ mqtt_server }}:{{ mqtt_ws_port | default('9090') }}
+      - MQTT_BROKER_URL=mqtt://{{ mqtt_server }}:{{ mqtt_port | default('1883') }}
       - CAMERA_WHEP_URL=http://{{ car_pi_tailscale_ip }}:1984/api/webrtc?src=cam
       - CAMERA_MJPEG_URL=http://{{ car_pi_tailscale_ip }}:1984/api/stream.mjpeg?src=cam
       - POSTGRES_HOST={{ postgres_host }}

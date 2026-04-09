@@ -100,6 +100,7 @@ def merge_chapters(chapters: list[Path], output: Path) -> None:
                 "-f", "concat", "-safe", "0",
                 "-i", str(concat_list),
                 "-c", "copy", "-map", "0",
+                "-ignore_unknown",
                 str(output),
             ],
             capture_output=True,
