@@ -77,7 +77,9 @@ def _timestamp_name(first_chapter: Path) -> str:
 def merge_chapters(chapters: list[Path], output: Path) -> None:
     """Merge GoPro chapter files using FFmpeg lossless concat.
 
-    Preserves all streams including the GPMF telemetry data stream.
+    Maps only video and audio streams — GoPro data streams (GPMF, fdsc,
+    timecode) are skipped to avoid concat errors. GPS telemetry is
+    extracted separately via extract_gps().
     """
     if len(chapters) == 1:
         # Single chapter — just rename
@@ -99,8 +101,8 @@ def merge_chapters(chapters: list[Path], output: Path) -> None:
                 "ffmpeg", "-v", "warning",
                 "-f", "concat", "-safe", "0",
                 "-i", str(concat_list),
-                "-c", "copy", "-map", "0",
-                "-ignore_unknown",
+                "-c", "copy",
+                "-map", "0:v", "-map", "0:a?",
                 str(output),
             ],
             capture_output=True,
