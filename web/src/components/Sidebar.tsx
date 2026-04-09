@@ -31,6 +31,16 @@ const icons: Record<string, React.ReactNode> = {
       <line x1="3" y1="10" x2="21" y2="10" />
     </svg>
   ),
+  checklists: (
+    <svg viewBox="0 0 24 24">
+      <rect x="9" y="3" width="6" height="3" rx="1" ry="1" />
+      <rect x="5" y="5" width="14" height="16" rx="2" ry="2" />
+      <path d="M9 11l1.5 1.5L13 10" />
+      <path d="M9 16l1.5 1.5L13 15" />
+      <line x1="14.5" y1="11.5" x2="16.5" y2="11.5" />
+      <line x1="14.5" y1="16.5" x2="16.5" y2="16.5" />
+    </svg>
+  ),
   settings: (
     <svg viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="3" />
@@ -50,6 +60,7 @@ const navItems: NavItem[] = [
   { view: "race", label: "Race", route: { view: "race" } },
   { view: "sessions", label: "Sessions", route: { view: "sessions" } },
   { view: "events", label: "Events", route: { view: "events" } },
+  { view: "checklists", label: "Checklists", route: { view: "checklists" } },
   { view: "settings", label: "Settings", route: { view: "settings" } },
 ];
 

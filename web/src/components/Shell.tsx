@@ -5,6 +5,7 @@ import { LiveView } from "../views/LiveView";
 import { RaceView } from "../views/RaceView";
 import { SessionsView } from "../views/SessionsView";
 import { EventsView } from "../views/EventsView";
+import { ChecklistsView } from "../views/ChecklistsView";
 import { SettingsView } from "../views/SettingsView";
 import { PitBoardView } from "./PitBoardView";
 import type { Lap } from "../types/lap";
@@ -48,6 +49,7 @@ interface ShellProps {
   drivers: Driver[];
   /** Events data for EventsView */
   eventsHook: ReturnType<typeof useEvents>;
+  activeEventId: number | null;
   /** Settings data for SettingsView */
   config: AppConfig;
   onSaveConfig: (config: AppConfig) => Promise<{ ok: boolean; error?: string }>;
@@ -79,6 +81,7 @@ export function Shell({
   sessionHook,
   drivers,
   eventsHook,
+  activeEventId,
   config,
   onSaveConfig,
   onResetConfig,
@@ -125,12 +128,16 @@ export function Shell({
             alertRules={alertRules}
             onAlertRulesChange={onAlertRulesChange}
             connectionStatus={connectionStatus}
+            eventsHook={eventsHook}
+            activeEventId={activeEventId}
           />
         );
       case "sessions":
         return <SessionsView sessionHook={sessionHook} drivers={drivers} />;
       case "events":
         return <EventsView eventsHook={eventsHook} />;
+      case "checklists":
+        return <ChecklistsView eventsHook={eventsHook} />;
       case "settings":
         return (
           <SettingsView

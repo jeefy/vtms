@@ -7,6 +7,7 @@ export type Route =
   | { view: "sessions"; sessionId: number }
   | { view: "events" }
   | { view: "events"; eventId: number }
+  | { view: "checklists" }
   | { view: "settings" }
   | { view: "settings"; tab: string }
   | { view: "pitboard" };
@@ -36,6 +37,8 @@ export function parseHash(hash: string): Route {
     case "settings":
       if (segments[1]) return { view: "settings", tab: segments[1] };
       return { view: "settings" };
+    case "checklists":
+      return { view: "checklists" };
     case "pitboard":
       return { view: "pitboard" };
     default:
@@ -58,6 +61,8 @@ export function routeToHash(route: Route): string {
     case "settings":
       if ("tab" in route) return `#/settings/${route.tab}`;
       return "#/settings";
+    case "checklists":
+      return "#/checklists";
     case "pitboard":
       return "#/pitboard";
   }

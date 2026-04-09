@@ -225,7 +225,8 @@ app.post("/api/ota/trigger/:deviceType", async (req, res) => {
 
   try {
     const config = await loadConfig();
-    const mqttUrl = config.ota?.mqttUrl ?? "mqtt://localhost:1883";
+    const mqttUrl =
+      process.env.MQTT_BROKER_URL ?? config.ota?.mqttUrl ?? "mqtt://localhost:1883";
     const topic = `vtms/ota/${deviceType}/notify`;
     const payload = JSON.stringify({ hash });
 
@@ -384,7 +385,9 @@ if (existsSync(publicDir)) {
   let mqttClient: mqtt.MqttClient | null = null;
   try {
     const config = await loadConfig();
-    const mqttUrl = config.ota?.mqttUrl ?? "mqtt://localhost:1883";
+    const mqttUrl =
+      process.env.MQTT_BROKER_URL ?? config.ota?.mqttUrl ?? "mqtt://localhost:1883";
+    console.log(`[mqtt] Connecting backend client to ${mqttUrl}`);
     mqttClient = mqtt.connect(mqttUrl, {
       clientId: `vtms-server-${process.pid}`,
       reconnectPeriod: 5000,
@@ -393,7 +396,7 @@ if (existsSync(publicDir)) {
       console.log("[mqtt] Backend MQTT client connected");
     });
     mqttClient.on("error", (err) => {
-      console.error("[mqtt] Backend MQTT client error:", err.message);
+      console.error("[mqtt] Backend MQTT client error:", err.message || err);
     });
   } catch (err) {
     console.error("[mqtt] Failed to create backend MQTT client:", err);

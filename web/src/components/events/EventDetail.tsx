@@ -3,6 +3,7 @@ import type { EventDetail as EventDetailType, ChecklistRun, ChecklistTemplate } 
 import { useEvents } from "../../hooks/useEvents";
 import { useDrivers } from "../../hooks/useDrivers";
 import { useSession } from "../../hooks/useSession";
+import { useRoute } from "../../contexts/RouterContext";
 import { ScheduleBuilder } from "./ScheduleBuilder";
 import { EventModal } from "./EventModal";
 import { ChecklistTemplateManager } from "./ChecklistTemplateManager";
@@ -21,6 +22,7 @@ interface EventDetailProps {
 }
 
 export function EventDetail({ eventId, onClose }: EventDetailProps) {
+  const { route } = useRoute();
   const [activeTab, setActiveTab] = useState<TabId>("schedule");
   const [detail, setDetail] = useState<EventDetailType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,6 +72,12 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
     loadChecklistRuns();
     loadTemplates();
   }, [loadDetail, loadChecklistRuns, loadTemplates]);
+
+  useEffect(() => {
+    if (route.view === "events" && "eventId" in route && route.eventId === eventId && "tab" in route) {
+      setActiveTab(route.tab);
+    }
+  }, [route, eventId]);
 
   // ── Schedule handlers ─────────────────────────────────
 

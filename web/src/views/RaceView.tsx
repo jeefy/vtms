@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import "../styles/race.css";
 import { useRoute } from "../contexts/RouterContext";
+import { useActiveEvent } from "../contexts/ActiveEventContext";
 import type { AlertRule } from "../types/alerts";
 import { AlertRuleEditor } from "../components/AlertRuleEditor";
 
@@ -22,6 +23,7 @@ export function RaceView({
   connectionStatus = "unknown",
 }: RaceViewProps) {
   const { navigate } = useRoute();
+  const { activeEventId } = useActiveEvent();
   const [dtcExpanded, setDtcExpanded] = useState(false);
   const [firmwareExpanded, setFirmwareExpanded] = useState(false);
   const [alertRulesExpanded, setAlertRulesExpanded] = useState(false);
@@ -42,6 +44,27 @@ export function RaceView({
         <div className="race-view__strategy">
           {strategy}
         </div>
+
+        <section className="race-view__schedule-access" aria-label="Schedule management">
+          <h3 className="race-view__schedule-title">Race Schedule</h3>
+          {activeEventId !== null ? (
+            <>
+              <p className="race-view__schedule-copy">
+                Update run order, session blocks, and timing for the active event.
+              </p>
+              <button
+                className="race-view__schedule-btn"
+                onClick={() => navigate({ view: "events", eventId: activeEventId })}
+              >
+                Edit Race Schedule
+              </button>
+            </>
+          ) : (
+            <p className="race-view__schedule-empty">
+              Select an event to manage the race schedule
+            </p>
+          )}
+        </section>
       </div>
 
       {/* DTC — collapsible */}

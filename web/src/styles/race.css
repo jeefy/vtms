@@ -880,6 +880,53 @@
   min-height: 200px;
 }
 
+.race-view__schedule-access {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.race-view__schedule-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.race-view__schedule-copy,
+.race-view__schedule-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.race-view__schedule-btn {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.race-view__schedule-btn:hover {
+  background: var(--accent-hover);
+}
+
 /* Collapsible sections */
 .race-view__section {
   border: 1px solid var(--border);
@@ -936,3 +983,16 @@
   overflow-y: auto;
 }
 
+@media (max-width: 700px) {
+  .race-view__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .race-view__pitboard-btn,
+  .race-view__schedule-btn {
+    width: 100%;
+    text-align: center;
+  }
+}

@@ -225,6 +225,7 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         sessionHook={session}
         drivers={drivers.drivers}
         eventsHook={eventsHook}
+        activeEventId={activeEventId}
         config={config}
         onSaveConfig={saveConfig}
         onResetConfig={resetToDefaults}
