@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import "../styles/events.css";
 import { useRoute } from "../contexts/RouterContext";
+import { useActiveEvent } from "../contexts/ActiveEventContext";
 import { EventDetail } from "../components/events/EventDetail";
 import { EventModal } from "../components/events/EventModal";
-import { ChecklistsPanel } from "../components/ChecklistsPanel";
 import type { useEvents } from "../hooks/useEvents";
 
 interface EventsViewProps {
@@ -12,15 +12,19 @@ interface EventsViewProps {
 
 export function EventsView({ eventsHook }: EventsViewProps) {
   const { route } = useRoute();
-  const [eventViewId, setEventViewId] = useState<number | null>(null);
+  const { activeEventId, setActiveEventId } = useActiveEvent();
   const [showCreateModal, setShowCreateModal] = useState(false);
+
+  // Use activeEventId as the viewed event — single source of truth
+  const eventViewId = activeEventId;
+  const setEventViewId = (id: number | null) => setActiveEventId(id);
 
   // Deep link: if route has eventId, auto-open that event
   useEffect(() => {
     if (route.view === "events" && "eventId" in route) {
-      setEventViewId(route.eventId);
+      setActiveEventId(route.eventId);
     }
-  }, [route]);
+  }, [route, setActiveEventId]);
 
   const handleCreateEvent = async (data: {
     name: string;
@@ -44,9 +48,6 @@ export function EventsView({ eventsHook }: EventsViewProps) {
           + New Event
         </button>
       </div>
-
-      {/* Checklists panel — visible when active event selected */}
-      <ChecklistsPanel events={eventsHook.events} />
 
       {/* Event list */}
       <div className="events-view__list">

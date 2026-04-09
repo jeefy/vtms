@@ -30,7 +30,6 @@ interface ShellProps {
   /** RaceView pass-through props */
   dtc?: ReactNode;
   firmware?: ReactNode;
-  alerts?: ReactNode;
   strategy?: ReactNode;
   alertRules?: AlertRule[];
   onAlertRulesChange?: (rules: AlertRule[]) => void;
@@ -69,7 +68,6 @@ export function Shell({
   alertDrawer,
   dtc,
   firmware,
-  alerts,
   strategy,
   alertRules,
   onAlertRulesChange,
@@ -122,7 +120,6 @@ export function Shell({
         return (
           <RaceView
             strategy={strategy}
-            alerts={alerts}
             dtc={dtc}
             firmware={firmware}
             alertRules={alertRules}

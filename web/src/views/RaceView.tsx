@@ -6,7 +6,6 @@ import { AlertRuleEditor } from "../components/AlertRuleEditor";
 
 interface RaceViewProps {
   strategy?: ReactNode;
-  alerts?: ReactNode;
   dtc?: ReactNode;
   firmware?: ReactNode;
   alertRules?: AlertRule[];
@@ -16,7 +15,6 @@ interface RaceViewProps {
 
 export function RaceView({
   strategy,
-  alerts,
   dtc,
   firmware,
   alertRules = [],
@@ -41,14 +39,8 @@ export function RaceView({
       </div>
 
       <div className="race-view__main">
-        {/* Strategy panel — prominent center */}
         <div className="race-view__strategy">
           {strategy}
-        </div>
-
-        {/* Alerts panel — right / below */}
-        <div className="race-view__alerts">
-          {alerts}
         </div>
       </div>
 

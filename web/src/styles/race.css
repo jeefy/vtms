@@ -873,17 +873,10 @@
 }
 
 .race-view__main {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 12px;
   min-height: 0;
 }
 
 .race-view__strategy {
-  min-height: 200px;
-}
-
-.race-view__alerts {
   min-height: 200px;
 }
 
@@ -939,11 +932,7 @@
 
 .race-view__section-body {
   padding: 12px 14px;
+  max-height: 40vh;
+  overflow-y: auto;
 }
 
-/* Responsive: stack strategy/alerts on narrow screens */
-@media (max-width: 900px) {
-  .race-view__main {
-    grid-template-columns: 1fr;
-  }
-}

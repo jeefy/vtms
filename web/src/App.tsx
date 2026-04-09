@@ -8,7 +8,6 @@ import { SDRPanel } from "./components/SDRPanel";
 import { LapTimerPanel } from "./components/LapTimerPanel";
 import { DTCPanel } from "./components/DTCPanel";
 import { FirmwarePanel } from "./components/FirmwarePanel";
-import { AlertPanel } from "./components/AlertPanel";
 import { AlertToast } from "./components/AlertToast";
 import { AlertStrip } from "./components/AlertStrip";
 import { AlertDrawer } from "./components/AlertDrawer";
@@ -185,13 +184,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
           <FirmwarePanel
             devices={firmware.devices}
             serverUrl={config.server.url}
-          />
-        }
-        alerts={
-          <AlertPanel
-            alerts={alerts}
-            onAcknowledge={acknowledgeAlert}
-            onClear={clearAlerts}
           />
         }
         strategy={
