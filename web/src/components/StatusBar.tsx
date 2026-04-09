@@ -3,6 +3,12 @@ import type { SDRStatus } from "../types/sdr";
 import type { Event } from "../types/event";
 import { useRoute } from "../contexts/RouterContext";
 
+interface ActiveEventScheduleHint {
+  label: string;
+  startTime: string;
+  endTime: string;
+}
+
 interface StatusBarProps {
   connectionStatus: MqttConnectionStatus;
   hasGpsFix: boolean;
@@ -11,6 +17,7 @@ interface StatusBarProps {
   events: Event[];
   activeEventId: number | null;
   onSetActiveEvent: (id: number | null) => void;
+  activeEventScheduleHint?: ActiveEventScheduleHint | null;
   alertCount?: number;
   onToggleAlertDrawer?: () => void;
 }
@@ -37,6 +44,7 @@ export function StatusBar({
   events,
   activeEventId,
   onSetActiveEvent,
+  activeEventScheduleHint,
   alertCount,
   onToggleAlertDrawer,
 }: StatusBarProps) {
@@ -90,6 +98,11 @@ export function StatusBar({
               </option>
             ))}
           </select>
+        )}
+        {activeEventScheduleHint && (
+          <span className="status-item status-item--schedule" title="Current or next schedule block">
+            SCH {activeEventScheduleHint.startTime}-{activeEventScheduleHint.endTime} {activeEventScheduleHint.label}
+          </span>
         )}
       </div>
 

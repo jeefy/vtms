@@ -134,6 +134,12 @@ body::before {
   font-weight: 500;
 }
 
+.status-item--schedule {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .status-dot {
   display: inline-block;
   width: 7px;
