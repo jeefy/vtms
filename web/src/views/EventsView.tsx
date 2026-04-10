@@ -11,7 +11,7 @@ interface EventsViewProps {
 }
 
 export function EventsView({ eventsHook }: EventsViewProps) {
-  const { route } = useRoute();
+  const { route, navigate } = useRoute();
   const { activeEventId, setActiveEventId } = useActiveEvent();
   const [showCreateModal, setShowCreateModal] = useState(false);
 
@@ -70,6 +70,18 @@ export function EventsView({ eventsHook }: EventsViewProps) {
               <span className="events-view__event-dates">
                 {event.start_date} — {event.end_date}
               </span>
+              <div className="events-view__event-schedule-hint">
+                <button
+                  type="button"
+                  className="events-view__schedule-badge"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate({ view: "events", eventId: event.id });
+                  }}
+                >
+                  Edit Schedule
+                </button>
+              </div>
             </div>
             <button
               className="events-view__delete-btn"
