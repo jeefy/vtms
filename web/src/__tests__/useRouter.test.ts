@@ -38,6 +38,10 @@ describe("parseHash", () => {
     expect(parseHash("#/settings")).toEqual({ view: "settings" });
   });
 
+  it('parses "#/checklists" to { view: "checklists" }', () => {
+    expect(parseHash("#/checklists")).toEqual({ view: "checklists" });
+  });
+
   it('parses "#/settings/gauges" to { view: "settings", tab: "gauges" }', () => {
     expect(parseHash("#/settings/gauges")).toEqual({ view: "settings", tab: "gauges" });
   });
@@ -80,6 +84,10 @@ describe("routeToHash", () => {
     expect(routeToHash({ view: "settings" })).toBe("#/settings");
   });
 
+  it('converts { view: "checklists" } to "#/checklists"', () => {
+    expect(routeToHash({ view: "checklists" })).toBe("#/checklists");
+  });
+
   it('converts { view: "settings", tab: "gauges" } to "#/settings/gauges"', () => {
     expect(routeToHash({ view: "settings", tab: "gauges" })).toBe("#/settings/gauges");
   });
@@ -97,6 +105,7 @@ describe("round-trip: parseHash(routeToHash(route))", () => {
     { view: "sessions", sessionId: 42 },
     { view: "events" },
     { view: "events", eventId: 7 },
+    { view: "checklists" },
     { view: "settings" },
     { view: "settings", tab: "gauges" },
     { view: "pitboard" },
