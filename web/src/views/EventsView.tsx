@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../styles/events.css";
 import { useRoute } from "../contexts/RouterContext";
 import { useActiveEvent } from "../contexts/ActiveEventContext";
 import { EventDetail } from "../components/events/EventDetail";
 import { EventModal } from "../components/events/EventModal";
+import type { EventDetail as EventDetailType } from "../types/event";
 import type { useEvents } from "../hooks/useEvents";
 
 interface EventsViewProps {
@@ -11,9 +12,10 @@ interface EventsViewProps {
 }
 
 export function EventsView({ eventsHook }: EventsViewProps) {
-  const { route } = useRoute();
+  const { route, navigate } = useRoute();
   const { activeEventId, setActiveEventId } = useActiveEvent();
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [activeEventDetail, setActiveEventDetail] = useState<EventDetailType | null>(null);
 
   // Use activeEventId as the viewed event — single source of truth
   const eventViewId = activeEventId;
@@ -25,6 +27,57 @@ export function EventsView({ eventsHook }: EventsViewProps) {
       setActiveEventId(route.eventId);
     }
   }, [route, setActiveEventId]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (activeEventId === null) {
+      setActiveEventDetail(null);
+      return;
+    }
+
+    eventsHook.fetchEventDetail(activeEventId).then((result) => {
+      if (cancelled) return;
+      if (result.ok) {
+        setActiveEventDetail(result.detail);
+      } else {
+        setActiveEventDetail(null);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEventId, eventsHook.fetchEventDetail]);
+
+  const activeEventTodayPreview = useMemo(() => {
+    if (!activeEventDetail) return "";
+
+    const eventStart = new Date(`${activeEventDetail.start_date}T00:00:00`);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const dayOffset = Math.floor((today.getTime() - eventStart.getTime()) / 86400000);
+
+    const blocks = activeEventDetail.schedule
+      .filter((block) => block.day_offset === dayOffset)
+      .sort((a, b) => {
+        if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+        return a.start_time.localeCompare(b.start_time);
+      });
+
+    if (blocks.length === 0) return "No blocks scheduled today";
+
+    const preview = blocks
+      .slice(0, 2)
+      .map((block) => `${block.start_time} ${block.label}`)
+      .join(" • ");
+
+    if (blocks.length > 2) {
+      return `${preview} • +${blocks.length - 2} more`;
+    }
+
+    return preview;
+  }, [activeEventDetail]);
 
   const handleCreateEvent = async (data: {
     name: string;
@@ -70,6 +123,21 @@ export function EventsView({ eventsHook }: EventsViewProps) {
               <span className="events-view__event-dates">
                 {event.start_date} — {event.end_date}
               </span>
+              {event.id === activeEventId && (
+                <div className="events-view__event-schedule-hint">
+                  <button
+                    type="button"
+                    className="events-view__schedule-badge"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate({ view: "events", eventId: event.id, tab: "schedule" });
+                    }}
+                  >
+                    View Schedule
+                  </button>
+                  <span className="events-view__event-schedule-preview">{activeEventTodayPreview}</span>
+                </div>
+              )}
             </div>
             <button
               className="events-view__delete-btn"
