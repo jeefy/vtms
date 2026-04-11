@@ -37,6 +37,7 @@ function makeEvent(overrides: Partial<Event> = {}): Event {
     start_date: "2026-06-01",
     end_date: "2026-06-02",
     notes: null,
+    created_at: "2026-06-01T00:00:00Z",
     ...overrides,
   };
 }

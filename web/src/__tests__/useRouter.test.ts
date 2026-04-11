@@ -34,6 +34,22 @@ describe("parseHash", () => {
     expect(parseHash("#/events/7")).toEqual({ view: "events", eventId: 7 });
   });
 
+  it('parses "#/events/7/schedule" to { view: "events", eventId: 7, tab: "schedule" }', () => {
+    expect(parseHash("#/events/7/schedule")).toEqual({ view: "events", eventId: 7, tab: "schedule" });
+  });
+
+  it('parses "#/events/7/checklist" to { view: "events", eventId: 7, tab: "checklist" }', () => {
+    expect(parseHash("#/events/7/checklist")).toEqual({ view: "events", eventId: 7, tab: "checklist" });
+  });
+
+  it('parses "#/events/7/sessions" to { view: "events", eventId: 7, tab: "sessions" }', () => {
+    expect(parseHash("#/events/7/sessions")).toEqual({ view: "events", eventId: 7, tab: "sessions" });
+  });
+
+  it('parses "#/events/7/unknown-tab" as no tab (falls back to eventId-only route)', () => {
+    expect(parseHash("#/events/7/unknown-tab")).toEqual({ view: "events", eventId: 7 });
+  });
+
   it('parses "#/settings" to { view: "settings" }', () => {
     expect(parseHash("#/settings")).toEqual({ view: "settings" });
   });
@@ -76,6 +92,14 @@ describe("routeToHash", () => {
     expect(routeToHash({ view: "events", eventId: 7 })).toBe("#/events/7");
   });
 
+  it('converts { view: "events", eventId: 7, tab: "schedule" } to "#/events/7/schedule"', () => {
+    expect(routeToHash({ view: "events", eventId: 7, tab: "schedule" })).toBe("#/events/7/schedule");
+  });
+
+  it('converts { view: "events", eventId: 7, tab: "checklist" } to "#/events/7/checklist"', () => {
+    expect(routeToHash({ view: "events", eventId: 7, tab: "checklist" })).toBe("#/events/7/checklist");
+  });
+
   it('converts { view: "settings" } to "#/settings"', () => {
     expect(routeToHash({ view: "settings" })).toBe("#/settings");
   });
@@ -97,6 +121,9 @@ describe("round-trip: parseHash(routeToHash(route))", () => {
     { view: "sessions", sessionId: 42 },
     { view: "events" },
     { view: "events", eventId: 7 },
+    { view: "events", eventId: 7, tab: "schedule" },
+    { view: "events", eventId: 7, tab: "checklist" },
+    { view: "events", eventId: 7, tab: "sessions" },
     { view: "settings" },
     { view: "settings", tab: "gauges" },
     { view: "pitboard" },
