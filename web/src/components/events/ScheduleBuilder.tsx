@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { EventDetail } from "../../types/event";
 import type { Driver, Session } from "../../types/session";
 import { ScheduleBlock } from "./ScheduleBlock";
@@ -31,6 +31,7 @@ interface ScheduleBuilderProps {
   onDeleteBlock: (blockId: number) => Promise<{ ok: boolean; error?: string }>;
   drivers: Driver[];
   sessions: Session[];
+  openNewBlock?: boolean;
 }
 
 function addDays(dateStr: string, days: number): string {
@@ -46,6 +47,7 @@ export function ScheduleBuilder({
   onDeleteBlock,
   drivers,
   sessions,
+  openNewBlock = false,
 }: ScheduleBuilderProps) {
   // Compute number of days
   const start = new Date(event.start_date + "T00:00:00");
@@ -68,6 +70,12 @@ export function ScheduleBuilder({
   const [newEnd, setNewEnd] = useState("10:00");
   const [newType, setNewType] = useState("practice");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (openNewBlock) {
+      setAddingDay(0);
+    }
+  }, [openNewBlock]);
 
   const handleAddBlock = async (dayOffset: number) => {
     if (!newLabel.trim() || busy) return;

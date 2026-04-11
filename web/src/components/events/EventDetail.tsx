@@ -22,7 +22,7 @@ interface EventDetailProps {
 }
 
 export function EventDetail({ eventId, onClose }: EventDetailProps) {
-  const { route } = useRoute();
+  const { route, navigate } = useRoute();
   const [activeTab, setActiveTab] = useState<TabId>("schedule");
   const [detail, setDetail] = useState<EventDetailType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,6 +78,15 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
       setActiveTab(route.tab);
     }
   }, [route, eventId]);
+
+  const scheduleCreateRequested =
+    route.view === "events" &&
+    "eventId" in route &&
+    route.eventId === eventId &&
+    "tab" in route &&
+    route.tab === "schedule" &&
+    "action" in route &&
+    route.action === "new";
 
   // ── Schedule handlers ─────────────────────────────────
 
@@ -250,7 +259,10 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
           <button
             key={tab.id}
             className={`event-detail-tab ${activeTab === tab.id ? "event-detail-tab-active" : ""}`}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              setActiveTab(tab.id);
+              navigate({ view: "events", eventId, tab: tab.id });
+            }}
           >
             {tab.label}
           </button>
@@ -266,6 +278,7 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
             onDeleteBlock={handleDeleteBlock}
             drivers={drivers.drivers}
             sessions={session.sessions}
+            openNewBlock={scheduleCreateRequested}
           />
         )}
 

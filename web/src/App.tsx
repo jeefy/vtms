@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { StatusBar } from "./components/StatusBar";
 import { Shell } from "./components/Shell";
 import { MapView } from "./components/MapView";
@@ -30,7 +30,6 @@ import { useTelemetrySampler } from "./hooks/useTelemetrySampler";
 import { useStrategy } from "./hooks/useStrategy";
 import { useEvents } from "./hooks/useEvents";
 import type { Lap } from "./types/lap";
-import type { EventDetail } from "./types/event";
 import "./styles/global.css";
 import "./styles/components.css";
 
@@ -53,7 +52,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
 
   const { route } = useRoute();
   const [alertDrawerOpen, setAlertDrawerOpen] = useState(false);
-  const [activeEventDetail, setActiveEventDetail] = useState<EventDetail | null>(null);
 
   const unacknowledgedCount = alerts.filter((a) => !a.acknowledged).length;
   const toggleAlertDrawer = useCallback(
@@ -90,68 +88,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
 
   const hasGpsFix = gps.latitude !== null && gps.longitude !== null;
 
-  useEffect(() => {
-    let cancelled = false;
-
-    if (activeEventId === null) {
-      setActiveEventDetail(null);
-      return;
-    }
-
-    eventsHook.fetchEventDetail(activeEventId).then((result) => {
-      if (cancelled) return;
-      if (result.ok) {
-        setActiveEventDetail(result.detail);
-      } else {
-        setActiveEventDetail(null);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeEventId, eventsHook.fetchEventDetail]);
-
-  const activeEventScheduleHint = (() => {
-    if (!activeEventDetail) return null;
-
-    const eventStart = new Date(`${activeEventDetail.start_date}T00:00:00`);
-    const now = new Date();
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    const dayOffset = Math.floor((today.getTime() - eventStart.getTime()) / 86400000);
-
-    const blocks = activeEventDetail.schedule
-      .filter((block) => block.day_offset === dayOffset)
-      .sort((a, b) => {
-        if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
-        return a.start_time.localeCompare(b.start_time);
-      });
-
-    if (blocks.length === 0) return null;
-
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    const parseMinutes = (time: string) => {
-      const [hours, minutes] = time.split(":").map(Number);
-      return (Number.isFinite(hours) ? hours : 0) * 60 + (Number.isFinite(minutes) ? minutes : 0);
-    };
-
-    const current = blocks.find((block) => {
-      const start = parseMinutes(block.start_time);
-      const end = parseMinutes(block.end_time);
-      return currentMinutes >= start && currentMinutes <= end;
-    });
-
-    const next = blocks.find((block) => parseMinutes(block.start_time) > currentMinutes);
-    const chosen = current ?? next ?? blocks[blocks.length - 1];
-
-    return {
-      label: chosen.label,
-      startTime: chosen.start_time,
-      endTime: chosen.end_time,
-    };
-  })();
-
   const handleClearDtcs = useCallback(() => {
     publish(`${config.mqtt.topicPrefix}DTC/clear`, "1");
   }, [publish, config.mqtt.topicPrefix]);
@@ -165,7 +101,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
       events={eventsHook.events}
       activeEventId={activeEventId}
       onSetActiveEvent={setActiveEventId}
-      activeEventScheduleHint={activeEventScheduleHint}
       alertCount={unacknowledgedCount}
       onToggleAlertDrawer={toggleAlertDrawer}
     />
@@ -290,7 +225,6 @@ function AppContent({ eventsHook }: { eventsHook: ReturnType<typeof useEvents> }
         sessionHook={session}
         drivers={drivers.drivers}
         eventsHook={eventsHook}
-        activeEventId={activeEventId}
         config={config}
         onSaveConfig={saveConfig}
         onResetConfig={resetToDefaults}
