@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { EventsView } from "../views/EventsView";
 import type { Event } from "../types/event";
 
@@ -74,14 +74,36 @@ describe("EventsView", () => {
     mockSetActiveEventId.mockReset();
   });
 
-  it("shows Edit Schedule actions for events", () => {
-    render(<EventsView eventsHook={makeEventsHook([makeEvent()])} />);
-    expect(screen.getByRole("button", { name: "Edit Schedule" })).toBeTruthy();
+  it("exposes uniquely labeled Edit Schedule actions per event", () => {
+    render(
+      <EventsView
+        eventsHook={makeEventsHook([
+          makeEvent({ id: 7, name: "Lemons Race 2026" }),
+          makeEvent({ id: 8, name: "Thunderhill Test Day" }),
+        ])}
+      />,
+    );
+
+    const scheduleButtons = screen.getAllByRole("button", { name: /Edit Schedule for/i });
+    expect(scheduleButtons).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "Edit Schedule for Lemons Race 2026" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Edit Schedule for Thunderhill Test Day" }),
+    ).toBeTruthy();
   });
 
-  it("SO-45-D1: Edit Schedule navigation forces schedule tab", () => {
+  it("SO-54: Edit Schedule navigation forces schedule tab", () => {
     render(<EventsView eventsHook={makeEventsHook([makeEvent({ id: 7 })])} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit Schedule" }));
+    const eventCard = screen.getByText("Lemons Race 2026").closest(".events-view__event-card");
+    expect(eventCard).toBeTruthy();
+
+    fireEvent.click(
+      within(eventCard as HTMLElement).getByRole("button", {
+        name: "Edit Schedule for Lemons Race 2026",
+      }),
+    );
 
     expect(mockSetActiveEventId).toHaveBeenCalledWith(7);
     expect(mockNavigate).toHaveBeenCalledWith({

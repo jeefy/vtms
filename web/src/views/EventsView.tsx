@@ -74,6 +74,7 @@ export function EventsView({ eventsHook }: EventsViewProps) {
             <div className="events-view__event-actions">
               <button
                 className="events-view__schedule-btn"
+                aria-label={`Edit Schedule for ${event.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setEventViewId(event.id);
