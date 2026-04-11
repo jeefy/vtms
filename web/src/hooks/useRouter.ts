@@ -7,6 +7,11 @@ export type Route =
   | { view: "sessions"; sessionId: number }
   | { view: "events" }
   | { view: "events"; eventId: number }
+  | {
+      view: "events";
+      eventId: number;
+      tab: "schedule" | "checklist" | "sessions";
+    }
   | { view: "checklists" }
   | { view: "settings" }
   | { view: "settings"; tab: string }
@@ -31,7 +36,13 @@ export function parseHash(hash: string): Route {
     case "events":
       if (segments[1]) {
         const id = parseInt(segments[1], 10);
-        if (!isNaN(id)) return { view: "events", eventId: id };
+        if (!isNaN(id)) {
+          const tab = segments[2];
+          if (tab === "schedule" || tab === "checklist" || tab === "sessions") {
+            return { view: "events", eventId: id, tab };
+          }
+          return { view: "events", eventId: id };
+        }
       }
       return { view: "events" };
     case "settings":
@@ -56,6 +67,9 @@ export function routeToHash(route: Route): string {
       if ("sessionId" in route) return `#/sessions/${route.sessionId}`;
       return "#/sessions";
     case "events":
+      if ("eventId" in route && "tab" in route) {
+        return `#/events/${route.eventId}/${route.tab}`;
+      }
       if ("eventId" in route) return `#/events/${route.eventId}`;
       return "#/events";
     case "settings":

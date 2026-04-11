@@ -54,7 +54,7 @@ export function RaceView({
               </p>
               <button
                 className="race-view__schedule-btn"
-                onClick={() => navigate({ view: "events", eventId: activeEventId })}
+                onClick={() => navigate({ view: "events", eventId: activeEventId, tab: "schedule" })}
               >
                 Edit Race Schedule
               </button>

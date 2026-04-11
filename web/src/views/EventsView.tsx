@@ -70,29 +70,29 @@ export function EventsView({ eventsHook }: EventsViewProps) {
               <span className="events-view__event-dates">
                 {event.start_date} — {event.end_date}
               </span>
-              <div className="events-view__event-schedule-hint">
-                <button
-                  type="button"
-                  className="events-view__schedule-badge"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigate({ view: "events", eventId: event.id });
-                  }}
-                >
-                  Edit Schedule
-                </button>
-              </div>
             </div>
-            <button
-              className="events-view__delete-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                eventsHook.deleteEvent(event.id);
-              }}
-              title="Delete event"
-            >
-              &times;
-            </button>
+            <div className="events-view__event-actions">
+              <button
+                className="events-view__schedule-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEventViewId(event.id);
+                  navigate({ view: "events", eventId: event.id, tab: "schedule" });
+                }}
+              >
+                Edit Schedule
+              </button>
+              <button
+                className="events-view__delete-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  eventsHook.deleteEvent(event.id);
+                }}
+                title="Delete event"
+              >
+                &times;
+              </button>
+            </div>
           </div>
         ))}
       </div>

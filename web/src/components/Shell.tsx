@@ -49,7 +49,6 @@ interface ShellProps {
   drivers: Driver[];
   /** Events data for EventsView */
   eventsHook: ReturnType<typeof useEvents>;
-  activeEventId: number | null;
   /** Settings data for SettingsView */
   config: AppConfig;
   onSaveConfig: (config: AppConfig) => Promise<{ ok: boolean; error?: string }>;
@@ -81,7 +80,6 @@ export function Shell({
   sessionHook,
   drivers,
   eventsHook,
-  activeEventId,
   config,
   onSaveConfig,
   onResetConfig,
@@ -128,8 +126,6 @@ export function Shell({
             alertRules={alertRules}
             onAlertRulesChange={onAlertRulesChange}
             connectionStatus={connectionStatus}
-            eventsHook={eventsHook}
-            activeEventId={activeEventId}
           />
         );
       case "sessions":
