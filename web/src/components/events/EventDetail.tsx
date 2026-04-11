@@ -75,7 +75,8 @@ export function EventDetail({ eventId, onClose }: EventDetailProps) {
 
   useEffect(() => {
     if (route.view === "events" && "eventId" in route && route.eventId === eventId && "tab" in route) {
-      setActiveTab(route.tab);
+      const t = (route as { view: "events"; eventId: number; tab: TabId }).tab;
+      setActiveTab(t);
     }
   }, [route, eventId]);
 

@@ -70,18 +70,6 @@ export function EventsView({ eventsHook }: EventsViewProps) {
               <span className="events-view__event-dates">
                 {event.start_date} — {event.end_date}
               </span>
-              <div className="events-view__event-schedule-hint">
-                <button
-                  type="button"
-                  className="events-view__schedule-badge"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigate({ view: "events", eventId: event.id });
-                  }}
-                >
-                  Edit Schedule
-                </button>
-              </div>
             </div>
             <div className="events-view__event-actions">
               <button
