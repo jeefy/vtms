@@ -89,7 +89,7 @@ export function EventsView({ eventsHook }: EventsViewProps) {
                 onClick={(e) => {
                   e.stopPropagation();
                   setEventViewId(event.id);
-                  navigate({ view: "events", eventId: event.id });
+                  navigate({ view: "events", eventId: event.id, tab: "schedule" });
                 }}
               >
                 Edit Schedule
