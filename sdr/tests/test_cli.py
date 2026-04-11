@@ -947,7 +947,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -963,7 +963,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor", "--volume", "0.8"]),
             )
@@ -978,7 +978,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(main, self._base_args(output))
+            runner.invoke(main, self._base_args(output))
 
             call_kwargs = mock_recorder_cls.call_args[1]
             assert call_kwargs.get("audio_monitor") is None
@@ -989,7 +989,7 @@ class TestRecordMonitorFlag:
         stats = _mock_record_stats(output)
         with patch("vtms_sdr.recorder.AudioRecorder") as mock_recorder_cls:
             mock_recorder_cls.return_value.record.return_value = stats
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--volume", "0.8"]),
             )
@@ -1020,7 +1020,7 @@ class TestRecordMonitorUI:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1044,7 +1044,7 @@ class TestRecordMonitorUI:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1066,7 +1066,7 @@ class TestRecordMonitorUI:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1103,7 +1103,7 @@ class TestRecordMonitorUI:
         ):
             mock_recorder_cls.return_value.record.return_value = stats
 
-            result = runner.invoke(main, self._base_args(output))
+            runner.invoke(main, self._base_args(output))
 
             mock_ui_cls.assert_not_called()
 
@@ -1135,7 +1135,7 @@ class TestRecordMonitorCallbackWiring:
 
             mock_ui_cls.return_value.launch.side_effect = launch_side_effect
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1159,7 +1159,7 @@ class TestRecordMonitorCallbackWiring:
             mock_recorder_cls.return_value.record.return_value = stats
             mock_ui_cls.return_value.launch.return_value = stats
 
-            result = runner.invoke(
+            runner.invoke(
                 main,
                 self._base_args(output, ["--monitor"]),
             )
@@ -1519,7 +1519,8 @@ class TestRecordDCSOption:
         result = runner.invoke(main, ["record", "-f", "462.5625M", "--dcs", "999"])
         assert result.exit_code != 0
 
-    def test_dcs_from_preset(self, tmp_path):
+    @patch("vtms_sdr.session.RecordingSession")
+    def test_dcs_from_preset(self, MockSession, tmp_path):
         """DCS code from preset should be used when --dcs not given on CLI."""
         import yaml
 
@@ -1529,14 +1530,122 @@ class TestRecordDCSOption:
         preset_file = tmp_path / "presets.yaml"
         preset_file.write_text(yaml.dump(preset_data))
 
+        MockSession.return_value.run.return_value = {
+            "file": "test.wav",
+            "audio_duration_sec": 0.0,
+            "file_size_bytes": 0,
+        }
+
         from click.testing import CliRunner
         from vtms_sdr.cli import main
 
         runner = CliRunner()
-        # This will fail trying to open SDR but we just check it gets past parsing
         result = runner.invoke(
             main,
             ["record", "--preset", "test", "--preset-file", str(preset_file)],
         )
-        # Should fail at SDR, not at CLI parsing
-        assert "dcs_code" not in (result.output or "").lower() or result.exit_code != 0
+        # Should get past CLI parsing without DCS errors
+        assert "dcs_code" not in (result.output or "").lower() or result.exit_code == 0
+
+
+class TestRecordMultiCommand:
+    def test_record_multi_help(self, runner):
+        result = runner.invoke(main, ["record-multi", "--help"])
+        assert result.exit_code == 0
+        assert "--channel" in result.output or "-c" in result.output
+        assert "--gain" in result.output
+        assert "--squelch" in result.output
+        assert "--duration" in result.output
+
+    def test_record_multi_requires_at_least_two_channels(
+        self, runner, mock_sdr, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "462.5625M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0
+        assert "2" in result.output or "channel" in result.output.lower()
+
+    def test_record_multi_invalid_freq_format(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "notafreq:fm", "-c", "462.6125M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0
+
+    def test_record_multi_invalid_mod(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "462.5625M:cw", "-c", "462.6125M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0
+
+    def test_record_multi_channels_too_far_apart(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            [
+                "record-multi",
+                "-c",
+                "144M:fm",
+                "-c",
+                "462M:fm",
+                "-d",
+                "0.1",
+            ],
+        )
+        assert result.exit_code != 0
+        assert (
+            "too far" in result.output.lower()
+            or "bandwidth" in result.output.lower()
+            or "offset" in result.output.lower()
+        )
+
+    def test_record_multi_valid_channels(self, runner, mock_sdr, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            [
+                "record-multi",
+                "-c",
+                "462.5625M:fm",
+                "-c",
+                "462.6125M:fm",
+                "-d",
+                "0.5",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        assert "Recording complete" in result.output
+
+    def test_record_multi_creates_recordings_dir(
+        self, runner, mock_sdr, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            [
+                "record-multi",
+                "-c",
+                "462.5625M:fm",
+                "-c",
+                "462.6125M:fm",
+                "-d",
+                "0.5",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        recordings_dir = tmp_path / "recordings"
+        assert recordings_dir.is_dir()
+
+    def test_record_multi_missing_colon_in_channel(self, runner, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            main,
+            ["record-multi", "-c", "462.5625Mfm", "-c", "462.6125M:fm", "-d", "0.1"],
+        )
+        assert result.exit_code != 0

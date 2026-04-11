@@ -1,12 +1,8 @@
 """Tests for the AudioMonitor class (live audio playback)."""
 
-import queue
-import threading
-import time
-from unittest.mock import MagicMock, patch, PropertyMock
+from unittest.mock import patch
 
 import numpy as np
-import pytest
 
 
 class TestAudioMonitorInit:

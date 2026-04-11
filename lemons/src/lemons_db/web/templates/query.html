@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}SQL Query — Lemons DB{% endblock %}
+{% block content %}
+<h1>Free-form SQL Query</h1>
+<p>Read-only SELECT queries only. Results limited to 1000 rows.</p>
+
+<form method="get" action="/query">
+  <label>
+    SQL Query
+    <textarea name="q" rows="5" placeholder="SELECT * FROM events LIMIT 10">{{ q or '' }}</textarea>
+  </label>
+  <button type="submit">Run Query</button>
+</form>
+
+{% if error %}
+<article class="error-box">
+  <strong>Error:</strong> {{ error }}
+</article>
+{% endif %}
+
+{% if columns %}
+<h2>Results ({{ rows | length }} rows)</h2>
+<figure>
+  <table>
+    <thead>
+      <tr>
+        {% for col in columns %}
+        <th>{{ col }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        {% for col in columns %}
+        <td>{{ row[col] if row[col] is not none else "" }}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% endif %}
+{% endblock %}

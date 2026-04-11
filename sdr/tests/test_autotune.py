@@ -1,7 +1,6 @@
 """Tests for vtms_sdr.autotune — signal classification and settings suggestion."""
 
 import numpy as np
-import pytest
 
 from vtms_sdr.autotune import (
     AutoTuneResult,

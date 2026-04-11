@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .sdr import SDRDevice
     from .recorder import AudioRecorder
+    from .state import StateManager
 
 try:
     import sounddevice as sd
@@ -47,6 +48,7 @@ class AudioMonitor:
         self._stream = None
         self._queue: queue.Queue[np.ndarray] = queue.Queue(maxsize=self.MAX_QUEUE_SIZE)
         self._remainder: np.ndarray | None = None
+        self._drop_count: int = 0
 
     @property
     def volume(self) -> float:
@@ -68,7 +70,7 @@ class AudioMonitor:
             self._queue.put_nowait(audio.copy())
         except queue.Full:
             # Drop the block - better than unbounded memory growth
-            pass
+            self._drop_count += 1
 
     def _audio_callback(
         self, outdata: np.ndarray, frames: int, time_info, status
@@ -153,7 +155,7 @@ class MonitorUI:
     Thread-safe: update methods can be called from any thread.
     """
 
-    MAX_TRANSCRIPTION_LINES = 100
+    MAX_TRANSCRIPTION_LINES = 1000
     VOLUME_STEP = 0.05
     SQUELCH_STEP = 1.0
     GAIN_STEP = 1.0
@@ -161,7 +163,7 @@ class MonitorUI:
     GAIN_MIN = 0.0
     GAIN_MAX = 50.0
     PPM_STEP = 1
-    AUTOTUNE_STATUS_DURATION = 5.0  # seconds to show auto-tune result
+    AUTOTUNE_STATUS_DURATION = 8.0  # seconds to show auto-tune result
 
     # Color pair constants
     COLOR_TITLE = 1
@@ -185,6 +187,7 @@ class MonitorUI:
         ppm: int | None = None,
         sdr_device: SDRDevice | None = None,
         recorder: AudioRecorder | None = None,
+        state_manager: StateManager | None = None,
     ) -> None:
         self.freq = freq
         self.mod = mod
@@ -196,11 +199,14 @@ class MonitorUI:
         self.ppm = ppm
         self.sdr_device = sdr_device
         self.recorder = recorder
+        self._state_manager = state_manager
         self.stopped = False
         self._has_colors = False
         self._autotune_requested = False
         self._autotune_status: str | None = None
         self._autotune_status_time: float = 0.0
+        self._scroll_offset: int = 0
+        self._scroll_half_page: int = 5
 
         self._lock = threading.Lock()
         self._state: dict = {
@@ -286,10 +292,14 @@ class MonitorUI:
             self.squelch_db -= self.SQUELCH_STEP
             if self.recorder is not None:
                 self.recorder.squelch_db = self.squelch_db
+            if self._state_manager is not None:
+                self._state_manager.update("squelch_db", self.squelch_db)
         elif key == ord("S"):
             self.squelch_db += self.SQUELCH_STEP
             if self.recorder is not None:
                 self.recorder.squelch_db = self.squelch_db
+            if self._state_manager is not None:
+                self._state_manager.update("squelch_db", self.squelch_db)
         elif key == ord("g"):
             if self.gain is not None:
                 if self.gain == "auto":
@@ -297,6 +307,8 @@ class MonitorUI:
                 self.gain = max(self.GAIN_MIN, self.gain - self.GAIN_STEP)
                 if self.sdr_device is not None:
                     self.sdr_device.set_gain(self.gain)
+                if self._state_manager is not None:
+                    self._state_manager.update("gain", self.gain)
         elif key == ord("G"):
             if self.gain is not None:
                 if self.gain == "auto":
@@ -304,22 +316,37 @@ class MonitorUI:
                 self.gain = min(self.GAIN_MAX, self.gain + self.GAIN_STEP)
                 if self.sdr_device is not None:
                     self.sdr_device.set_gain(self.gain)
+                if self._state_manager is not None:
+                    self._state_manager.update("gain", self.gain)
         elif key == ord("p"):
             if self.ppm is not None:
                 self.ppm -= self.PPM_STEP
                 if self.sdr_device is not None:
                     self.sdr_device.set_ppm(self.ppm)
+                if self._state_manager is not None:
+                    self._state_manager.update("ppm", self.ppm)
         elif key == ord("P"):
             if self.ppm is not None:
                 self.ppm += self.PPM_STEP
                 if self.sdr_device is not None:
                     self.sdr_device.set_ppm(self.ppm)
+                if self._state_manager is not None:
+                    self._state_manager.update("ppm", self.ppm)
         elif key == ord("a") or key == ord("A"):
             self._autotune_requested = True
+            self.set_autotune_status("Auto-tune: analyzing...")
         elif key == ord("q") or key == ord("Q"):
             self.stopped = True
             if self.recorder is not None:
                 self.recorder._stopped.set()
+        elif key == curses.KEY_PPAGE or key == ord("k"):
+            self._scroll_offset += self._scroll_half_page
+        elif key == curses.KEY_NPAGE or key == ord("j"):
+            self._scroll_offset = max(0, self._scroll_offset - self._scroll_half_page)
+        elif key == curses.KEY_HOME:
+            self._scroll_offset = self.MAX_TRANSCRIPTION_LINES
+        elif key == curses.KEY_END:
+            self._scroll_offset = 0
 
     def _format_freq(self) -> str:
         """Format frequency in MHz."""
@@ -475,6 +502,14 @@ class MonitorUI:
         stdscr.addstr(row, 0, vol_line[: width - 1], attr_volume)
         row += 2
 
+        _raw_drop = getattr(self._audio_monitor, "_drop_count", 0)
+        drop_count = _raw_drop if isinstance(_raw_drop, int) else 0
+        if drop_count > 0:
+            drop_line = f"  \u26a0 Audio drops: {drop_count}"
+            if row < height - 2:
+                stdscr.addstr(row, 0, drop_line[: width - 1], attr_squelch_closed)
+                row += 1
+
         # Transcription log header
         if row < height - 2:
             header = "  --- Transcription Log ---"
@@ -485,7 +520,14 @@ class MonitorUI:
         available_rows = height - row - 2  # Leave room for footer
         transcriptions = state["transcriptions"]
         if available_rows > 0:
-            visible = transcriptions[-available_rows:]
+            self._scroll_half_page = max(1, available_rows // 2)
+            total = len(transcriptions)
+            max_offset = max(0, total - available_rows)
+            self._scroll_offset = min(self._scroll_offset, max_offset)
+            offset = self._scroll_offset
+            end_idx = total - offset
+            start_idx = max(0, end_idx - available_rows)
+            visible = transcriptions[start_idx:end_idx]
             for ts, label, text in visible:
                 if row >= height - 2:
                     break
@@ -495,10 +537,15 @@ class MonitorUI:
                     line = f"  [{ts}] {text}"
                 stdscr.addstr(row, 0, line[: width - 1], attr_transcription)
                 row += 1
+            if offset > 0:
+                hidden = total - end_idx
+                indicator = f"  \u2193 {hidden} more" if hidden > 0 else "  \u2193 end"
+                if row < height - 2:
+                    stdscr.addstr(row, 0, indicator[: width - 1], attr_footer)
 
         # Footer (updated with all key hints)
         footer_row = height - 1
-        footer = "  q quit | +/- vol | s/S squelch | g/G gain | p/P ppm | a auto-tune"
+        footer = "  q quit | +/- vol | s/S squelch | g/G gain | p/P ppm | a auto-tune | PgUp/k \u2191 PgDn/j \u2193 Home/End"
         try:
             stdscr.addstr(footer_row, 0, footer[: width - 1], attr_footer)
         except curses.error:
@@ -536,6 +583,22 @@ class MonitorUI:
         stdscr.nodelay(True)  # Non-blocking input
         stdscr.timeout(100)  # Refresh at ~10Hz
         self._init_colors()
+
+        min_lines, min_cols = 24, 80
+        actual_lines, actual_cols = stdscr.getmaxyx()
+        if actual_lines < min_lines or actual_cols < min_cols:
+            stdscr.clear()
+            msg = (
+                f"Terminal too small: {actual_cols}x{actual_lines}. "
+                f"Minimum required: {min_cols}x{min_lines}."
+            )
+            try:
+                stdscr.addstr(0, 0, msg[: actual_cols - 1])
+            except curses.error:
+                pass
+            stdscr.refresh()
+            curses.napms(3000)
+            return {}
 
         result = [None]
         error = [None]

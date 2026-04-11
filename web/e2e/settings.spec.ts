@@ -13,7 +13,7 @@ import type { AppConfig } from "../src/types/config";
 /** Default config returned by the mocked API */
 const mockConfig: AppConfig = {
   mqtt: { url: "ws://localhost:9090", topicPrefix: "lemons/" },
-  gopro: { apiUrl: "http://localhost:3001", streamWsUrl: "ws://localhost:9002" },
+  camera: { whepUrl: "http://localhost:8889/cam/whep" },
   sdr: { audioWsUrl: "ws://localhost:9003" },
   gauges: [
     { id: "rpm", topic: "lemons/RPM", label: "RPM", min: 0, max: 8000, unit: "rpm" },
@@ -84,8 +84,8 @@ test.describe("Settings Panel", () => {
     await expect(dashboardPage.locator(".settings-backdrop")).toHaveCount(0);
   });
 
-  // ---------- Test: Connection tab shows MQTT and GoPro fields ----------
-  test("connection tab shows MQTT and GoPro fields with current values", async ({ dashboardPage }) => {
+  // ---------- Test: Connection tab shows MQTT and Camera fields ----------
+  test("connection tab shows MQTT and Camera fields with current values", async ({ dashboardPage }) => {
     await mockConfigApi(dashboardPage);
     await dashboardPage.reload();
     await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
@@ -102,12 +102,9 @@ test.describe("Settings Panel", () => {
     const topicPrefixInput = dashboardPage.getByRole("textbox", { name: "Topic Prefix" });
     await expect(topicPrefixInput).toHaveValue("lemons/");
 
-    // GoPro fields
-    const apiUrlInput = dashboardPage.getByRole("textbox", { name: "API URL" });
-    await expect(apiUrlInput).toHaveValue("http://localhost:3001");
-
-    const streamUrlInput = dashboardPage.getByRole("textbox", { name: "Stream WS URL" });
-    await expect(streamUrlInput).toHaveValue("ws://localhost:9002");
+    // Camera fields
+    const whepUrlInput = dashboardPage.getByRole("textbox", { name: "WHEP URL" });
+    await expect(whepUrlInput).toHaveValue("http://localhost:8889/cam/whep");
   });
 
   // ---------- Test: Switch to gauges tab and see gauge cards ----------
@@ -227,5 +224,198 @@ test.describe("Settings Panel", () => {
     await dashboardPage.locator(".settings-backdrop").click({ position: { x: 10, y: 10 } });
 
     await expect(dashboardPage.locator(".settings-backdrop")).toHaveCount(0);
+  });
+
+  // ---------- Tests: Alerts tab ----------
+  test("alerts tab shows empty state and add button", async ({ dashboardPage }) => {
+    await mockConfigApi(dashboardPage);
+    await dashboardPage.reload();
+    await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
+    await dashboardPage.locator(".settings-gear-btn").click();
+
+    // Switch to Alerts tab
+    await dashboardPage.locator(".settings-tab", { hasText: "Alerts" }).click();
+    const alertsTab = dashboardPage.locator(".settings-tab", { hasText: "Alerts" });
+    await expect(alertsTab).toHaveClass(/active/);
+
+    // No alert rule cards initially (mockConfig has no alerts)
+    await expect(dashboardPage.locator(".settings-gauge-card")).toHaveCount(0);
+
+    // Hint text should be visible
+    await expect(dashboardPage.locator(".settings-calibration-hint")).toContainText(
+      "Define alert rules"
+    );
+
+    // Add button should be present
+    await expect(dashboardPage.locator(".settings-add-btn")).toBeVisible();
+    await expect(dashboardPage.locator(".settings-add-btn")).toHaveText("+ Add Alert Rule");
+  });
+
+  test("add alert rule creates a new card with defaults", async ({ dashboardPage }) => {
+    await mockConfigApi(dashboardPage);
+    await dashboardPage.reload();
+    await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
+    await dashboardPage.locator(".settings-gear-btn").click();
+    await dashboardPage.locator(".settings-tab", { hasText: "Alerts" }).click();
+
+    // Click add
+    await dashboardPage.locator(".settings-add-btn").click();
+
+    // One card should appear
+    const cards = dashboardPage.locator(".settings-gauge-card");
+    await expect(cards).toHaveCount(1);
+
+    // Default name is "Untitled"
+    const firstCard = cards.first();
+    await expect(firstCard.locator(".settings-gauge-header strong")).toHaveText("Untitled");
+
+    // Enable toggle should be on by default
+    const toggle = firstCard.locator('.settings-toggle input[type="checkbox"]');
+    await expect(toggle).toBeChecked();
+
+    // Condition fieldset should be visible
+    await expect(firstCard.locator("fieldset.settings-condition legend")).toHaveText("Condition");
+  });
+
+  test("alert rule fields are editable", async ({ dashboardPage }) => {
+    await mockConfigApi(dashboardPage);
+    await dashboardPage.reload();
+    await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
+    await dashboardPage.locator(".settings-gear-btn").click();
+    await dashboardPage.locator(".settings-tab", { hasText: "Alerts" }).click();
+
+    // Add a rule and fill in fields
+    await dashboardPage.locator(".settings-add-btn").click();
+    const card = dashboardPage.locator(".settings-gauge-card").first();
+
+    // Fill name
+    const nameField = card.locator('.settings-field input[type="text"]').first();
+    await nameField.fill("High Coolant");
+
+    // Header should update to reflect name
+    await expect(card.locator(".settings-gauge-header strong")).toHaveText("High Coolant");
+
+    // Fill metric
+    const metricField = card.locator('input[placeholder="COOLANT_TEMP"]');
+    await metricField.fill("COOLANT_TEMP");
+    await expect(metricField).toHaveValue("COOLANT_TEMP");
+
+    // Change severity to critical
+    const severitySelect = card.locator("select").first();
+    await severitySelect.selectOption("critical");
+    await expect(severitySelect).toHaveValue("critical");
+
+    // Fill cooldown
+    const cooldownField = card.locator('.settings-field input[type="number"]').first();
+    await cooldownField.fill("30");
+    await expect(cooldownField).toHaveValue("30");
+  });
+
+  test("condition type switching resets fields", async ({ dashboardPage }) => {
+    await mockConfigApi(dashboardPage);
+    await dashboardPage.reload();
+    await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
+    await dashboardPage.locator(".settings-gear-btn").click();
+    await dashboardPage.locator(".settings-tab", { hasText: "Alerts" }).click();
+
+    await dashboardPage.locator(".settings-add-btn").click();
+    const conditionSection = dashboardPage.locator("fieldset.settings-condition");
+
+    // Default condition type should be "threshold"
+    const typeSelect = conditionSection.locator("select").first();
+    await expect(typeSelect).toHaveValue("threshold");
+
+    // Threshold shows 4 operator options (gt, lt, gte, lte)
+    const opSelect = conditionSection.locator("select").nth(1);
+    const thresholdOptions = opSelect.locator("option");
+    await expect(thresholdOptions).toHaveCount(4);
+
+    // Switch to "rate"
+    await typeSelect.selectOption("rate");
+    await expect(typeSelect).toHaveValue("rate");
+
+    // Rate shows only 2 operator options (gt, lt)
+    const rateOptions = opSelect.locator("option");
+    await expect(rateOptions).toHaveCount(2);
+
+    // Switch to "session_relative"
+    await typeSelect.selectOption("session_relative");
+    await expect(typeSelect).toHaveValue("session_relative");
+
+    // Session relative also shows 2 operator options
+    const srOptions = opSelect.locator("option");
+    await expect(srOptions).toHaveCount(2);
+  });
+
+  test("remove alert rule deletes the card", async ({ dashboardPage }) => {
+    await mockConfigApi(dashboardPage);
+    await dashboardPage.reload();
+    await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
+    await dashboardPage.locator(".settings-gear-btn").click();
+    await dashboardPage.locator(".settings-tab", { hasText: "Alerts" }).click();
+
+    // Add two rules
+    await dashboardPage.locator(".settings-add-btn").click();
+    await dashboardPage.locator(".settings-add-btn").click();
+    await expect(dashboardPage.locator(".settings-gauge-card")).toHaveCount(2);
+
+    // Remove the first one
+    await dashboardPage
+      .locator('.settings-gauge-card >> nth=0 >> button[aria-label="Remove alert rule"]')
+      .click();
+
+    await expect(dashboardPage.locator(".settings-gauge-card")).toHaveCount(1);
+  });
+
+  test("disable toggle turns alert off", async ({ dashboardPage }) => {
+    await mockConfigApi(dashboardPage);
+    await dashboardPage.reload();
+    await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
+    await dashboardPage.locator(".settings-gear-btn").click();
+    await dashboardPage.locator(".settings-tab", { hasText: "Alerts" }).click();
+
+    await dashboardPage.locator(".settings-add-btn").click();
+    const card = dashboardPage.locator(".settings-gauge-card").first();
+
+    // Initially enabled
+    const toggle = card.locator('.settings-toggle input[type="checkbox"]');
+    await expect(toggle).toBeChecked();
+    await expect(card.locator(".settings-toggle-label")).toHaveText("On");
+
+    // Uncheck
+    await toggle.uncheck();
+    await expect(toggle).not.toBeChecked();
+    await expect(card.locator(".settings-toggle-label")).toHaveText("Off");
+  });
+
+  test("saving alert rules persists them via API", async ({ dashboardPage }) => {
+    const api = await mockConfigApi(dashboardPage);
+    await dashboardPage.reload();
+    await dashboardPage.waitForSelector(".app-title", { timeout: 10_000 });
+    await dashboardPage.locator(".settings-gear-btn").click();
+    await dashboardPage.locator(".settings-tab", { hasText: "Alerts" }).click();
+
+    // Add and configure a rule
+    await dashboardPage.locator(".settings-add-btn").click();
+    const card = dashboardPage.locator(".settings-gauge-card").first();
+    const nameField = card.locator('.settings-field input[type="text"]').first();
+    await nameField.fill("Overtemp Alert");
+
+    const metricField = card.locator('input[placeholder="COOLANT_TEMP"]');
+    await metricField.fill("COOLANT_TEMP");
+
+    // Save
+    await dashboardPage.locator("button", { hasText: "Save" }).click();
+    await expect(dashboardPage.locator(".settings-backdrop")).toHaveCount(0, { timeout: 5_000 });
+
+    // Verify the saved config contains the alert rule
+    const saved = api.getSavedConfig();
+    expect(saved).not.toBeNull();
+    expect(saved!.alerts).toBeDefined();
+    expect(saved!.alerts).toHaveLength(1);
+    expect(saved!.alerts![0].name).toBe("Overtemp Alert");
+    expect(saved!.alerts![0].metric).toBe("COOLANT_TEMP");
+    expect(saved!.alerts![0].enabled).toBe(true);
+    expect(saved!.alerts![0].condition.type).toBe("threshold");
   });
 });

@@ -2,10 +2,9 @@
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from vtms_sdr.scanner import (
-    ChannelScore,
     ScanResult,
     ScanReport,
     FrequencyScanner,
@@ -199,7 +198,7 @@ class TestFormatScanReport:
         text = format_scan_report(report)
         lines = text.split("\n")
         # Find the data lines (contain dB values)
-        data_lines = [l for l in lines if "dB" not in l and "MHz" in l]
+        [line for line in lines if "dB" not in line and "MHz" in line]
         # The strongest signal (-10.0) should appear first in the table
 
 
@@ -364,6 +363,94 @@ class TestFrequencyScannerMeasurePower:
 
         # configure should have been called with ppm=28
         assert any(kw.get("ppm") == 28 for kw in call_kwargs_list)
+
+
+class TestFrequencyScannerPLLSkip:
+    def test_last_freq_initialized_to_zero(self):
+        mock_sdr = MockSDRDevice()
+        scanner = FrequencyScanner(mock_sdr, threshold_db=-30.0)
+        assert scanner._last_freq == 0
+
+    def test_settling_read_skipped_when_freq_delta_small(self):
+        mock_sdr = MockSDRDevice({146_520_000: 1.0, 146_560_000: 1.0})
+        original_read = mock_sdr.read_samples
+        mock_sdr.read_samples = MagicMock(side_effect=original_read)
+
+        scanner = FrequencyScanner(mock_sdr, threshold_db=-50)
+        scanner.measure_power(146_520_000)
+
+        mock_sdr.read_samples.reset_mock()
+        scanner.measure_power(146_560_000)
+        second_call_count = mock_sdr.read_samples.call_count
+
+        assert second_call_count == 1
+
+    def test_settling_read_performed_when_freq_delta_large(self):
+        mock_sdr = MockSDRDevice({144_000_000: 1.0, 462_000_000: 1.0})
+        original_read = mock_sdr.read_samples
+        mock_sdr.read_samples = MagicMock(side_effect=original_read)
+
+        scanner = FrequencyScanner(mock_sdr, threshold_db=-50)
+        scanner.measure_power(144_000_000)
+
+        mock_sdr.read_samples.reset_mock()
+        scanner.measure_power(462_000_000)
+        second_call_count = mock_sdr.read_samples.call_count
+
+        assert second_call_count == 2
+
+    def test_last_freq_updated_after_measure(self):
+        mock_sdr = MockSDRDevice()
+        scanner = FrequencyScanner(mock_sdr, threshold_db=-30.0)
+        scanner.measure_power(146_520_000)
+        assert scanner._last_freq == 146_520_000
+
+    def test_first_call_always_does_settling_read(self):
+        mock_sdr = MockSDRDevice({146_520_000: 1.0})
+        original_read = mock_sdr.read_samples
+        mock_sdr.read_samples = MagicMock(side_effect=original_read)
+
+        scanner = FrequencyScanner(mock_sdr, threshold_db=-50)
+        scanner.measure_power(146_520_000)
+
+        assert mock_sdr.read_samples.call_count == 2
+
+
+class TestClearScanActiveSkip:
+    def test_already_active_freq_not_remeasured(self):
+        active_freq = 144_000_000
+        clear_freq = 144_025_000
+
+        power_map = {active_freq: 1.0}
+        mock_sdr = MockSDRDevice(power_map)
+        original_read = mock_sdr.read_samples
+        call_log: list[int] = []
+
+        def tracking_read(num_samples: int = 65536) -> np.ndarray:
+            call_log.append(mock_sdr._configured_freq)
+            return original_read(num_samples)
+
+        mock_sdr.read_samples = tracking_read
+
+        scanner = FrequencyScanner(mock_sdr, threshold_db=-20.0)
+        report = scanner.scan_clear(144_000_000, 144_025_000, 25_000, duration_sec=0.5)
+
+        active_freqs = {r.frequency_hz for r in report.results if r.active}
+        assert active_freq in active_freqs
+
+        measurement_calls_to_active = call_log.count(active_freq)
+        measurement_calls_to_clear = call_log.count(clear_freq)
+        assert measurement_calls_to_clear >= measurement_calls_to_active
+
+    def test_clear_scan_still_finds_clear_freqs_with_optimization(self):
+        power_map = {144_000_000: 1.0}
+        mock_sdr = MockSDRDevice(power_map)
+        scanner = FrequencyScanner(mock_sdr, threshold_db=-20.0)
+        report = scanner.scan_clear(144_000_000, 144_050_000, 25_000, duration_sec=0.5)
+
+        clear_freqs = {r.frequency_hz for r in report.results if not r.active}
+        assert 144_025_000 in clear_freqs
+        assert 144_050_000 in clear_freqs
 
 
 class TestFrequencyScannerActiveScan:
@@ -814,7 +901,7 @@ class TestFormatRecommendReport:
         report = self._make_report(results)
         output = format_recommend_report(report, top_n=3)
         # Count data rows (lines with rank numbers and MHz)
-        data_lines = [l for l in output.split("\n") if "MHz" in l and "CLEAR" in l]
+        data_lines = [line for line in output.split("\n") if "MHz" in line and "CLEAR" in line]
         assert len(data_lines) == 3
 
     def test_top_n_zero_shows_all(self):
@@ -830,7 +917,7 @@ class TestFormatRecommendReport:
         ]
         report = self._make_report(results)
         output = format_recommend_report(report, top_n=0)
-        data_lines = [l for l in output.split("\n") if "MHz" in l and "CLEAR" in l]
+        data_lines = [line for line in output.split("\n") if "MHz" in line and "CLEAR" in line]
         assert len(data_lines) == 5
 
     def test_empty_results(self):

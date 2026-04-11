@@ -50,6 +50,7 @@ class TestHandleStatusRequest:
         ):
             mock_gc.mem_free.return_value = 50000
             mock_time.ticks_ms.return_value = 120000
+            mock_time.ticks_diff.return_value = 120000
             mock_network.WLAN.return_value = mock_wlan
             mock_ota.read_file.return_value = "abc123hash"
 
@@ -91,6 +92,7 @@ class TestHandleStatusRequest:
         ):
             mock_gc.mem_free.return_value = 30000
             mock_time.ticks_ms.return_value = 5000
+            mock_time.ticks_diff.return_value = 5000
             mock_network.WLAN.return_value = mock_wlan
             mock_ota.read_file.return_value = ""
 

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Teams — Lemons DB{% endblock %}
+{% block content %}
+<h1>Teams</h1>
+
+<form method="get" action="/teams">
+  <div class="grid">
+    <label>
+      Search name
+      <input type="text" name="q" value="{{ q or '' }}" placeholder="Team name">
+    </label>
+    <label>
+      State
+      <input type="text" name="state" value="{{ state or '' }}" placeholder="CA" maxlength="3">
+    </label>
+    <div style="display:flex;align-items:flex-end;gap:0.5rem;">
+      <button type="submit">Search</button>
+      <a href="/teams" role="button" class="secondary">Clear</a>
+    </div>
+  </div>
+</form>
+
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>Team</th>
+        <th>Location</th>
+        <th>Events</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for team in teams %}
+      <tr>
+        <td><a href="/teams/{{ team['id'] }}">{{ team["name"] }}</a></td>
+        <td>{{ team["city"] or "" }}{% if team["city"] and team["state"] %}, {% endif %}{{ team["state"] or "" }}</td>
+        <td>{{ team["event_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No teams found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% endblock %}

@@ -1,0 +1,26 @@
+{
+  "planPath": "docs/superpowers/plans/2026-04-07-gopro-dump-web-integration.md",
+  "tasks": [
+    {
+      "id": 24,
+      "subject": "Task 1: Python ProgressReporter + --json-progress",
+      "status": "pending",
+      "description": "**Goal:** Add structured JSON progress output to gopro-dump CLI.\n\n```json:metadata\n{\"files\": [\"gopro-dump/src/vtms_gopro_dump/progress.py\", \"gopro-dump/src/vtms_gopro_dump/cli.py\", \"gopro-dump/tests/test_progress.py\"], \"verifyCommand\": \"cd gopro-dump && uv run pytest -v\", \"acceptanceCriteria\": [\"ProgressReporter emits JSON per line\", \"--json-progress flag works\", \"on_progress callbacks\", \"existing tests pass\"]}\n```"
+    },
+    {
+      "id": 25,
+      "subject": "Task 2: Server GoPro Watcher",
+      "status": "pending",
+      "blockedBy": [24],
+      "description": "**Goal:** SD card detection + pipeline orchestration with MQTT.\n\n```json:metadata\n{\"files\": [\"server/src/gopro-watcher.ts\", \"server/tests/gopro-watcher.test.ts\", \"server/src/index.ts\"], \"verifyCommand\": \"cd server && pnpm test -- --run gopro-watcher\", \"acceptanceCriteria\": [\"polls for SD card\", \"spawns pipeline\", \"publishes MQTT\", \"fires TTS alert\", \"wired into startup\"]}\n```"
+    },
+    {
+      "id": 26,
+      "subject": "Task 3: Web UI GoPro Dump Panel",
+      "status": "pending",
+      "blockedBy": [25],
+      "description": "**Goal:** Compact MQTT-driven status widget in LiveView.\n\n```json:metadata\n{\"files\": [\"web/src/hooks/useGoProDump.ts\", \"web/src/components/GoProDumpPanel.tsx\", \"web/src/styles/gopro-dump.css\"], \"verifyCommand\": \"cd web && pnpm test:unit -- --run\", \"acceptanceCriteria\": [\"hook subscribes to MQTT\", \"panel renders all states\", \"wired into LiveView\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-04-07T00:00:00Z"
+}

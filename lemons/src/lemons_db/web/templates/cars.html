@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Car Leaderboard — Lemons DB{% endblock %}
+{% block content %}
+<h1>Car Leaderboard</h1>
+<p>Most popular cars by number of race entries. <a href="/cars/search">Search cars →</a></p>
+
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>Make</th>
+        <th>Model</th>
+        <th>Entries</th>
+        <th>Events</th>
+        <th>Years</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for car in cars %}
+      <tr>
+        <td>{{ car["car_make"] or "—" }}</td>
+        <td>{{ car["car_model"] or "—" }}</td>
+        <td>{{ car["entry_count"] }}</td>
+        <td>{{ car["event_count"] }}</td>
+        <td>
+          {% if car["year_min"] and car["year_max"] %}
+            {% if car["year_min"] == car["year_max"] %}{{ car["year_min"] }}{% else %}{{ car["year_min"] }}–{{ car["year_max"] }}{% endif %}
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No car data found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% endblock %}

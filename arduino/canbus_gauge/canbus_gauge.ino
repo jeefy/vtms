@@ -87,38 +87,52 @@ void setup() {
     #endif
     
     // Initialize display first (show startup screen)
+    #if DEBUG_ENABLED
     Serial.println("Initializing display...");
+    #endif
     display.begin();
     display.showStartup("Initializing...");
-    
+
     // Initialize CAN bus
+    #if DEBUG_ENABLED
     Serial.println("Initializing CAN bus...");
+    #endif
     display.showStartup("CAN Bus Init...");
-    
+
     if (canHandler.begin()) {
+        #if DEBUG_ENABLED
         Serial.println("CAN bus: OK");
+        #endif
         display.setCANStatus(true);
     } else {
+        #if DEBUG_ENABLED
         Serial.println("CAN bus: FAILED");
         Serial.println(canHandler.getLastError());
+        #endif
         display.setCANStatus(false);
         display.showStartup("CAN FAILED!");
         // Continue anyway - might be useful for testing
     }
-    
+
     // Initialize sensors
+    #if DEBUG_ENABLED
     Serial.println("Initializing sensors...");
+    #endif
     display.showStartup("Sensors Init...");
     sensors.begin();
-    
+
     // Initialize alerts
+    #if DEBUG_ENABLED
     Serial.println("Initializing alerts...");
+    #endif
     alerts.begin();
-    
+
     // Ready!
+    #if DEBUG_ENABLED
     Serial.println();
     Serial.println("System ready!");
     Serial.println();
+    #endif
     
     display.showStartup("Ready!");
     delay(1000);
@@ -275,7 +289,9 @@ void simulateValues(uint16_t rpm, uint8_t speed, int16_t temp, float oil) {
     currentSpeedMph = speed;
     currentWaterTempF = temp;
     currentOilPsi = oil;
-    
+
+    #if DEBUG_ENABLED
     Serial.printf("Simulated: RPM=%d, Speed=%d, Temp=%d, Oil=%.1f\n",
                   rpm, speed, temp, oil);
+    #endif
 }

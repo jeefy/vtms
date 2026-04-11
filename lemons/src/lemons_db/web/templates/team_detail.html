@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ team["name"] if team else "Team" }} — Lemons DB{% endblock %}
+{% block content %}
+{% if team %}
+<h1>{{ team["name"] }}</h1>
+<p>
+  {% if team["city"] or team["state"] %}
+  <strong>Location:</strong>
+  {{ team["city"] or "" }}{% if team["city"] and team["state"] %}, {% endif %}{{ team["state"] or "" }}
+  {% endif %}
+</p>
+
+<h2>Race History</h2>
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Event</th>
+        <th>Track</th>
+        <th>Car</th>
+        <th>#</th>
+        <th>Finish</th>
+        <th>Laps</th>
+        <th>Best Lap</th>
+        <th>Awards</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for en in entries %}
+      {% set best_lap_ms = en["best_lap_ms"] %}
+      {% if best_lap_ms is not none %}
+        {% set bl_total_s, bl_rem_ms = best_lap_ms // 1000, best_lap_ms % 1000 %}
+        {% set bl_min, bl_sec = bl_total_s // 60, bl_total_s % 60 %}
+        {% set best_lap_str = bl_min ~ ":" ~ "%02d"|format(bl_sec) ~ "." ~ "%03d"|format(bl_rem_ms) %}
+      {% else %}
+        {% set best_lap_str = "—" %}
+      {% endif %}
+      <tr>
+        <td>{{ en["event_date"] or "—" }}</td>
+        <td><a href="/events/{{ en['event_id'] }}">{{ en["event_name"] }}</a></td>
+        <td>{{ en["track_name"] or "—" }}</td>
+        <td>{{ en["car_year"] or "" }} {{ en["car_make"] or "" }} {{ en["car_model"] or "" }}</td>
+        <td>{{ en["car_number"] or "—" }}</td>
+        <td>{{ en["finish_position"] or "—" }}</td>
+        <td>{{ en["laps_completed"] or "—" }}</td>
+        <td>{{ best_lap_str }}</td>
+        <td>{{ en["awards"] or "" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9">No race history found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% else %}
+<p>Team not found.</p>
+{% endif %}
+{% endblock %}
+

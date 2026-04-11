@@ -90,6 +90,8 @@ private:
     bool _buzzerEnabled;
     bool _buzzerSilenced;
     uint32_t _silenceUntil;
+    uint32_t _warnToneEnd;      // millis() time to stop warning tone (0 = inactive)
+    uint32_t _lastWarnBeep;     // millis() time of last warning beep start
     
     // Update flash state
     void updateFlash();

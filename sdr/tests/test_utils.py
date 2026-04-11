@@ -1,5 +1,6 @@
 """Tests for vtms_sdr.utils."""
 
+import numpy as np
 import pytest
 
 from vtms_sdr.utils import (
@@ -157,9 +158,6 @@ class TestEstimateScanTime:
 
     def test_many_channels(self):
         assert estimate_scan_time(100, 100) == 10.0
-
-
-import numpy as np
 
 
 class TestIqPowerDb:

@@ -1,0 +1,32 @@
+{
+  "planPath": "docs/superpowers/plans/2026-04-07-k1pro-audio-interface.md",
+  "tasks": [
+    {
+      "id": 8,
+      "subject": "Task 1: ALSA Audio Capture Module",
+      "status": "completed",
+      "description": "**Goal:** Create audio_capture.py with capture_stream(), detect_k1pro(), audio_rms_db().\n\n**Files:**\n- Create: sdr/src/vtms_sdr/audio_capture.py\n- Test: sdr/tests/test_audio_capture.py\n\n```json:metadata\n{\"files\": [\"sdr/src/vtms_sdr/audio_capture.py\", \"sdr/tests/test_audio_capture.py\"], \"verifyCommand\": \"cd sdr && uv run pytest tests/test_audio_capture.py -v\", \"acceptanceCriteria\": [\"audio_rms_db returns correct dBFS\", \"detect_k1pro finds devices\", \"capture_stream yields blocks\", \"capture_stream raises on no device\"]}\n```"
+    },
+    {
+      "id": 9,
+      "subject": "Task 2: Alert TX Module",
+      "status": "pending",
+      "description": "**Goal:** Create alert_tx.py with AlertTransmitter, add pyttsx3 to pyproject.toml.\n\n**Files:**\n- Modify: sdr/pyproject.toml\n- Create: sdr/src/vtms_sdr/alert_tx.py\n- Test: sdr/tests/test_alert_tx.py\n\n```json:metadata\n{\"files\": [\"sdr/pyproject.toml\", \"sdr/src/vtms_sdr/alert_tx.py\", \"sdr/tests/test_alert_tx.py\"], \"verifyCommand\": \"cd sdr && uv run pytest tests/test_alert_tx.py -v\", \"acceptanceCriteria\": [\"pyttsx3 dependency added\", \"speak disabled/cooldown/busy returns False\", \"mute callbacks called\", \"truncation works\"]}\n```"
+    },
+    {
+      "id": 10,
+      "subject": "Task 3: K1 PRO Session Integration",
+      "status": "pending",
+      "blockedBy": [8],
+      "description": "**Goal:** Modify RecordingSession for K1 PRO audio source.\n\n**Files:**\n- Modify: sdr/src/vtms_sdr/session.py\n- Create: sdr/tests/test_session_k1pro.py\n\n```json:metadata\n{\"files\": [\"sdr/src/vtms_sdr/session.py\", \"sdr/tests/test_session_k1pro.py\"], \"verifyCommand\": \"cd sdr && uv run pytest tests/test_session_k1pro.py tests/test_session.py -v\", \"acceptanceCriteria\": [\"RecordConfig new fields\", \"run delegates to _run_k1pro\", \"K1 PRO yields correct tuples\", \"mute callbacks wired\", \"SDR tests pass\"]}\n```"
+    },
+    {
+      "id": 11,
+      "subject": "Task 4: CLI + MQTT Bridge Wiring",
+      "status": "pending",
+      "blockedBy": [8, 9, 10],
+      "description": "**Goal:** Add CLI options and MQTT alert TX subscription.\n\n**Files:**\n- Modify: sdr/src/vtms_sdr/cli.py\n- Modify: sdr/src/vtms_sdr/mqtt_bridge.py\n- Create: sdr/tests/test_cli_k1pro.py\n- Create: sdr/tests/test_mqtt_alert_tx.py\n\n```json:metadata\n{\"files\": [\"sdr/src/vtms_sdr/cli.py\", \"sdr/src/vtms_sdr/mqtt_bridge.py\", \"sdr/tests/test_cli_k1pro.py\", \"sdr/tests/test_mqtt_alert_tx.py\"], \"verifyCommand\": \"cd sdr && uv run pytest tests/test_cli_k1pro.py tests/test_mqtt_alert_tx.py -v && uv run pytest -v\", \"acceptanceCriteria\": [\"--audio-source option works\", \"--tx-enabled creates AlertTransmitter\", \"MqttBridge alert/tx subscription\", \"full suite passes\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-04-07T00:00:00Z"
+}

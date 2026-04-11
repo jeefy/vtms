@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import sys
 import time
+import wave
 from datetime import datetime
 from pathlib import Path
 
@@ -115,6 +116,13 @@ def main(ctx, verbose):
     help="Squelch threshold in dB. Use -100 to disable (default: -40).",
 )
 @click.option(
+    "--squelch-hold",
+    type=float,
+    default=0.3,
+    show_default=True,
+    help="Seconds to keep squelch open after signal drops (captures word tails).",
+)
+@click.option(
     "--device",
     type=int,
     default=0,
@@ -219,6 +227,38 @@ def main(ctx, verbose):
     default=None,
     help="WebSocket port for live audio streaming (e.g. 9003).",
 )
+@click.option(
+    "--no-afc",
+    is_flag=True,
+    default=False,
+    help="Disable automatic frequency correction. Use if PPM is already calibrated.",
+)
+@click.option(
+    "--audio-source",
+    type=click.Choice(["k1pro", "sdr", "auto"], case_sensitive=False),
+    default="auto",
+    show_default=True,
+    help="Audio source: k1pro (USB audio), sdr (RTL-SDR), auto (detect K1 PRO, fallback to SDR).",
+)
+@click.option(
+    "--alsa-device",
+    type=str,
+    default=None,
+    help="ALSA device name for K1 PRO capture (auto-detected if not specified).",
+)
+@click.option(
+    "--tx-enabled",
+    is_flag=True,
+    default=False,
+    help="Enable alert-triggered TTS radio transmission via K1 PRO.",
+)
+@click.option(
+    "--tx-cooldown",
+    type=float,
+    default=60.0,
+    show_default=True,
+    help="Minimum seconds between alert transmissions per alert type.",
+)
 def record(
     freq,
     mod,
@@ -227,6 +267,7 @@ def record(
     duration,
     gain,
     squelch,
+    squelch_hold,
     device,
     transcribe,
     whisper_model,
@@ -243,6 +284,11 @@ def record(
     mqtt_broker,
     mqtt_prefix,
     audio_ws_port,
+    no_afc,
+    audio_source,
+    alsa_device,
+    tx_enabled,
+    tx_cooldown,
 ):
     """Record audio from a frequency.
 
@@ -300,6 +346,16 @@ def record(
         if dcs_code is None and "dcs_code" in preset:
             dcs_code = int(preset["dcs_code"])
 
+    # --- Resolve audio source ---
+    if audio_source == "auto":
+        from .audio_capture import detect_k1pro
+
+        if detect_k1pro() is not None:
+            audio_source = "k1pro"
+            click.echo("Audio source: K1 PRO (auto-detected)", err=True)
+        else:
+            audio_source = "sdr"
+
     # Apply defaults for values still unset
     if mod is None:
         mod = "fm"
@@ -318,18 +374,25 @@ def record(
             click.echo(f"Error: Invalid DCS code {dcs_code}.", err=True)
             sys.exit(1)
 
-    # Freq is required (either from CLI or preset)
-    if freq is None:
-        click.echo("Error: Must provide -f/--freq or --preset.", err=True)
-        sys.exit(1)
-
-    # Parse the frequency string
-    try:
-        freq = parse_frequency(freq) if isinstance(freq, str) else freq
-        validate_frequency(freq)
-    except ValueError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+    if audio_source == "k1pro":
+        if freq is not None:
+            try:
+                freq = parse_frequency(freq) if isinstance(freq, str) else freq
+            except ValueError as e:
+                click.echo(f"Error: {e}", err=True)
+                sys.exit(1)
+        else:
+            freq = 0
+    else:
+        if freq is None:
+            click.echo("Error: Must provide -f/--freq or --preset.", err=True)
+            sys.exit(1)
+        try:
+            freq = parse_frequency(freq) if isinstance(freq, str) else freq
+            validate_frequency(freq)
+        except ValueError as e:
+            click.echo(f"Error: {e}", err=True)
+            sys.exit(1)
 
     # Generate output filename if not specified
     if output is None:
@@ -397,13 +460,15 @@ def record(
     click.echo(f"Frequency:  {format_frequency(freq)}", err=True)
     click.echo(f"Modulation: {mod.upper()}", err=True)
     click.echo(f"Gain:       {gain_val}", err=True)
-    click.echo(f"Squelch:    {squelch:.0f} dB", err=True)
+    if audio_source != "k1pro":
+        click.echo(f"Squelch:    {squelch:.0f} dB", err=True)
     if ppm:
         click.echo(f"PPM:        {ppm}", err=True)
     if dcs_code:
         click.echo(f"DCS Code:   {dcs_code}", err=True)
     click.echo(f"Output:     {output_path}", err=True)
     click.echo(f"Format:     {audio_format.upper()}", err=True)
+    click.echo(f"Source:     {audio_source.upper()}", err=True)
     if transcriber_instance:
         click.echo(
             f"Transcribe: {transcriber_instance.model_size} model | "
@@ -418,22 +483,35 @@ def record(
         click.echo("Duration:   Until Ctrl+C", err=True)
     click.echo("", err=True)
 
+    # Initialise to None so the finally block can always reference them
+    state_manager = None
+    mqtt_bridge = None
+    audio_ws_server = None
+
     try:
-        # Set up StateManager and optional MQTT bridge
-        state_manager = None
-        mqtt_bridge = None
+        # Set up alert transmitter if requested
+        alert_tx_instance = None
+        if tx_enabled:
+            from .alert_tx import AlertTransmitter
+
+            alert_tx_instance = AlertTransmitter(
+                device=alsa_device,
+                cooldown_s=tx_cooldown,
+            )
+            alert_tx_instance.enabled = True
+
         if mqtt_broker is not None:
             from .mqtt_bridge import MqttBridge
             from .state import StateManager
 
             state_manager = StateManager()
             mqtt_bridge = MqttBridge(
-                state_manager, broker=mqtt_broker, prefix=mqtt_prefix
+                state_manager, broker=mqtt_broker, prefix=mqtt_prefix,
+                alert_tx=alert_tx_instance,
             )
             mqtt_bridge.start()
 
         # Set up optional audio WebSocket server
-        audio_ws_server = None
         if audio_ws_port is not None:
             from .audio_ws import AudioWSServer
 
@@ -448,6 +526,7 @@ def record(
             duration=duration,
             gain=gain_val,
             squelch_db=squelch,
+            squelch_hold_s=squelch_hold,
             device=device,
             ppm=ppm,
             transcriber=transcriber_instance,
@@ -457,6 +536,10 @@ def record(
             dcs_code=dcs_code,
             state_manager=state_manager,
             audio_ws=audio_ws_server,
+            afc=not no_afc,
+            audio_source=audio_source,
+            alsa_device=alsa_device,
+            alert_tx=alert_tx_instance,
         )
         stats = RecordingSession(config).run()
 
@@ -475,7 +558,7 @@ def record(
     except RuntimeError as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
-    except Exception as e:
+    except (OSError, ValueError, RuntimeError) as e:
         click.echo(f"Unexpected error: {e}", err=True)
         sys.exit(1)
     finally:
@@ -887,6 +970,206 @@ def scan_recommend(
     except ValueError as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
+
+
+@main.command("record-multi")
+@click.option(
+    "-c",
+    "--channel",
+    "channels",
+    multiple=True,
+    required=True,
+    metavar="FREQ:MOD",
+    help="Channel to record as FREQ:MOD (e.g. 462.5625M:fm). Repeatable.",
+)
+@click.option(
+    "-g",
+    "--gain",
+    default="auto",
+    help="SDR gain in dB, or 'auto' (default: auto).",
+)
+@click.option(
+    "--squelch",
+    type=float,
+    default=-30.0,
+    show_default=True,
+    help="Squelch threshold in dB per channel.",
+)
+@click.option(
+    "-d",
+    "--duration",
+    type=float,
+    default=None,
+    help="Recording duration in seconds (default: until Ctrl+C).",
+)
+@click.option(
+    "--device",
+    type=int,
+    default=0,
+    show_default=True,
+    help="RTL-SDR device index.",
+)
+@click.option(
+    "--ppm",
+    type=int,
+    default=0,
+    show_default=True,
+    help="RTL-SDR frequency correction in PPM.",
+)
+def record_multi(channels, gain, squelch, duration, device, ppm):
+    """Record multiple channels simultaneously using one wideband IQ capture.
+
+    Each channel is specified as FREQ:MOD (e.g. 462.5625M:fm). All channels
+    must fit within the RTL-SDR bandwidth. At least 2 channels are required.
+
+    Examples:
+
+        vtms-sdr record-multi -c 462.5625M:fm -c 462.6125M:fm -d 60
+
+        vtms-sdr record-multi -c 144M:fm -c 145M:fm -g 40 --squelch -35
+    """
+    from .sdr import SDRDevice, DEFAULT_SAMPLE_RATE
+    from .channelizer import Channelizer
+    from .demod import Demodulator
+
+    if len(channels) < 2:
+        click.echo("Error: At least 2 channels required for record-multi.", err=True)
+        sys.exit(1)
+
+    parsed_channels: list[tuple[int, str]] = []
+    for ch_str in channels:
+        if ":" not in ch_str:
+            click.echo(
+                f"Error: Channel '{ch_str}' must be in FREQ:MOD format (e.g. 462.5625M:fm).",
+                err=True,
+            )
+            sys.exit(1)
+        freq_str, mod = ch_str.rsplit(":", 1)
+        mod = mod.lower()
+        try:
+            freq = parse_frequency(freq_str)
+            validate_frequency(freq)
+        except ValueError as e:
+            click.echo(f"Error: Invalid frequency in '{ch_str}': {e}", err=True)
+            sys.exit(1)
+        if mod not in VALID_MODULATIONS:
+            click.echo(
+                f"Error: Invalid modulation '{mod}' in '{ch_str}'. "
+                f"Valid: {', '.join(VALID_MODULATIONS)}",
+                err=True,
+            )
+            sys.exit(1)
+        parsed_channels.append((freq, mod))
+
+    channel_freqs = [freq for freq, _ in parsed_channels]
+    min_freq = min(channel_freqs)
+    max_freq = max(channel_freqs)
+    center_freq = (min_freq + max_freq) // 2
+    max_offset = DEFAULT_SAMPLE_RATE // 2 - 25_000
+
+    for freq, _ in parsed_channels:
+        offset = abs(freq - center_freq)
+        if offset > max_offset:
+            click.echo(
+                f"Error: Channel {format_frequency(freq)} is too far from center "
+                f"{format_frequency(center_freq)}. "
+                f"Max offset: {max_offset / 1e6:.3f} MHz, actual: {offset / 1e6:.3f} MHz. "
+                f"Channels must be within the RTL-SDR bandwidth.",
+                err=True,
+            )
+            sys.exit(1)
+
+    gain_val: str | float
+    if gain == "auto":
+        gain_val = "auto"
+    else:
+        try:
+            gain_val = float(gain)
+        except ValueError:
+            raise click.BadParameter(f"Invalid gain '{gain}'. Use a number or 'auto'.")
+
+    recordings_dir = Path("recordings")
+    recordings_dir.mkdir(exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    output_paths: list[Path] = []
+    for freq, mod in parsed_channels:
+        freq_str = format_frequency(freq).replace(" ", "").replace(".", "_")
+        out_path = recordings_dir / f"multi_{freq_str}_{mod}_{timestamp}.wav"
+        output_paths.append(out_path)
+
+    click.echo(f"Center frequency: {format_frequency(center_freq)}", err=True)
+    click.echo(f"Channels: {len(parsed_channels)}", err=True)
+    for (freq, mod), out_path in zip(parsed_channels, output_paths):
+        click.echo(
+            f"  {format_frequency(freq)} [{mod.upper()}] -> {out_path}", err=True
+        )
+    click.echo(f"Gain:    {gain_val}", err=True)
+    click.echo(f"Squelch: {squelch:.0f} dB", err=True)
+    if duration:
+        click.echo(f"Duration: {duration:.0f}s", err=True)
+    else:
+        click.echo("Duration: Until Ctrl+C", err=True)
+    click.echo("", err=True)
+
+    from .demod import AUDIO_SAMPLE_RATE
+
+    try:
+        with SDRDevice(device_index=device) as sdr:
+            sdr.configure(center_freq=center_freq, gain=gain_val, ppm=ppm)
+            channelizer = Channelizer(
+                center_freq, sdr.sample_rate, channel_freqs, channel_bw=25_000
+            )
+            demodulators = [
+                Demodulator.create(mod, sample_rate=sdr.sample_rate)
+                for _, mod in parsed_channels
+            ]
+
+            wav_files = [wave.open(str(out_path), "w") for out_path in output_paths]
+            for wf in wav_files:
+                wf.setnchannels(1)
+                wf.setsampwidth(4)
+                wf.setframerate(AUDIO_SAMPLE_RATE)
+
+            samples_written = [0] * len(parsed_channels)
+            start_time = time.time()
+
+            try:
+                for iq_block in sdr.stream():
+                    if duration and (time.time() - start_time) >= duration:
+                        break
+                    channel_iqs = channelizer.extract(iq_block)
+                    for i, ch_iq in enumerate(channel_iqs):
+                        audio = demodulators[i].demodulate(ch_iq)
+                        ch_freq, _ = parsed_channels[i]
+                        ch_power = iq_power_db(ch_iq)
+                        if ch_power > squelch:
+                            audio_f32 = audio.astype("<f4")
+                            wav_files[i].writeframes(audio_f32.tobytes())
+                            samples_written[i] += len(audio)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                for wf in wav_files:
+                    wf.close()
+
+    except (RuntimeError, ValueError) as e:
+        click.echo(f"Error: {e}", err=True)
+        sys.exit(1)
+
+    elapsed = time.time() - start_time
+    click.echo("", err=True)
+    click.echo("Recording complete:", err=True)
+    for i, ((freq, mod), out_path) in enumerate(zip(parsed_channels, output_paths)):
+        audio_sec = samples_written[i] / AUDIO_SAMPLE_RATE
+        file_size = out_path.stat().st_size if out_path.exists() else 0
+        click.echo(
+            f"  {format_frequency(freq)} [{mod.upper()}]: "
+            f"{audio_sec:.1f}s audio, "
+            f"{file_size / 1024:.1f} KB -> {out_path}",
+            err=True,
+        )
+    click.echo(f"  Total elapsed: {elapsed:.1f}s", err=True)
 
 
 if __name__ == "__main__":

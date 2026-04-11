@@ -6,6 +6,14 @@ export interface TelemetryValue {
   value: number;
   /** Timestamp when received (ms since epoch) */
   timestamp: number;
+  /** Session minimum */
+  min: number;
+  /** Session maximum */
+  max: number;
+  /** Peak value (same as max, but can be reset independently) */
+  peak: number;
+  /** Timestamp when peak was recorded */
+  peakTimestamp: number;
 }
 
 /** GPS position data */

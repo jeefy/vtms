@@ -15,15 +15,59 @@ spec:
       containers:
         - name: vtms-server
           image: ghcr.io/jeefy/vtms:main
-          command: ["python3", "-u", "server.py"]
+          # CMD in Dockerfile.web is: node dist/index.js
           imagePullPolicy: Always
+          ports:
+            - containerPort: 3001
+              name: http
+          env:
+            - name: PORT
+              value: "3001"
+            - name: POSTGRES_HOST
+              value: "postgres"
+            - name: POSTGRES_DATABASE
+              value: "vtms"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: vtms-db-credentials
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vtms-db-credentials
+                  key: password
+            # Optional: set VTMS_API_KEY via secret to protect /api routes
+            # - name: VTMS_API_KEY
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: vtms-api-key
+            #       key: key
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
           volumeMounts:
             - name: vtms-data
-              mountPath: /app/data
+              mountPath: /app/server/data
               subPath: vtms
       volumes:
         - name: vtms-data
           persistentVolumeClaim:
             claimName: prometheus-operator-grafana
-      
       restartPolicy: Always

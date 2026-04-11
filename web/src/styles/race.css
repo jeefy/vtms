@@ -1,0 +1,998 @@
+/* ── Strategy Panel ────────────────────────────────── */
+
+.strategy-panel {
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  min-width: 280px;
+}
+
+.strategy-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.strategy-panel__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.strategy-panel__pit-badge {
+  background: var(--red);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  animation: pit-pulse 1s ease-in-out infinite;
+}
+
+@keyframes pit-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.strategy-panel__race-clock {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.strategy-panel__config-btn,
+.strategy-panel__reset-btn {
+  background: var(--border);
+  border: none;
+  color: var(--text);
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-family: var(--font-body);
+}
+
+.strategy-panel__config-btn:hover,
+.strategy-panel__reset-btn:hover {
+  background: var(--surface-hover);
+}
+
+.strategy-panel__config {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: var(--bg);
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.strategy-panel__config label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.strategy-panel__config input {
+  width: 60px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.strategy-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.strategy-panel__pit-window {
+  border-left: 4px solid;
+  padding: 4px 8px;
+  background: var(--bg);
+  border-radius: 0 4px 4px 0;
+}
+
+.strategy-panel__pit-status {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.strategy-panel__pit-rec {
+  font-size: 0.75rem;
+  color: var(--text);
+}
+
+.strategy-panel__fuel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.strategy-panel__fuel-level {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.strategy-panel__label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.strategy-panel__value {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.strategy-panel__source {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.strategy-panel__fuel-stats {
+  display: flex;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.strategy-panel__fuel-entry {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.strategy-panel__fuel-entry input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+}
+
+.strategy-panel__fuel-entry button {
+  background: var(--border);
+  border: none;
+  color: var(--text);
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-family: var(--font-body);
+}
+
+.strategy-panel__fuel-entry button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.strategy-panel__start {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.strategy-panel__start-btn {
+  background: var(--green);
+  border: none;
+  color: var(--bg);
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.85rem;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.strategy-panel__start-btn:hover {
+  filter: brightness(0.85);
+}
+
+.strategy-panel__stint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.strategy-panel__deg {
+  font-family: var(--font-mono);
+  color: var(--yellow);
+}
+
+.strategy-panel__summary {
+  display: flex;
+  gap: 12px;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 4px;
+}
+
+/* ── Pit Board Mode ──────────────────────────────────────── */
+
+.pitboard {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pitboard-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 16px;
+  flex-shrink: 0;
+}
+
+.pitboard-btn {
+  padding: 6px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+
+.pitboard-btn:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* 3x2 grid filling remaining viewport */
+.pitboard-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px;
+  padding: 0 2px 2px;
+  min-height: 0;
+}
+
+.pitboard-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5vw;
+  padding: 1vw;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 4px;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* Labels: dim, uppercase, scaled to viewport */
+.pitboard-label {
+  font-family: var(--font-display);
+  font-size: 2.5vw;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* Primary values: large, bold, white */
+.pitboard-value {
+  font-family: var(--font-display);
+  font-size: 7vw;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.1;
+}
+
+/* Secondary info line */
+.pitboard-sub {
+  font-size: 2vw;
+  color: rgba(255, 255, 255, 0.4);
+  font-family: var(--font-mono);
+}
+
+/* Monospace for lap times */
+.pitboard-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Pit window status backgrounds ───────────────────────── */
+
+.pitboard-pit-green {
+  background: rgba(52, 211, 153, 0.1);
+  border-left: 4px solid var(--green);
+}
+
+.pitboard-pit-green .pitboard-value {
+  color: var(--green);
+  text-shadow: 0 0 30px rgba(52, 211, 153, 0.3);
+}
+
+.pitboard-pit-yellow {
+  background: rgba(251, 191, 36, 0.1);
+  border-left: 4px solid var(--yellow);
+}
+
+.pitboard-pit-yellow .pitboard-value {
+  color: var(--yellow);
+  text-shadow: 0 0 30px rgba(251, 191, 36, 0.3);
+}
+
+.pitboard-pit-red {
+  background: rgba(248, 113, 113, 0.12);
+  border-left: 4px solid var(--red);
+}
+
+.pitboard-pit-red .pitboard-value {
+  color: var(--red);
+  text-shadow: 0 0 30px rgba(248, 113, 113, 0.3);
+}
+
+/* ── Fuel danger state ───────────────────────────────────── */
+
+.pitboard-danger {
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.pitboard-danger .pitboard-value {
+  color: var(--red);
+  text-shadow: 0 0 30px rgba(248, 113, 113, 0.3);
+}
+
+/* ── Alert severity styles ───────────────────────────────── */
+
+.pitboard-alert-critical {
+  animation: pitboard-pulse 1s ease-in-out infinite;
+}
+
+.pitboard-alert-critical .pitboard-value {
+  color: var(--red);
+}
+
+.pitboard-alert-warning {
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.pitboard-alert-warning .pitboard-value {
+  color: var(--yellow);
+}
+
+@keyframes pitboard-pulse {
+  0%, 100% {
+    background: rgba(248, 113, 113, 0.15);
+  }
+  50% {
+    background: rgba(248, 113, 113, 0.04);
+  }
+}
+
+
+/* ── DTC Panel ───────────────────────────────────────────── */
+.dtc-panel {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.dtc-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dtc-panel__title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dtc-panel__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--red);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.dtc-panel__clear-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+
+.dtc-panel__clear-btn:hover:not(:disabled) {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.dtc-panel__clear-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.dtc-panel__empty {
+  color: var(--text-muted);
+  font-style: italic;
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+}
+
+.dtc-panel__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.dtc-panel__item {
+  padding: 4px 8px;
+  border-left: 3px solid var(--text-dim);
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 0 4px 4px 0;
+}
+
+.dtc-panel__item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.dtc-panel__code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dtc-panel__category {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.dtc-panel__description {
+  font-size: 11px;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.dtc-panel__time {
+  font-size: 10px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+
+/* ── Firmware Panel ──────────────────────────────────────── */
+.firmware-panel {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.firmware-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.firmware-panel__title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.firmware-panel__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.firmware-panel__check-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+
+.firmware-panel__check-btn:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.firmware-panel__check-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.firmware-panel__error {
+  color: var(--red);
+  font-size: 11px;
+  padding: 2px 0;
+}
+
+.firmware-panel__success {
+  color: var(--green);
+  font-size: 11px;
+  padding: 2px 0;
+}
+
+.firmware-panel__empty {
+  color: var(--text-muted);
+  font-style: italic;
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+}
+
+.firmware-panel__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.firmware-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+
+.firmware-device__name {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.firmware-device__hash {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  min-width: 72px;
+}
+
+.firmware-device__seen {
+  font-size: 11px;
+  color: var(--text-dim);
+  min-width: 60px;
+}
+
+.firmware-device__update-btn {
+  padding: 2px 10px;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+  margin-left: auto;
+}
+
+.firmware-device__update-btn:hover:not(:disabled) {
+  background: var(--green);
+  color: var(--bg);
+}
+
+.firmware-device__update-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.firmware-device__status {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+
+/* ── Alert Panel ─────────────────────────────────────────── */
+.alert-panel {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.alert-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.alert-panel__title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.alert-panel__clear-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+
+.alert-panel__clear-btn:hover {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.alert-panel__empty {
+  color: var(--text-muted);
+  font-style: italic;
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+}
+
+.alert-panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.alert-panel__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.alert-panel__item:hover {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.alert-panel__item--ack {
+  opacity: 0.45;
+}
+
+.alert-panel__severity {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #000;
+  flex-shrink: 0;
+}
+
+.alert-panel__message {
+  flex: 1;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alert-panel__time {
+  font-size: 10px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+
+/* ── Alert Toast ─────────────────────────────────────────── */
+.alert-toast-container {
+  position: fixed;
+  top: 48px;
+  right: 16px;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  max-width: 360px;
+}
+
+.alert-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid;
+  border-radius: 6px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: toast-in 0.25s ease-out;
+  backdrop-filter: blur(8px);
+}
+
+.alert-toast:hover {
+  opacity: 0.85;
+}
+
+.alert-toast__message {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.alert-toast__value {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+
+
+/* ── Race View ───────────────────────────────────────────── */
+
+.race-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.race-view__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.race-view__header h2 {
+  font-family: var(--font-display);
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.race-view__pitboard-btn {
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition: background var(--transition-fast);
+}
+
+.race-view__pitboard-btn:hover {
+  background: var(--accent-hover);
+}
+
+.race-view__main {
+  min-height: 0;
+}
+
+.race-view__strategy {
+  min-height: 200px;
+}
+
+.race-view__schedule-access {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.race-view__schedule-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.race-view__schedule-copy,
+.race-view__schedule-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.race-view__schedule-btn {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.race-view__schedule-btn:hover {
+  background: var(--accent-hover);
+}
+
+/* Collapsible sections */
+.race-view__section {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.race-view__section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: none;
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.race-view__section-header:hover {
+  background: var(--surface-hover);
+}
+
+.race-view__arrow {
+  display: inline-block;
+  font-size: 10px;
+  transition: transform 0.15s;
+}
+
+.race-view__arrow--open {
+  transform: rotate(90deg);
+}
+
+.race-view__status-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.race-view__section-body {
+  padding: 12px 14px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+@media (max-width: 700px) {
+  .race-view__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .race-view__pitboard-btn,
+  .race-view__schedule-btn {
+    width: 100%;
+    text-align: center;
+  }
+}

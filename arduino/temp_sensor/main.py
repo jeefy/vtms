@@ -111,6 +111,8 @@ def main():
 
         except OSError as e:
             print("Error:", e)
+            if wdt:
+                wdt.feed()
             mqtt = None
             time.sleep(5)
             try:

@@ -1,0 +1,67 @@
+/* Lemons DB — custom styles (Pico CSS handles baseline) */
+
+nav a {
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+nav a[aria-current="page"] {
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+/* Dashboard stat cards */
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.stat-cards article {
+  text-align: center;
+  padding: 1rem;
+}
+
+.stat-number {
+  font-size: 2.5rem;
+  font-weight: bold;
+  margin: 0.25rem 0 0;
+  color: var(--pico-primary);
+}
+
+/* Table tweaks */
+figure {
+  overflow-x: auto;
+}
+
+table {
+  white-space: nowrap;
+}
+
+td, th {
+  vertical-align: middle;
+}
+
+/* Error box */
+.error-box {
+  background: var(--pico-del-color, #fee2e2);
+  border-left: 4px solid var(--pico-color-red-500, #ef4444);
+  padding: 0.75rem 1rem;
+}
+
+/* Query textarea */
+textarea[name="q"] {
+  font-family: monospace;
+  font-size: 0.9rem;
+}
+
+footer {
+  border-top: 1px solid var(--pico-muted-border-color, #e5e7eb);
+  padding: 1rem 0;
+  margin-top: 2rem;
+  text-align: center;
+}

@@ -35,12 +35,11 @@
     state: present
 
 # ── NAT / iptables ─────────────────────────────────────
-- name: Install iptables-persistent
-  ansible.builtin.apt:
-    name: iptables-persistent
-    state: present
-  environment:
-    DEBIAN_FRONTEND: noninteractive
+- name: Create /etc/iptables directory
+  ansible.builtin.file:
+    path: /etc/iptables
+    state: directory
+    mode: "0755"
 
 - name: Deploy iptables rules
   ansible.builtin.template:
@@ -49,7 +48,40 @@
     mode: "0644"
   notify: Restore iptables
 
+- name: Deploy iptables-restore systemd service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/iptables-restore.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Restore iptables rules
+      Before=network-pre.target
+      Wants=network-pre.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/sbin/iptables-restore /etc/iptables/rules.v4
+      RemainAfterExit=yes
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restore iptables
+
+- name: Enable iptables-restore service
+  ansible.builtin.systemd:
+    name: iptables-restore
+    enabled: yes
+    daemon_reload: yes
+
 # ── Docker Compose stack ───────────────────────────────
+- name: Deploy go2rtc config
+  ansible.builtin.template:
+    src: go2rtc.yaml.j2
+    dest: "{{ compose_dir }}/go2rtc.yaml"
+    owner: car
+    group: car
+    mode: "0644"
+
 - name: Deploy car-pi docker-compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2

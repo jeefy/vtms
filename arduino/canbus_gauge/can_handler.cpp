@@ -129,8 +129,8 @@ void CANHandler::parseResponse(uint8_t* data, uint8_t len) {
     // Byte 2: PID
     // Bytes 3+: Data
     
-    if (len < 4) {
-        return; // Invalid response
+    if (len < 5) {
+        return; // Need at least 5 bytes for two-byte PID responses
     }
     
     uint8_t numBytes = data[0];

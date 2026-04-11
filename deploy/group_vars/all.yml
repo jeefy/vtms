@@ -1,11 +1,19 @@
 ---
 # Common settings for all Pis
 registry: "192.168.50.46:5000"
-tailscale_auth_key: "{{ lookup('env', 'TAILSCALE_AUTH_KEY') }}"
+tailscale_auth_key: "{{ lookup('env', 'TAILSCALE_AUTH_KEY') | mandatory }}"
 tailscale_exit_node: "100.90.165.127"  # archives
 
 mqtt_server: "192.168.50.24"
 mqtt_port: 1883
+car_pi_tailscale_ip: "100.84.179.100"
+
+# PostgreSQL (hosted in k8s, exposed via MetalLB)
+postgres_host: "192.168.50.25"
+postgres_port: 5432
+postgres_user: vtms
+postgres_password: "{{ lookup('env', 'POSTGRES_PASSWORD') | mandatory }}"
+postgres_database: vtms
 
 # Docker compose project directory on the Pi
 compose_dir: /opt/vtms

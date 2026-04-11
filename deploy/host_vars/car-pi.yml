@@ -1,7 +1,8 @@
 ---
 hotspot_ssid: "{{ lookup('env', 'HOTSPOT_SSID') | default('vtms', true) }}"
-hotspot_password: "{{ lookup('env', 'HOTSPOT_PASSWORD') }}"
+hotspot_password: "{{ lookup('env', 'HOTSPOT_PASSWORD') | mandatory }}"
 hotspot_band: "bg"
 hotspot_channel: 6
 # NetworkManager hotspot subnet (default 10.42.0.0/24)
 hotspot_subnet: "10.42.0.0/24"
+

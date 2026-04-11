@@ -1,6 +1,6 @@
 # deploy/
 
-Ansible-driven provisioning for the VTMS field deployment. This directory contains everything needed to set up two Raspberry Pis from scratch: a **car-pi** that rides in the vehicle and a **base-pi** that stays at the operations post. Both Pis get Docker, Tailscale, and Cockpit via a shared common role, then receive their specific workloads via Docker Compose.
+Ansible-driven provisioning for the VTMS field deployment. This directory contains everything needed to set up two Raspberry Pis from scratch: a **car-pi** that rides in the vehicle and a **base-pi** that stays at the operations post. Both Pis get Docker and Tailscale via a shared common role, then receive their specific workloads via Docker Compose.
 
 ## Architecture
 
@@ -9,14 +9,13 @@ Ansible-driven provisioning for the VTMS field deployment. This directory contai
   ESP32 devices ──► │  car-pi                      │
    (WiFi "vtms")    │  - vtms-client (GPS/OBD)     │
    10.42.0.0/24     │  - vtms-ota (firmware server) │
-                    │  - watchtower                │
+                    │  - go2rtc (webcam)           │
                     └──────────┬───────────────────┘
                                │ Tailscale / LAN
                     ┌──────────▼───────────────────┐
                     │  base-pi                     │
                     │  - vtms-web (dashboard :3001) │
                     │  - vtms-sdr (radio ingest)   │
-                    │  - watchtower                │
                     │  - Chromium kiosk → :3001    │
                     └──────────────────────────────┘
 ```
@@ -60,11 +59,10 @@ ANSIBLE_CONFIG=deploy/ansible.cfg ansible-playbook deploy/playbooks/site.yml
 
 Applied to both Pis. Installs baseline infrastructure:
 
-- apt packages: `curl`, `gnupg`, `apt-transport-https`, `ca-certificates`, `cockpit`
-- Enables Cockpit (web admin on port 9090)
-- Installs Docker via `get.docker.com`, adds `car` to the docker group, installs the Compose plugin
+- apt packages: `curl`, `gnupg`, `apt-transport-https`, `ca-certificates`, `iputils-arping`
+- Installs Docker via the official APT repository, adds `car` to the docker group, installs the Compose plugin
 - Configures Docker to trust the insecure registry at `192.168.50.46:5000`
-- Installs Tailscale, authenticates with the provided auth key, and configures Archives (`100.90.165.127`) as the exit node via `tailscale set`
+- Installs Tailscale via the official APT repository, authenticates with the provided auth key, and configures Archives (`100.90.165.127`) as the exit node via `tailscale set`
 - Creates `/opt/vtms` as the compose project directory
 
 ### car_pi
@@ -94,7 +92,7 @@ Provisions the operations-post Pi:
 |---------|-------|---------|
 | `vtms-client` | `192.168.50.46:5000/vtms:latest` | GPS/OBD data collection, publishes to MQTT. Runs privileged with host network and `/dev` access. |
 | `vtms-ota` | `192.168.50.46:5000/vtms-ota:latest` | OTA firmware server for ESP32 devices on the hotspot. Listens on port 8266. |
-| `watchtower` | `containrrr/watchtower` | Auto-pulls new images every 120s from the registry. |
+| `go2rtc` | `alexxit/go2rtc:latest` | WebRTC camera streaming from `/dev/video0`. |
 
 ### base-pi
 
@@ -102,9 +100,8 @@ Provisions the operations-post Pi:
 |---------|-------|---------|
 | `vtms-web` | `192.168.50.46:5000/vtms-web:latest` | Web dashboard and API server on port 3001. |
 | `vtms-sdr` | `192.168.50.46:5000/vtms-sdr:latest` | SDR radio recording (default freq 462.5625 MHz). Runs privileged with USB device access. |
-| `watchtower` | `containrrr/watchtower` | Auto-pulls new images every 120s from the registry. |
 
-All services use `network_mode: host` (except watchtower) and are tagged for watchtower auto-update.
+All services use `network_mode: host`. Images are deployed automatically via Ansible after each push to `main` (see `.gitea/workflows/deploy.yml`).
 
 ## Network Topology
 
@@ -122,7 +119,7 @@ To build and push images from the development machine:
 make deploy-push
 ```
 
-Watchtower on each Pi polls the registry every 120 seconds and pulls updated images automatically.
+The Gitea Actions workflow (`.gitea/workflows/deploy.yml`) builds, pushes, and deploys images to the fleet automatically on every push to `main`.
 
 ## Important Variables
 
@@ -154,12 +151,46 @@ Watchtower on each Pi polls the registry every 120 seconds and pulls updated ima
 | `vtms_sdr_args` | `record --freq 462.5625` | Default SDR recording arguments |
 | `kiosk_url` | `http://localhost:3001` | URL opened by Chromium kiosk |
 
+## Kubernetes (vtms-ingest)
+
+The `vtms-ingest` service runs on the `archives` K8s cluster in the `vtms` namespace, managed by ArgoCD.
+
+### How it works
+
+- **ArgoCD Application** `vtms-ingest` watches `deploy/k8s/` in this repo (main branch)
+- Manifest changes in `deploy/k8s/` are auto-synced by ArgoCD
+- CI pushes new images then runs `kubectl rollout restart` to pick up `:latest`
+- The Deployment references the `vtms-postgres` Secret for database credentials (no duplicate secrets)
+
+### Bootstrap (one-time)
+
+The ArgoCD Application and repo credentials were applied directly to the cluster. To recreate:
+
+```sh
+kubectl apply -f deploy/argocd/vtms-ingest.yml
+```
+
+### Manifests
+
+| File | Resource | Purpose |
+|------|----------|---------|
+| `deploy/k8s/ingest-deployment.yml` | Deployment | vtms-ingest pod (1 replica, Recreate strategy) |
+| `deploy/k8s/ingest-configmap.yml` | ConfigMap | MQTT broker, Postgres host, batch settings |
+| `deploy/argocd/vtms-ingest.yml` | Application | ArgoCD Application CR (for reference/recreation) |
+
+The Postgres password comes from the existing `vtms-postgres` Secret (managed by the homelab gitops repo).
+
 ## Directory Structure
 
 ```
 deploy/
 ├── ansible.cfg                       # Ansible config (inventory, remote user, roles path)
 ├── inventory.yml                     # Host inventory: car_pi and base_pi groups
+├── argocd/
+│   └── vtms-ingest.yml               # ArgoCD Application CR (bootstrap reference)
+├── k8s/
+│   ├── ingest-deployment.yml         # K8s Deployment for vtms-ingest
+│   └── ingest-configmap.yml          # ConfigMap (MQTT, Postgres, batch config)
 ├── group_vars/
 │   └── all.yml                       # Variables shared across all hosts
 ├── host_vars/
@@ -171,7 +202,7 @@ deploy/
 │   └── base-pi.yml                   # Base-pi only
 ├── roles/
 │   ├── common/
-│   │   ├── tasks/main.yml            # Docker, Tailscale, Cockpit, apt baseline
+│   │   ├── tasks/main.yml            # Docker, Tailscale, apt baseline
 │   │   ├── handlers/main.yml         # Restart Docker handler
 │   │   └── templates/daemon.json.j2  # Docker daemon config (insecure registry)
 │   ├── car_pi/

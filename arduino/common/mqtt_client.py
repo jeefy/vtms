@@ -29,6 +29,7 @@ import ota_update
 
 _cached_client_id = None
 _ota_pending = False
+_boot_ticks = getattr(time, "ticks_ms", lambda: 0)()
 
 
 def _client_id():
@@ -67,7 +68,8 @@ def _handle_status_request(client):
             "device_type": DEVICE_TYPE,
             "client_id": _client_id(),
             "firmware_hash": fw_hash,
-            "uptime_s": time.ticks_ms() // 1000,
+            "uptime_s": (time.ticks_diff(time.ticks_ms(), _boot_ticks) // 1000
+                         if hasattr(time, "ticks_diff") else 0),
             "free_mem": free_mem,
             "wifi_rssi": wlan.status("rssi"),
             "wifi_ssid": wlan.config("essid"),

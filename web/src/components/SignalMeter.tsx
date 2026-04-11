@@ -3,6 +3,8 @@ interface SignalMeterProps {
   signalPower: number | null;
   /** Squelch threshold in dB */
   squelchDb: number | null;
+  /** Whether signal is above squelch threshold */
+  squelchOpen: boolean;
 }
 
 /** Typical signal power range in dB */
@@ -20,11 +22,12 @@ function signalColor(percent: number): string {
 }
 
 /**
- * Horizontal bar showing signal power with squelch threshold marker.
+ * Horizontal bar showing signal power with squelch threshold marker
+ * and open/closed state indicator.
  *
  * Uses `role="meter"` for accessibility.
  */
-export function SignalMeter({ signalPower, squelchDb }: SignalMeterProps) {
+export function SignalMeter({ signalPower, squelchDb, squelchOpen }: SignalMeterProps) {
   const power = signalPower ?? MIN_DB;
   const percent = clampPercent(power, MIN_DB, MAX_DB);
   const squelchPercent =
@@ -32,8 +35,15 @@ export function SignalMeter({ signalPower, squelchDb }: SignalMeterProps) {
 
   return (
     <div className="signal-meter">
-      <div className="signal-meter__label">
-        Signal: {signalPower != null ? `${power.toFixed(1)} dB` : "—"}
+      <div className="signal-meter__header">
+        <span className="signal-meter__label">
+          Signal: {signalPower != null ? `${power.toFixed(1)} dB` : "\u2014"}
+        </span>
+        <span
+          className={`signal-meter__squelch-state ${squelchOpen ? "signal-meter__squelch-state--open" : ""}`}
+        >
+          {squelchOpen ? "Squelch Open" : "Squelch Closed"}
+        </span>
       </div>
       <div className="signal-meter__track">
         <div

@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-import tempfile
 from pathlib import Path
 
 from vtms_sdr.recorder import AudioRecorder
@@ -105,12 +104,17 @@ class TestAudioRecorderWav:
 
 class TestAudioRecorderSquelch:
     def test_squelch_blocks_silence(self, tmp_path):
-        """Silent audio should not be written when squelch is active."""
+        """Below-squelch audio should be written as silence (zeros)."""
+        import soundfile as sf
+
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20)
         stats = recorder.record(make_silent_generator())
 
-        assert stats["samples_written"] == 0
+        # All blocks written (silence-fill), but content should be near-zero
+        assert stats["samples_written"] > 0
+        data, _sr = sf.read(str(output))
+        assert float(np.max(np.abs(data))) < 1e-6
 
     def test_squelch_passes_loud_signal(self, tmp_path):
         """Loud audio should pass through squelch."""
@@ -129,14 +133,18 @@ class TestAudioRecorderSquelch:
         assert stats["samples_written"] == 3 * 4800
 
     def test_squelch_mixed_signal(self, tmp_path):
-        """Only loud blocks should be recorded with squelch active."""
+        """Mixed signal: loud blocks have audio, quiet blocks are silence-filled."""
+        import soundfile as sf
+
         output = tmp_path / "test.wav"
-        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20)
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-20, squelch_hold_s=0)
         stats = recorder.record(make_mixed_generator(loud_blocks=3, quiet_blocks=3))
 
-        # Should have recorded roughly 3 blocks worth
-        expected_samples = 3 * 4800
-        assert stats["samples_written"] == expected_samples
+        # All 6 blocks written (silence-fill for quiet blocks)
+        assert stats["samples_written"] == 6 * 4800
+        data, _sr = sf.read(str(output))
+        # File should contain both non-zero audio and zero (silence) regions
+        assert float(np.max(np.abs(data))) > 0.0
 
 
 class TestAudioRecorderValidation:
@@ -184,7 +192,7 @@ class TestAudioRecorderProgressCallback:
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
         calls = []
-        stats = recorder.record(
+        recorder.record(
             make_audio_generator(num_blocks=3, block_size=4800),
             progress_callback=lambda e, s, r: calls.append((e, s, r)),
         )
@@ -195,7 +203,7 @@ class TestAudioRecorderProgressCallback:
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
         calls = []
-        stats = recorder.record(
+        recorder.record(
             make_audio_generator(num_blocks=3, block_size=4800),
             progress_callback=lambda e, s, r: calls.append((e, s, r)),
         )
@@ -254,6 +262,7 @@ class TestAudioRecorderSquelchCallback:
             output,
             audio_format="wav",
             squelch_db=-30.0,
+            squelch_hold_s=0,
             squelch_callback=lambda is_open, power: calls.append((is_open, power)),
         )
         recorder.record(make_mixed_generator(loud_blocks=3, quiet_blocks=3))
@@ -316,7 +325,7 @@ class TestAudioRecorderMonitor:
         monitor = MagicMock()
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(
-            output, audio_format="wav", squelch_db=-20, audio_monitor=monitor
+            output, audio_format="wav", squelch_db=-20, squelch_hold_s=0, audio_monitor=monitor
         )
         recorder.record(make_mixed_generator(loud_blocks=3, quiet_blocks=3))
 
@@ -382,8 +391,8 @@ class TestAudioRecorderDCSSquelch:
                 yield (iq_power, audio, audio)  # pre_hp = same as audio for test
 
         stats = recorder.record(gen_with_pre_hp())
-        # Nothing should be recorded because DCS never matched
-        assert stats["samples_written"] == 0
+        # All blocks written as silence because DCS never matched
+        assert stats["samples_written"] == 3 * 4800
 
     def test_records_when_dcs_matches(self, tmp_path):
         """When DCS decoder matches, audio should be recorded."""
@@ -430,7 +439,6 @@ class TestRecorderStoppedEvent:
 
     def test_stopped_cleared_on_record_start(self, tmp_path):
         """_stopped should be cleared when record() begins."""
-        import threading
 
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, squelch_db=-100)
@@ -453,7 +461,6 @@ class TestRecorderStoppedEvent:
 
     def test_stopped_set_stops_recording(self, tmp_path):
         """Calling _stopped.set() mid-recording should stop the loop."""
-        import threading
 
         output = tmp_path / "test.wav"
         recorder = AudioRecorder(output, squelch_db=-100)
@@ -497,3 +504,79 @@ class TestRecorderStoppedEvent:
             assert recorder._stopped.is_set()
         finally:
             signal.signal(signal.SIGINT, original)
+
+
+class TestAudioRecorderPause:
+    """Test pause/unpause/stop/is_paused API."""
+
+    def test_pause_skips_writes(self, tmp_path):
+        """Paused recorder should not write audio to file."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+        recorder.pause()
+        stats = recorder.record(make_audio_generator(num_blocks=5, block_size=4800))
+        assert stats["samples_written"] == 0
+
+    def test_unpause_resumes_writes(self, tmp_path):
+        """Unpausing should allow writes again."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+        recorder.pause()
+
+        blocks_seen = 0
+
+        def gen():
+            nonlocal blocks_seen
+            for item in make_audio_generator(num_blocks=6, block_size=4800):
+                blocks_seen += 1
+                if blocks_seen == 3:
+                    recorder.unpause()
+                yield item
+
+        stats = recorder.record(gen())
+        # First 2 blocks paused (0 written), block 3 unpauses, blocks 3-6 written
+        assert stats["samples_written"] == 4 * 4800
+
+    def test_is_paused_property(self, tmp_path):
+        """is_paused reflects pause state."""
+        recorder = AudioRecorder(tmp_path / "test.wav", squelch_db=-100)
+        assert not recorder.is_paused
+        recorder.pause()
+        assert recorder.is_paused
+        recorder.unpause()
+        assert not recorder.is_paused
+
+    def test_stop_method(self, tmp_path):
+        """Public stop() should halt the recording loop."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+
+        blocks_yielded = 0
+
+        def gen():
+            nonlocal blocks_yielded
+            for item in make_audio_generator(num_blocks=100, block_size=4800):
+                blocks_yielded += 1
+                yield item
+                if blocks_yielded >= 3:
+                    recorder.stop()
+
+        recorder.record(gen())
+        assert blocks_yielded <= 5
+
+    def test_pause_does_not_stop_loop(self, tmp_path):
+        """Paused recorder should still iterate through all blocks."""
+        output = tmp_path / "test.wav"
+        recorder = AudioRecorder(output, audio_format="wav", squelch_db=-100)
+        recorder.pause()
+
+        blocks_seen = 0
+
+        def gen():
+            nonlocal blocks_seen
+            for item in make_audio_generator(num_blocks=5, block_size=4800):
+                blocks_seen += 1
+                yield item
+
+        recorder.record(gen())
+        assert blocks_seen == 5

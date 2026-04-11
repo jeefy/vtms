@@ -45,6 +45,28 @@
       Hidden=false
   become: no
 
+# ── RTL-SDR kernel module blacklist ────────────────────
+# The kernel DVB drivers claim the RTL-SDR USB device on boot and
+# leave the R820T tuner registers in a dirty state.  Blacklisting
+# them lets librtlsdr open the device cleanly.
+- name: Blacklist DVB kernel modules for RTL-SDR
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/blacklist-rtlsdr.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      blacklist dvb_usb_rtl28xxu
+      blacklist rtl2832
+      blacklist rtl2832_sdr
+
+- name: Unload DVB kernel modules (if loaded)
+  ansible.builtin.shell: |
+    for mod in rtl2832_sdr rtl2832 dvb_usb_rtl28xxu dvb_usb_v2; do
+      lsmod | grep -q "^${mod} " && rmmod "$mod" 2>/dev/null || true
+    done
+  changed_when: false
+
 # ── Docker Compose stack ───────────────────────────────
 - name: Deploy base-pi docker-compose file
   ansible.builtin.template:

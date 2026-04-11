@@ -1,0 +1,47 @@
+{
+  "planPath": "docs/superpowers/plans/2026-04-06-gopro-dump.md",
+  "tasks": [
+    {
+      "id": 3,
+      "subject": "Task 1: Project Scaffold",
+      "status": "pending",
+      "description": "Create gopro-dump/ directory structure with pyproject.toml, empty modules, Makefile targets, and CI config.\n\n```json:metadata\n{\"files\": [\"gopro-dump/pyproject.toml\", \"gopro-dump/src/vtms_gopro_dump/__init__.py\", \"gopro-dump/src/vtms_gopro_dump/__main__.py\", \"gopro-dump/src/vtms_gopro_dump/cli.py\", \"gopro-dump/src/vtms_gopro_dump/discover.py\", \"gopro-dump/src/vtms_gopro_dump/transfer.py\", \"gopro-dump/src/vtms_gopro_dump/cleanup.py\", \"gopro-dump/tests/__init__.py\", \"gopro-dump/tests/conftest.py\", \"Makefile\", \".gitea/workflows/pipeline.yml\"], \"verifyCommand\": \"cd gopro-dump && uv sync && uv run vtms-gopro-dump --help\", \"acceptanceCriteria\": [\"uv sync works\", \"make gopro-dump-lint passes\", \"vtms-gopro-dump --help prints usage\"]}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 2: SD Card Discovery",
+      "status": "pending",
+      "blockedBy": [3],
+      "description": "Implement discover.py — find a mounted GoPro SD card by scanning mount points.\n\n```json:metadata\n{\"files\": [\"gopro-dump/src/vtms_gopro_dump/discover.py\", \"gopro-dump/tests/test_discover.py\"], \"verifyCommand\": \"cd gopro-dump && uv run pytest tests/test_discover.py -v\", \"acceptanceCriteria\": [\"find_gopro_mount returns path for single card\", \"raises on zero/multiple cards\", \"GoPro detection heuristics work\"]}\n```"
+    },
+    {
+      "id": 5,
+      "subject": "Task 3: File Transfer",
+      "status": "pending",
+      "blockedBy": [3],
+      "description": "Implement transfer.py — copy DCIM files to date-organized destination with duplicate detection.\n\n```json:metadata\n{\"files\": [\"gopro-dump/src/vtms_gopro_dump/transfer.py\", \"gopro-dump/tests/test_transfer.py\"], \"verifyCommand\": \"cd gopro-dump && uv run pytest tests/test_transfer.py -v\", \"acceptanceCriteria\": [\"recursive DCIM discovery\", \"date-organized destination\", \"duplicate detection\", \"TransferResult with file_map\", \"dry-run mode\"]}\n```"
+    },
+    {
+      "id": 6,
+      "subject": "Task 4: Cleanup Logic",
+      "status": "pending",
+      "blockedBy": [3],
+      "description": "Implement cleanup.py — delete DCIM media after verifying all files transferred.\n\n```json:metadata\n{\"files\": [\"gopro-dump/src/vtms_gopro_dump/cleanup.py\", \"gopro-dump/tests/test_cleanup.py\"], \"verifyCommand\": \"cd gopro-dump && uv run pytest tests/test_cleanup.py -v\", \"acceptanceCriteria\": [\"deletes DCIM files\", \"preserves directories\", \"safety check on untransferred files\", \"dry-run mode\"]}\n```"
+    },
+    {
+      "id": 7,
+      "subject": "Task 5: Wire CLI Together",
+      "status": "pending",
+      "blockedBy": [4, 5, 6],
+      "description": "Connect discover, transfer, cleanup in cli.py for full workflow.\n\n```json:metadata\n{\"files\": [\"gopro-dump/src/vtms_gopro_dump/cli.py\", \"gopro-dump/tests/test_cli.py\"], \"verifyCommand\": \"cd gopro-dump && uv run pytest tests/ -v\", \"acceptanceCriteria\": [\"full workflow works\", \"all flags work\", \"summary output\", \"correct exit codes\"]}\n```"
+    },
+    {
+      "id": 8,
+      "subject": "Task 6: Final Verification & CLAUDE.md",
+      "status": "pending",
+      "blockedBy": [7],
+      "description": "Run full suite, update CLAUDE.md, commit and push.\n\n```json:metadata\n{\"files\": [\"CLAUDE.md\"], \"verifyCommand\": \"make gopro-dump-lint && make gopro-dump-test\", \"acceptanceCriteria\": [\"lint passes\", \"tests pass\", \"CLAUDE.md updated\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-04-06T00:00:00Z"
+}

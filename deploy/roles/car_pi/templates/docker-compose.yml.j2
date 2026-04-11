@@ -11,8 +11,6 @@ services:
     environment:
       - MQTT_SERVER={{ mqtt_server }}
       - MQTT_PORT={{ mqtt_port }}
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
 
   vtms-ota:
     image: {{ registry }}/vtms-ota:latest
@@ -23,20 +21,16 @@ services:
       - MQTT_BROKER={{ mqtt_server }}
       - MQTT_PORT={{ mqtt_port }}
       - HTTP_PORT=8266
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
 
-  watchtower:
-    image: containrrr/watchtower:latest
-    container_name: watchtower
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: go2rtc
     restart: always
-    environment:
-      - DOCKER_API_VERSION=1.45
+    network_mode: host
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    command: --interval 120 --cleanup
-    labels:
-      - "com.centurylinklabs.watchtower.enable=false"
+      - ./go2rtc.yaml:/config/go2rtc.yaml
+    devices:
+      - /dev/video0:/dev/video0
 
 volumes:
   vtms-data:

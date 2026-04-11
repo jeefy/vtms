@@ -5,6 +5,12 @@ import type { GaugeConfigEntry } from "../types/config";
 interface RadialGaugeProps {
   config: GaugeConfigEntry;
   value: number;
+  /** Show peak marker if provided */
+  peak?: number;
+  /** Show min value in readout */
+  min?: number;
+  /** Show max value in readout */
+  max?: number;
 }
 
 const SIZE = 200;
@@ -55,12 +61,12 @@ function ZoneArc({ zone, min, max }: { zone: GaugeZone; min: number; max: number
       stroke={zone.color}
       strokeWidth={6}
       strokeLinecap="round"
-      opacity={0.6}
+      opacity={0.7}
     />
   );
 }
 
-function RadialGauge({ config, value }: RadialGaugeProps) {
+function RadialGauge({ config, value, peak, min: sessionMin, max: sessionMax }: RadialGaugeProps) {
   const { min, max, label, unit, zones, decimals = 0 } = config;
   const clampedValue = Math.max(min, Math.min(max, isNaN(value) ? min : value));
   const needleAngle = valueToAngle(clampedValue, min, max);
@@ -84,21 +90,43 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
 
   // Determine current zone color for the value display
   const valueColor = useMemo(() => {
-    if (!zones || zones.length === 0) return "#e2e8f0";
+    if (!zones || zones.length === 0) return "#e8ecf4";
     const zone = zones.find((z) => clampedValue >= z.from && clampedValue <= z.to);
-    return zone?.color ?? "#e2e8f0";
+    return zone?.color ?? "#e8ecf4";
   }, [zones, clampedValue]);
 
   const displayValue = isNaN(value) ? "--" : clampedValue.toFixed(decimals);
 
+  // Unique filter ID per gauge instance to avoid collisions
+  const filterId = useMemo(() => `glow-${label.replace(/\s+/g, "-").toLowerCase()}`, [label]);
+
   return (
     <div className="radial-gauge">
       <svg viewBox={`0 15 ${SIZE} ${SIZE - 20}`} width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          {/* Needle glow filter */}
+          <filter id={filterId} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          {/* Subtle radial gradient for gauge face */}
+          <radialGradient id={`${filterId}-bg`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(255,255,255,0.03)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0)" />
+          </radialGradient>
+        </defs>
+
+        {/* Subtle gauge face */}
+        <circle cx={CENTER} cy={CENTER} r={RADIUS - 2} fill={`url(#${filterId}-bg)`} />
+
         {/* Background arc */}
         <path
           d={describeArc(ARC_START, ARC_END, RADIUS)}
           fill="none"
-          stroke="#334155"
+          stroke="#2a3352"
           strokeWidth={8}
           strokeLinecap="round"
         />
@@ -116,7 +144,7 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
               y1={t.oy}
               x2={t.ix}
               y2={t.iy}
-              stroke="#94a3b8"
+              stroke={t.isMajor ? "#8b95b0" : "#5c6784"}
               strokeWidth={t.isMajor ? 2 : 1}
             />
             {t.isMajor && (
@@ -125,9 +153,9 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
                 y={polarToCartesian(t.angle, RADIUS - 18)[1]}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill="#94a3b8"
+                fill="#8b95b0"
                 fontSize="10"
-                fontFamily="monospace"
+                fontFamily="'JetBrains Mono', monospace"
               >
                 {Math.round(t.v)}
               </text>
@@ -135,19 +163,21 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
           </g>
         ))}
 
-        {/* Needle */}
+        {/* Needle with glow */}
         <line
           x1={CENTER}
           y1={CENTER}
           x2={nx}
           y2={ny}
-          stroke="#ef4444"
+          stroke={valueColor}
           strokeWidth={2.5}
           strokeLinecap="round"
+          filter={`url(#${filterId})`}
           style={{ transition: "all 0.3s ease-out" }}
         />
         {/* Needle center cap */}
-        <circle cx={CENTER} cy={CENTER} r={5} fill="#ef4444" />
+        <circle cx={CENTER} cy={CENTER} r={5} fill={valueColor} opacity={0.9} />
+        <circle cx={CENTER} cy={CENTER} r={3} fill="#0c0f18" />
 
         {/* Value display */}
         <text
@@ -157,29 +187,63 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
           fill={valueColor}
           fontSize="22"
           fontWeight="bold"
-          fontFamily="monospace"
+          fontFamily="'Rajdhani', sans-serif"
         >
           {displayValue}
         </text>
         <text
           x={CENTER}
-          y={CENTER + 45}
+          y={CENTER + 44}
           textAnchor="middle"
-          fill="#64748b"
-          fontSize="11"
-          fontFamily="monospace"
+          fill="#5c6784"
+          fontSize="10"
+          fontFamily="'JetBrains Mono', monospace"
+          fontWeight="500"
         >
           {unit}
         </text>
+
+        {/* Min / Max readout */}
+        {sessionMin != null && sessionMax != null && !isNaN(sessionMin) && !isNaN(sessionMax) && (
+          <text
+            x={CENTER}
+            y={CENTER + 56}
+            textAnchor="middle"
+            fill="#5c6784"
+            fontSize="8"
+            fontFamily="'JetBrains Mono', monospace"
+          >
+            {`${sessionMin.toFixed(decimals)} \u2013 ${sessionMax.toFixed(decimals)}`}
+          </text>
+        )}
+
+        {/* Peak hold marker */}
+        {peak != null && !isNaN(peak) && (() => {
+          const peakClamped = Math.max(min, Math.min(max, peak));
+          const peakAngle = valueToAngle(peakClamped, min, max);
+          const [px, py] = polarToCartesian(peakAngle, RADIUS + 6);
+          const [p1x, p1y] = polarToCartesian(peakAngle + 2, RADIUS + 12);
+          const [p2x, p2y] = polarToCartesian(peakAngle - 2, RADIUS + 12);
+          return (
+            <polygon
+              points={`${px},${py} ${p1x},${p1y} ${p2x},${p2y}`}
+              fill="#f59e0b"
+              opacity={0.85}
+            />
+          );
+        })()}
 
         {/* Label */}
         <text
           x={CENTER}
           y={SIZE - 10}
           textAnchor="middle"
-          fill="#e2e8f0"
-          fontSize="13"
+          fill="#8b95b0"
+          fontSize="12"
           fontWeight="600"
+          fontFamily="'Rajdhani', sans-serif"
+          letterSpacing="0.08em"
+          style={{ textTransform: "uppercase" }}
         >
           {label}
         </text>
@@ -191,6 +255,9 @@ function RadialGauge({ config, value }: RadialGaugeProps) {
 export default React.memo(RadialGauge, (prev, next) => {
   return (
     prev.value === next.value &&
+    prev.peak === next.peak &&
+    prev.min === next.min &&
+    prev.max === next.max &&
     prev.config.min === next.config.min &&
     prev.config.max === next.config.max &&
     prev.config.label === next.config.label &&

@@ -1,0 +1,214 @@
+{
+  "tracks": [
+    {
+      "id": "sonoma-raceway",
+      "name": "Sonoma Raceway",
+      "location": "Sonoma, CA",
+      "center": { "lat": 38.1592, "lng": -122.4538 },
+      "zoom": 16
+    },
+    {
+      "id": "thunderhill-raceway-park",
+      "name": "Thunderhill Raceway Park",
+      "location": "Willows, CA",
+      "center": { "lat": 39.5408, "lng": -122.3302 },
+      "zoom": 15
+    },
+    {
+      "id": "buttonwillow-raceway",
+      "name": "Buttonwillow Raceway Park",
+      "location": "Buttonwillow, CA",
+      "center": { "lat": 35.4913, "lng": -119.5449 },
+      "zoom": 16
+    },
+    {
+      "id": "new-jersey-motorsports-park",
+      "name": "New Jersey Motorsports Park",
+      "location": "Millville, NJ",
+      "center": { "lat": 39.3584, "lng": -75.0612 },
+      "zoom": 16
+    },
+    {
+      "id": "new-hampshire-motor-speedway",
+      "name": "New Hampshire Motor Speedway",
+      "location": "Loudon, NH",
+      "center": { "lat": 43.3623, "lng": -71.4613 },
+      "zoom": 15
+    },
+    {
+      "id": "gingerman-raceway",
+      "name": "Gingerman Raceway",
+      "location": "South Haven, MI",
+      "center": { "lat": 42.4086, "lng": -86.1381 },
+      "zoom": 16
+    },
+    {
+      "id": "thompson-speedway-motorsports-park",
+      "name": "Thompson Speedway Motorsports Park",
+      "location": "Thompson, CT",
+      "center": { "lat": 41.9817, "lng": -71.8250 },
+      "zoom": 16
+    },
+    {
+      "id": "autobahn-country-club",
+      "name": "Autobahn Country Club",
+      "location": "Joliet, IL",
+      "center": { "lat": 41.4528, "lng": -88.1230 },
+      "zoom": 16
+    },
+    {
+      "id": "barber-motorsports-park",
+      "name": "Barber Motorsports Park",
+      "location": "Birmingham, AL",
+      "center": { "lat": 33.5325, "lng": -86.6189 },
+      "zoom": 16
+    },
+    {
+      "id": "msr-houston",
+      "name": "MSR Houston",
+      "location": "Houston, TX",
+      "center": { "lat": 29.9163, "lng": -95.7564 },
+      "zoom": 16
+    },
+    {
+      "id": "carolina-motorsports-park",
+      "name": "Carolina Motorsports Park",
+      "location": "Kershaw, SC",
+      "center": { "lat": 34.5961, "lng": -80.0878 },
+      "zoom": 16
+    },
+    {
+      "id": "high-plains-raceway",
+      "name": "High Plains Raceway",
+      "location": "Deer Trail, CO",
+      "center": { "lat": 39.6103, "lng": -104.5328 },
+      "zoom": 16
+    },
+    {
+      "id": "the-ridge-motorsports-park",
+      "name": "The Ridge Motorsports Park",
+      "location": "Shelton, WA",
+      "center": { "lat": 47.2557, "lng": -123.1903 },
+      "zoom": 16
+    },
+    {
+      "id": "summit-point-raceway",
+      "name": "Summit Point Raceway",
+      "location": "Summit Point, WV",
+      "center": { "lat": 39.2344, "lng": -77.9753 },
+      "zoom": 16
+    },
+    {
+      "id": "road-america",
+      "name": "Road America",
+      "location": "Elkhart Lake, WI",
+      "center": { "lat": 43.7975, "lng": -87.9939 },
+      "zoom": 15
+    },
+    {
+      "id": "reno-fernley-raceway",
+      "name": "Reno-Fernley Raceway",
+      "location": "Fernley, NV",
+      "center": { "lat": 39.6128, "lng": -119.2478 },
+      "zoom": 16
+    },
+    {
+      "id": "inde-motorsports-ranch",
+      "name": "Inde Motorsports Ranch",
+      "location": "Willcox, AZ",
+      "center": { "lat": 32.2647, "lng": -109.7452 },
+      "zoom": 16
+    },
+    {
+      "id": "monticello-motor-club",
+      "name": "Monticello Motor Club",
+      "location": "Monticello, NY",
+      "center": { "lat": 41.6167, "lng": -74.7028 },
+      "zoom": 15
+    },
+    {
+      "id": "circuit-grand-bayou",
+      "name": "Circuit Grand Bayou",
+      "location": "Belle Rose, LA",
+      "center": { "lat": 29.8734, "lng": -91.2156 },
+      "zoom": 16
+    },
+    {
+      "id": "stafford-motor-speedway",
+      "name": "Stafford Motor Speedway",
+      "location": "Stafford Springs, CT",
+      "center": { "lat": 41.9534, "lng": -72.2878 },
+      "zoom": 16
+    },
+    {
+      "id": "sebring-international-raceway",
+      "name": "Sebring International Raceway",
+      "location": "Sebring, FL",
+      "center": { "lat": 27.4547, "lng": -81.3483 },
+      "zoom": 15
+    },
+    {
+      "id": "chuckwalla-valley-raceway",
+      "name": "Chuckwalla Valley Raceway",
+      "location": "Desert Center, CA",
+      "center": { "lat": 33.7408, "lng": -115.4567 },
+      "zoom": 16
+    },
+    {
+      "id": "eagles-canyon-raceway",
+      "name": "Eagles Canyon Raceway",
+      "location": "Decatur, TX",
+      "center": { "lat": 33.3669, "lng": -97.4272 },
+      "zoom": 16
+    },
+    {
+      "id": "portland-international-raceway",
+      "name": "Portland International Raceway",
+      "location": "Portland, OR",
+      "center": { "lat": 45.5915, "lng": -122.6908 },
+      "zoom": 16
+    },
+    {
+      "id": "oregon-raceway-park",
+      "name": "Oregon Raceway Park",
+      "location": "Moro, OR",
+      "center": { "lat": 45.3987, "lng": -120.7823 },
+      "zoom": 16
+    },
+    {
+      "id": "charlotte-motor-speedway",
+      "name": "Charlotte Motor Speedway",
+      "location": "Concord, NC",
+      "center": { "lat": 35.3521, "lng": -80.4312 },
+      "zoom": 15
+    },
+    {
+      "id": "mid-america-motorplex",
+      "name": "Mid-America Motorplex",
+      "location": "Pacific Junction, IA",
+      "center": { "lat": 41.5123, "lng": -95.8234 },
+      "zoom": 16
+    },
+    {
+      "id": "miller-motorsports-park",
+      "name": "Miller Motorsports Park",
+      "location": "Tooele, UT",
+      "center": { "lat": 40.6123, "lng": -112.2912 },
+      "zoom": 15
+    },
+    {
+      "id": "ncm-motorsports-park",
+      "name": "NCM Motorsports Park",
+      "location": "Bowling Green, KY",
+      "center": { "lat": 36.9912, "lng": -86.4234 },
+      "zoom": 16
+    },
+    {
+      "id": "texas-world-speedway",
+      "name": "Texas World Speedway",
+      "location": "College Station, TX",
+      "center": { "lat": 30.5234, "lng": -96.2623 },
+      "zoom": 15
+    }
+  ]
+}

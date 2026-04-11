@@ -278,14 +278,18 @@ class DCSDecoder:
 
     @staticmethod
     def _goertzel_mag(samples: np.ndarray, coeff: float) -> float:
-        """Compute Goertzel magnitude for a block of samples."""
-        s0 = 0.0
-        s1 = 0.0
-        s2 = 0.0
-        for x in samples:
-            s0 = x + coeff * s1 - s2
-            s2 = s1
-            s1 = s0
+        """Compute Goertzel magnitude for a block of samples.
+
+        Vectorized using scipy.signal.lfilter with IIR coefficients derived
+        from the Goertzel recurrence: s[n] = x[n] + coeff*s[n-1] - s[n-2],
+        i.e. b=[1.0], a=[1.0, -coeff, 1.0]. The magnitude is computed from
+        the last two output samples, which equal s1 and s2 in the original loop.
+        """
+        b = np.array([1.0])
+        a = np.array([1.0, -coeff, 1.0])
+        y = lfilter(b, a, samples)
+        s1 = float(y[-1])
+        s2 = float(y[-2]) if len(y) > 1 else 0.0
         return s1 * s1 + s2 * s2 - coeff * s1 * s2
 
     @property

@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from unittest.mock import patch, MagicMock
 
+from vtms_sdr.errors import SDRStreamError
 from vtms_sdr.sdr import SDRDevice, DEFAULT_SAMPLE_RATE, DEFAULT_BLOCK_SIZE
 
 
@@ -15,6 +16,7 @@ class FakeRtlSdr:
         self.center_freq = 146_520_000
         self.gain = "auto"
         self.freq_correction = 0
+        self.direct_sampling = 0
         self._closed = False
         self._read_count = 0
 
@@ -26,6 +28,9 @@ class FakeRtlSdr:
             np.random.randn(num_samples) + 1j * np.random.randn(num_samples)
         ).astype(np.complex64)
 
+    def set_direct_sampling(self, value):
+        self.direct_sampling = value
+
     def close(self):
         self._closed = True
 
@@ -34,11 +39,9 @@ class FakeRtlSdr:
 def mock_rtlsdr():
     """Patch the RtlSdr import to use our fake."""
     fake_device = FakeRtlSdr()
-    with patch("vtms_sdr.sdr.RtlSdr", create=True) as mock_cls:
+    with patch("vtms_sdr.sdr.RtlSdr", create=True):
         # Make the import inside SDRDevice.open() work
-        import vtms_sdr.sdr as sdr_module
 
-        original_open = SDRDevice.open
 
         def patched_open(self):
             self._sdr = FakeRtlSdr(self._device_index)
@@ -176,7 +179,6 @@ class TestSDRDeviceErrorHandling:
     def test_open_no_device_found(self):
         """Test error when no RTL-SDR device is connected."""
         with patch.dict("sys.modules", {"rtlsdr": MagicMock()}) as _:
-            import vtms_sdr.sdr as sdr_module
 
             with patch.object(SDRDevice, "open") as mock_open:
                 mock_open.side_effect = RuntimeError(
@@ -219,6 +221,32 @@ class TestSDRDeviceErrorHandling:
 
             # Should have gotten blocks despite the IOError
             assert len(blocks) >= 2
+
+    def test_stream_raises_on_unrecoverable(self, mock_rtlsdr):
+        """stream() raises SDRStreamError when recovery also fails (double IOError)."""
+        with SDRDevice() as sdr:
+            sdr.configure(center_freq=146_520_000)
+
+            call_count = 0
+            original_read = sdr._sdr.read_samples
+
+            def always_fail_read(n):
+                nonlocal call_count
+                call_count += 1
+                if call_count == 1:
+                    return original_read(n)  # first block succeeds
+                # Both the initial read and the recovery attempt fail
+                raise IOError("USB device disconnected")
+
+            sdr._sdr.read_samples = always_fail_read
+
+            blocks = []
+            with pytest.raises(SDRStreamError, match="Recovery failed"):
+                for block in sdr.stream():
+                    blocks.append(block)
+
+            # Should have yielded the first successful block
+            assert len(blocks) == 1
 
 
 class TestSDRDeviceSetGain:
@@ -283,76 +311,41 @@ class TestSDRDeviceSetPPM:
             sdr.set_ppm(5)
 
 
-class TestDitheringCompat:
-    """SDRDevice.open() must work with upstream librtlsdr (no dithering symbol)."""
+class TestSDRDeviceSetCenterFreq:
+    """Test SDRDevice.set_center_freq() runtime retune."""
 
-    def test_open_succeeds_without_dithering_symbol(self):
-        """open() works when rtlsdr_set_dithering is missing from librtlsdr."""
-        import sys
-        import types
+    def test_set_center_freq(self):
+        """set_center_freq() sets frequency on the underlying device."""
+        from vtms_sdr.sdr import SDRDevice
 
-        # Simulate what happens when pyrtlsdr's librtlsdr.py hits a missing
-        # rtlsdr_set_dithering symbol: `from rtlsdr import RtlSdr` raises
-        # AttributeError.  Our open() should handle this and still succeed.
+        sdr = SDRDevice(device_index=0)
+        sdr._sdr = MagicMock()
+        sdr.set_center_freq(462_562_500)
+        assert sdr._sdr.center_freq == 462_562_500
 
-        fake_device = FakeRtlSdr()
+    def test_set_center_freq_validates(self):
+        """set_center_freq() rejects out-of-range frequencies."""
+        from vtms_sdr.sdr import SDRDevice
 
-        # A constructor that blows up on first call (simulating the unpatched
-        # import), then succeeds on retry (after our shim fixes things).
-        call_count = 0
+        sdr = SDRDevice(device_index=0)
+        sdr._sdr = MagicMock()
+        with pytest.raises(ValueError, match="out of RTL-SDR range"):
+            sdr.set_center_freq(1_000_000)
 
-        class FakeRtlSdrClass:
-            def __init__(self, device_index=0, **kwargs):
-                nonlocal call_count
-                call_count += 1
-                self.__dict__.update(fake_device.__dict__)
-                self.close = fake_device.close
-                self.read_samples = fake_device.read_samples
+    def test_set_center_freq_raises_when_closed(self):
+        """set_center_freq() raises RuntimeError if device not open."""
+        from vtms_sdr.sdr import SDRDevice
 
-        # Patch the import path so SDRDevice.open() finds our fake
-        with patch.dict(sys.modules):
-            # Remove any cached rtlsdr modules so open() reimports
-            for mod_name in list(sys.modules):
-                if mod_name.startswith("rtlsdr"):
-                    del sys.modules[mod_name]
+        sdr = SDRDevice(device_index=0)
+        sdr._sdr = None
+        with pytest.raises(RuntimeError, match="not open"):
+            sdr.set_center_freq(146_520_000)
 
-            # Create fake rtlsdr module with RtlSdr that raises like the
-            # real one does when dithering symbol is missing
-            fake_rtlsdr = types.ModuleType("rtlsdr")
 
-            first_import = True
+class TestImportError:
+    """SDRDevice.open() raises RuntimeError for genuine import failures."""
 
-            original_import = (
-                __builtins__.__import__
-                if hasattr(__builtins__, "__import__")
-                else __import__
-            )
-
-            def fake_import(name, *args, **kwargs):
-                nonlocal first_import
-                if name == "rtlsdr" or (
-                    name == "" and args and args[0] and "rtlsdr" in str(args[0])
-                ):
-                    if first_import:
-                        first_import = False
-                        raise AttributeError(
-                            "/lib64/librtlsdr.so.2: undefined symbol: rtlsdr_set_dithering"
-                        )
-                    # Second import succeeds
-                    fake_rtlsdr.RtlSdr = FakeRtlSdrClass
-                    sys.modules["rtlsdr"] = fake_rtlsdr
-                    return fake_rtlsdr
-                return original_import(name, *args, **kwargs)
-
-            sdr = SDRDevice(device_index=0)
-
-            with patch("builtins.__import__", side_effect=fake_import):
-                sdr.open()
-
-            assert sdr._sdr is not None
-
-    def test_open_still_raises_for_real_import_errors(self):
-        """open() still raises RuntimeError for genuine import failures."""
+    def test_open_raises_for_missing_pyrtlsdr(self):
         import sys
 
         sdr = SDRDevice(device_index=0)
@@ -369,4 +362,59 @@ class TestDitheringCompat:
 
             with patch("builtins.__import__", side_effect=fake_import):
                 with pytest.raises(RuntimeError, match="pyrtlsdr is not installed"):
+                    sdr.open()
+
+
+class TestDitheringCompat:
+    """SDRDevice.open() applies shim when rtlsdr_set_dithering is missing."""
+
+    def test_open_retries_with_shim_on_dithering_error(self):
+        import sys
+        import builtins
+
+        sdr = SDRDevice(device_index=0)
+        calls = []
+        real_import = builtins.__import__
+
+        with patch.dict(sys.modules):
+            for mod_name in list(sys.modules):
+                if mod_name.startswith("rtlsdr"):
+                    del sys.modules[mod_name]
+
+            def fake_import(name, *args, **kwargs):
+                if name == "rtlsdr":
+                    calls.append("import")
+                    if len(calls) == 1:
+                        raise AttributeError("undefined symbol: rtlsdr_set_dithering")
+                    mock_mod = MagicMock()
+                    mock_mod.RtlSdr.return_value = FakeRtlSdr()
+                    sys.modules["rtlsdr"] = mock_mod
+                    return mock_mod
+                return real_import(name, *args, **kwargs)
+
+            with patch("builtins.__import__", side_effect=fake_import):
+                sdr.open()
+
+        assert len(calls) == 2
+        assert sdr._sdr is not None
+
+    def test_open_raises_for_non_dithering_attribute_error(self):
+        import sys
+        import builtins
+
+        sdr = SDRDevice(device_index=0)
+        real_import = builtins.__import__
+
+        with patch.dict(sys.modules):
+            for mod_name in list(sys.modules):
+                if mod_name.startswith("rtlsdr"):
+                    del sys.modules[mod_name]
+
+            def fake_import(name, *args, **kwargs):
+                if name == "rtlsdr":
+                    raise AttributeError("undefined symbol: some_other_thing")
+                return real_import(name, *args, **kwargs)
+
+            with patch("builtins.__import__", side_effect=fake_import):
+                with pytest.raises(AttributeError, match="some_other_thing"):
                     sdr.open()

@@ -6,6 +6,7 @@ import logging
 import signal
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -92,6 +93,35 @@ class ChannelScore:
             return "INTERMITTENT"
 
 
+class ScanProgress:
+    """Progress tracker with ETA for scan operations."""
+
+    def __init__(self, total_steps: int, label: str) -> None:
+        self._start = time.monotonic()
+        self._total = total_steps
+        self._label = label
+
+    def update(self, current: int) -> None:
+        """Print progress with ETA to stderr."""
+        elapsed = time.monotonic() - self._start
+        if current > 0 and elapsed > 0:
+            rate = current / elapsed
+            remaining = (self._total - current) / rate
+            eta = f"ETA: {remaining:.0f}s"
+        else:
+            eta = "ETA: --"
+        pct = current / self._total * 100 if self._total > 0 else 0
+        print(
+            f"\r{self._label}: {pct:.0f}% ({current}/{self._total}) {eta}    ",
+            end="",
+            file=sys.stderr,
+        )
+
+    def finish(self) -> None:
+        """Clear the progress line."""
+        print(file=sys.stderr)  # newline to finish
+
+
 def compute_channel_scores(report: ScanReport) -> list[ChannelScore]:
     """Compute quality scores for all channels and return sorted best-first.
 
@@ -155,6 +185,7 @@ class FrequencyScanner:
         dwell_samples: int = 65_536,
         gain: str | float = "auto",
         ppm: int = 0,
+        progress_callback: Callable[[int, int], None] | None = None,
     ):
         """Initialize the frequency scanner.
 
@@ -166,6 +197,9 @@ class FrequencyScanner:
                           but slower scan.
             gain: SDR gain in dB, or 'auto' for automatic gain.
             ppm: Crystal oscillator frequency correction in PPM.
+            progress_callback: Optional callback ``(current, total) -> None``
+                invoked after each measurement step, useful for external
+                progress reporting (e.g. MQTT).
         """
         self.sdr = sdr
         self.threshold_db = threshold_db
@@ -173,6 +207,8 @@ class FrequencyScanner:
         self._gain = gain
         self._ppm = ppm
         self._stopped = False
+        self._last_freq: int = 0
+        self._progress_callback = progress_callback
 
     def measure_power(self, freq_hz: int) -> float:
         """Measure signal power at a given frequency.
@@ -192,16 +228,20 @@ class FrequencyScanner:
             ppm=self._ppm,
         )
 
-        # Discard first read for PLL settling
-        self.sdr.read_samples(self.dwell_samples)
+        # Discard first read for PLL settling, unless frequency delta is small
+        if abs(freq_hz - self._last_freq) >= 100_000:
+            self.sdr.read_samples(self.dwell_samples)
+        self._last_freq = freq_hz
 
         # Measurement read
         samples = self.sdr.read_samples(self.dwell_samples)
 
-        # Compute power spectral density using FFT
-        fft_data = np.fft.fft(samples)
+        # Apply Hann window to reduce spectral leakage, then compute power
+        window = np.hanning(len(samples))
+        fft_data = np.fft.fft(samples * window)
         power_spectrum = np.abs(fft_data) ** 2
-        avg_power = np.mean(power_spectrum)
+        compensation = np.mean(window**2)
+        avg_power = np.mean(power_spectrum) / compensation
 
         return power_to_db(avg_power)
 
@@ -250,6 +290,7 @@ class FrequencyScanner:
         )
 
         start_time = time.time()
+        progress = ScanProgress(num_channels, "Scanning")
 
         try:
             for i, freq in enumerate(frequencies):
@@ -267,20 +308,15 @@ class FrequencyScanner:
                     )
                 )
 
-                # Progress indicator
-                pct = (i + 1) / num_channels * 100
-                status = "ACTIVE" if is_active else "      "
-                sys.stderr.write(
-                    f"\r[{pct:5.1f}%] {format_frequency(freq)}: "
-                    f"{power_db:6.1f} dB {status}"
-                )
-                sys.stderr.flush()
+                progress.update(i + 1)
+                if self._progress_callback is not None:
+                    self._progress_callback(i + 1, num_channels)
 
         finally:
             self._restore_signal_handler()
 
         report.duration_sec = time.time() - start_time
-        sys.stderr.write("\n")  # Newline after progress
+        progress.finish()
 
         return report
 
@@ -337,6 +373,8 @@ class FrequencyScanner:
 
         start_time = time.time()
         scan_passes = 0
+        total_steps = num_channels * est_passes
+        progress = ScanProgress(total_steps, "Scanning clear")
 
         try:
             while not self._stopped:
@@ -345,23 +383,17 @@ class FrequencyScanner:
                     break
 
                 scan_passes += 1
-                remaining = duration_sec - elapsed
 
-                sys.stderr.write(
-                    f"\rPass {scan_passes} | "
-                    f"{elapsed:.0f}/{duration_sec:.0f}s | "
-                    f"Active: {len(ever_active)}/{num_channels} | "
-                    f"Clear: {num_channels - len(ever_active)}"
-                )
-                sys.stderr.flush()
-
-                for freq in frequencies:
+                for ch_idx, freq in enumerate(frequencies):
                     if self._stopped:
                         break
 
                     elapsed = time.time() - start_time
                     if elapsed >= duration_sec:
                         break
+
+                    if freq in ever_active:
+                        continue
 
                     power_db = self.measure_power(freq)
 
@@ -371,10 +403,17 @@ class FrequencyScanner:
                     if power_db > self.threshold_db:
                         ever_active.add(freq)
 
+                    progress.update((scan_passes - 1) * num_channels + ch_idx + 1)
+                    if self._progress_callback is not None:
+                        self._progress_callback(
+                            (scan_passes - 1) * num_channels + ch_idx + 1,
+                            total_steps,
+                        )
+
         finally:
             self._restore_signal_handler()
 
-        sys.stderr.write("\n")  # Newline after progress
+        progress.finish()
 
         report = ScanReport(
             mode="clear",
@@ -447,6 +486,8 @@ class FrequencyScanner:
 
         start_time = time.time()
         scan_passes = 0
+        total_steps = num_channels * est_passes
+        progress = ScanProgress(total_steps, "Scanning recommend")
 
         try:
             while not self._stopped:
@@ -455,16 +496,8 @@ class FrequencyScanner:
                     break
 
                 scan_passes += 1
-                clear_count = sum(1 for f in frequencies if active_count[f] == 0)
 
-                sys.stderr.write(
-                    f"\rPass {scan_passes} | "
-                    f"{elapsed:.0f}/{duration_sec:.0f}s | "
-                    f"Clear: {clear_count}/{num_channels}"
-                )
-                sys.stderr.flush()
-
-                for freq in frequencies:
+                for ch_idx, freq in enumerate(frequencies):
                     if self._stopped:
                         break
 
@@ -480,10 +513,17 @@ class FrequencyScanner:
                     if power_db > self.threshold_db:
                         active_count[freq] += 1
 
+                    progress.update((scan_passes - 1) * num_channels + ch_idx + 1)
+                    if self._progress_callback is not None:
+                        self._progress_callback(
+                            (scan_passes - 1) * num_channels + ch_idx + 1,
+                            total_steps,
+                        )
+
         finally:
             self._restore_signal_handler()
 
-        sys.stderr.write("\n")
+        progress.finish()
 
         report = ScanReport(
             mode="recommend",

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { MapContainer, TileLayer, Marker, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -39,6 +39,19 @@ function MapFollower({ lat, lng }: { lat: number; lng: number }) {
 
 export function MapView({ gps, trail }: MapViewProps) {
   const hasPosition = gps.latitude !== null && gps.longitude !== null;
+  const [useMph, setUseMph] = useState(() => {
+    try { return localStorage.getItem("vtms-speed-unit") === "mph"; }
+    catch { return false; }
+  });
+
+  const toggleSpeedUnit = useCallback(() => {
+    setUseMph((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("vtms-speed-unit", next ? "mph" : "kmh"); }
+      catch { /* ignore */ }
+      return next;
+    });
+  }, []);
 
   // Default center: roughly center of US if no GPS data yet
   const center: [number, number] = hasPosition
@@ -73,7 +86,7 @@ export function MapView({ gps, trail }: MapViewProps) {
           <Polyline
             positions={trail}
             pathOptions={{
-              color: "#3b82f6",
+              color: "#f59e0b",
               weight: 3,
               opacity: 0.7,
             }}
@@ -88,7 +101,15 @@ export function MapView({ gps, trail }: MapViewProps) {
             {gps.latitude!.toFixed(6)}, {gps.longitude!.toFixed(6)}
           </span>
           {gps.speed !== null && (
-            <span>{(gps.speed * 3.6).toFixed(1)} km/h</span>
+            <button
+              className="map-overlay__speed-toggle"
+              onClick={toggleSpeedUnit}
+              title="Click to toggle mph / km/h"
+            >
+              {useMph
+                ? `${(gps.speed * 2.23694).toFixed(1)} mph`
+                : `${(gps.speed * 3.6).toFixed(1)} km/h`}
+            </button>
           )}
           {gps.altitude !== null && <span>{gps.altitude.toFixed(0)}m</span>}
         </div>

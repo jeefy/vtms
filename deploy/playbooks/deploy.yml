@@ -1,0 +1,160 @@
+---
+# Lightweight deploy-only playbook — pulls latest images and restarts
+# containers without full provisioning.  Used by the Gitea Actions
+# deploy workflow after images are pushed to the registry.
+
+- name: Deploy car-pi containers
+  hosts: car_pi
+  become: yes
+  strategy: free
+  tasks:
+    - name: Ensure compose directory exists
+      ansible.builtin.file:
+        path: "{{ compose_dir }}"
+        state: directory
+        owner: car
+        group: car
+        mode: "0755"
+
+    - name: Ensure Docker trusts insecure registry
+      ansible.builtin.template:
+        src: ../roles/common/templates/daemon.json.j2
+        dest: /etc/docker/daemon.json
+        mode: "0644"
+      register: docker_daemon_cfg
+
+    - name: Restart Docker if daemon config changed
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+      when: docker_daemon_cfg.changed
+
+    - name: Wait for Docker daemon readiness
+      ansible.builtin.command: docker info
+      register: docker_ready
+      retries: 5
+      delay: 3
+      until: docker_ready.rc == 0
+      changed_when: false
+      when: docker_daemon_cfg.changed
+
+    - name: Deploy car-pi docker-compose file
+      ansible.builtin.template:
+        src: ../roles/car_pi/templates/docker-compose.yml.j2
+        dest: "{{ compose_dir }}/docker-compose.yml"
+        owner: car
+        group: car
+        mode: "0644"
+
+    - name: Pull latest images
+      ansible.builtin.command: docker compose pull --quiet
+      args:
+        chdir: "{{ compose_dir }}"
+      changed_when: false
+      timeout: 300
+
+    - name: Restart services
+      ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
+      args:
+        chdir: "{{ compose_dir }}"
+      environment:
+        COMPOSE_PROGRESS: plain
+      changed_when: false
+      timeout: 120
+
+    - name: Verify all containers are running
+      ansible.builtin.shell: |
+        docker compose ps --format json | python3 -c "
+        import sys, json
+        containers = [json.loads(line) for line in sys.stdin if line.strip()]
+        failed = [c['Name'] for c in containers if c.get('State') != 'running']
+        if failed:
+            print(f'Not running: {failed}', file=sys.stderr)
+            sys.exit(1)
+        print(f'All {len(containers)} containers running')
+        "
+      args:
+        chdir: "{{ compose_dir }}"
+      register: health_check
+      retries: 3
+      delay: 10
+      until: health_check.rc == 0
+      changed_when: false
+
+- name: Deploy base-pi containers
+  hosts: base_pi
+  become: yes
+  strategy: free
+  tasks:
+    - name: Ensure compose directory exists
+      ansible.builtin.file:
+        path: "{{ compose_dir }}"
+        state: directory
+        owner: car
+        group: car
+        mode: "0755"
+
+    - name: Ensure Docker trusts insecure registry
+      ansible.builtin.template:
+        src: ../roles/common/templates/daemon.json.j2
+        dest: /etc/docker/daemon.json
+        mode: "0644"
+      register: docker_daemon_cfg
+
+    - name: Restart Docker if daemon config changed
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+      when: docker_daemon_cfg.changed
+
+    - name: Wait for Docker daemon readiness
+      ansible.builtin.command: docker info
+      register: docker_ready
+      retries: 5
+      delay: 3
+      until: docker_ready.rc == 0
+      changed_when: false
+      when: docker_daemon_cfg.changed
+
+    - name: Deploy base-pi docker-compose file
+      ansible.builtin.template:
+        src: ../roles/base_pi/templates/docker-compose.yml.j2
+        dest: "{{ compose_dir }}/docker-compose.yml"
+        owner: car
+        group: car
+        mode: "0644"
+
+    - name: Pull latest images
+      ansible.builtin.command: docker compose pull --quiet
+      args:
+        chdir: "{{ compose_dir }}"
+      changed_when: false
+      timeout: 300
+
+    - name: Restart services
+      ansible.builtin.command: docker compose up -d --force-recreate --remove-orphans
+      args:
+        chdir: "{{ compose_dir }}"
+      environment:
+        COMPOSE_PROGRESS: plain
+      changed_when: false
+      timeout: 120
+
+    - name: Verify all containers are running
+      ansible.builtin.shell: |
+        docker compose ps --format json | python3 -c "
+        import sys, json
+        containers = [json.loads(line) for line in sys.stdin if line.strip()]
+        failed = [c['Name'] for c in containers if c.get('State') != 'running']
+        if failed:
+            print(f'Not running: {failed}', file=sys.stderr)
+            sys.exit(1)
+        print(f'All {len(containers)} containers running')
+        "
+      args:
+        chdir: "{{ compose_dir }}"
+      register: health_check
+      retries: 3
+      delay: 10
+      until: health_check.rc == 0
+      changed_when: false

@@ -23,13 +23,22 @@ client-run:
 	cd client && uv run vtms-client
 
 # ── Python (ingest) ────────────────────────────────────
-.PHONY: ingest-install ingest-run
+.PHONY: ingest-install ingest-run ingest-test ingest-test-cov ingest-lint
 
 ingest-install:
 	cd ingest && uv sync
 
 ingest-run:
 	cd ingest && uv run vtms-ingest
+
+ingest-test:
+	cd ingest && uv run pytest tests/ -v
+
+ingest-test-cov:
+	cd ingest && uv run pytest tests/ -v --cov=vtms_ingest --cov-report=term-missing
+
+ingest-lint:
+	cd ingest && uv run ruff check src/ tests/
 
 # ── Python (sdr) ───────────────────────────────────────
 .PHONY: sdr-install sdr-test sdr-lint sdr-run
@@ -45,6 +54,42 @@ sdr-lint:
 
 sdr-run:
 	cd sdr && uv run vtms-sdr --help
+
+# ── Python (lemons) ────────────────────────────────────
+.PHONY: lemons-install lemons-scrape lemons-serve lemons-lint lemons-test
+
+lemons-install:
+	cd lemons && uv sync
+
+lemons-scrape:
+	cd lemons && uv run lemons-scrape
+
+lemons-serve:
+	cd lemons && uv run lemons-serve
+
+lemons-lint:
+	cd lemons && uv run ruff check src/ tests/
+
+lemons-test:
+	cd lemons && uv run pytest tests/ -v
+
+# ── Python (gopro-dump) ──────────────────────────────────
+.PHONY: gopro-dump-install gopro-dump-test gopro-dump-lint gopro-dump-format gopro-dump-run
+
+gopro-dump-install:
+	cd gopro-dump && uv sync
+
+gopro-dump-test:
+	cd gopro-dump && uv run pytest tests/ -v
+
+gopro-dump-lint:
+	cd gopro-dump && uv run ruff check src/ tests/
+
+gopro-dump-format:
+	cd gopro-dump && uv run ruff format src/ tests/
+
+gopro-dump-run:
+	cd gopro-dump && uv run vtms-gopro-dump --help
 
 # ── Node (server + web) ───────────────────────────────
 .PHONY: node-install server-build server-dev web-build web-dev
@@ -64,8 +109,14 @@ web-build: node-install
 web-dev:
 	pnpm --filter web dev
 
+web-test:
+	pnpm --filter web test:unit
+
+server-test:
+	pnpm --filter vtms-server test
+
 # ── Docker images ──────────────────────────────────────
-.PHONY: image-client image-sdr image-web image-client-push image-sdr-push image-web-push
+.PHONY: image-client image-sdr image-web image-ingest image-client-push image-sdr-push image-web-push image-ingest-push
 
 image-client:
 	docker buildx build --network=host --platform linux/arm64 -t $(REGISTRY)/vtms:latest --load client/
@@ -74,13 +125,13 @@ image-client-push: image-client
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms:latest docker://$(REGISTRY)/vtms:latest
 
 image-sdr:
-	docker buildx build --network=host --platform linux/arm64 -t $(REGISTRY)/vtms-sdr:latest --load sdr/
+	docker buildx build --network=host --platform linux/amd64 -t $(REGISTRY)/vtms-sdr:latest --load sdr/
 
 image-sdr-push: image-sdr
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-sdr:latest docker://$(REGISTRY)/vtms-sdr:latest
 
 image-web:
-	docker buildx build --network=host --platform linux/arm64 -f Dockerfile.web -t $(REGISTRY)/vtms-web:latest --load .
+	docker buildx build --network=host --platform linux/amd64 -f Dockerfile.web -t $(REGISTRY)/vtms-web:latest --load .
 
 image-web-push: image-web
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-web:latest docker://$(REGISTRY)/vtms-web:latest
@@ -91,24 +142,32 @@ image-ota:
 image-ota-push: image-ota
 	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-ota:latest docker://$(REGISTRY)/vtms-ota:latest
 
-deploy-push: image-client-push image-sdr-push image-web-push image-ota-push
+image-ingest:
+	docker buildx build --network=host --platform linux/amd64 -t $(REGISTRY)/vtms-ingest:latest --load ingest/
+
+image-ingest-push: image-ingest
+	skopeo copy --dest-tls-verify=false docker-daemon:$(REGISTRY)/vtms-ingest:latest docker://$(REGISTRY)/vtms-ingest:latest
+
+deploy-push: image-client-push image-sdr-push image-web-push image-ota-push image-ingest-push
 	@echo "All images pushed to $(REGISTRY)"
 
 # ── CI helpers ─────────────────────────────────────────
-.PHONY: ci-client ci-sdr ci-node ci test lint
+.PHONY: ci-client ci-sdr ci-lemons ci-node ci test lint
 
 ci-client: client-lint client-test
 ci-sdr: sdr-lint sdr-test
+ci-lemons: lemons-lint lemons-test
 ci-node: server-build web-build
-ci: ci-client ci-sdr ci-node
+ci-gopro-dump: gopro-dump-lint gopro-dump-test
+ci: ci-client ci-sdr ci-gopro-dump ci-node ingest-test web-test server-test
 
-test: client-test sdr-test esp32-test ota-test
-lint: client-lint sdr-lint
+test: client-test sdr-test esp32-test ota-test ingest-test web-test server-test lemons-test gopro-dump-test
+lint: client-lint sdr-lint ingest-lint lemons-lint gopro-dump-lint
 
 # ── ESP32 MicroPython Devices ──────────────────────────
 .PHONY: esp32-test flash-micropython monitor-esp32
-.PHONY: flash-analog-sensors flash-thermoprobe flash-temp-sensor flash-led-controller
-.PHONY: flash-fresh-analog-sensors flash-fresh-thermoprobe flash-fresh-temp-sensor flash-fresh-led-controller
+.PHONY: flash-analog-sensors flash-thermoprobe flash-temp-sensor flash-led-controller flash-fuel-gauge
+.PHONY: flash-fresh-analog-sensors flash-fresh-thermoprobe flash-fresh-temp-sensor flash-fresh-led-controller flash-fresh-fuel-gauge
 
 MICROPYTHON_VERSION ?= v1.25.0
 MICROPYTHON_DATE   ?= 20250415
@@ -136,6 +195,7 @@ esp32-test:
 	cd arduino/thermoprobe && python -m pytest tests/ -v
 	cd arduino/temp_sensor && python -m pytest tests/ -v
 	cd arduino/led_controller && python -m pytest tests/ -v
+	cd arduino/fuel_gauge && python -m pytest tests/ -v
 
 # ── Firmware download & initial flash ─────────────────
 $(MICROPYTHON_FW):
@@ -205,11 +265,21 @@ flash-led-controller: generate-secrets
 	    arduino/led_controller/main.py .flash-stage/
 	$(call flash-staged)
 
+flash-fuel-gauge: generate-secrets
+	$(call stage-common)
+	@cp arduino/common/adc_utils.py .flash-stage/
+	@cp arduino/fuel_gauge/config.py arduino/fuel_gauge/fuel_sender.py \
+	    arduino/fuel_gauge/display.py arduino/fuel_gauge/main.py .flash-stage/
+	$(call flash-staged)
+
 # ── From-scratch targets (blank chip → running device) ─
 flash-fresh-analog-sensors: flash-micropython flash-analog-sensors
 flash-fresh-thermoprobe:    flash-micropython flash-thermoprobe
 flash-fresh-temp-sensor:    flash-micropython flash-temp-sensor
 flash-fresh-led-controller: flash-micropython flash-led-controller
+flash-fresh-fuel-gauge:     flash-micropython
+	$(MPREMOTE) mip install ssd1306
+	$(MAKE) flash-fuel-gauge
 
 monitor-esp32:
 	$(MPREMOTE) repl

@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vtms-ingest
+  namespace: vtms
+  labels:
+    app.kubernetes.io/name: ingest
+    app.kubernetes.io/instance: vtms-ingest
+    app.kubernetes.io/part-of: vtms
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: vtms-ingest
+      app.kubernetes.io/name: ingest
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: vtms-ingest
+        app.kubernetes.io/name: ingest
+    spec:
+      containers:
+        - name: ingest
+          image: 192.168.50.46:5000/vtms-ingest:latest
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: vtms-ingest
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vtms-postgres
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi

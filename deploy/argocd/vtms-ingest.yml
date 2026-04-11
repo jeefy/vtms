@@ -1,0 +1,32 @@
+# ArgoCD Application for vtms-ingest.
+#
+# Apply once to bootstrap:
+#   kubectl apply -f deploy/argocd/vtms-ingest.yml
+#
+# ArgoCD then watches deploy/k8s/ in the vtms repo for manifest changes.
+# CI triggers `kubectl rollout restart` after pushing a new image —
+# selfHeal is disabled so ArgoCD won't revert the restart annotation.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vtms-ingest
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://gitea.grizzlygeek.net/jeefy/vtms.git
+    targetRevision: main
+    path: deploy/k8s
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vtms
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
+    syncOptions:
+      - ApplyOutOfSyncOnly=true

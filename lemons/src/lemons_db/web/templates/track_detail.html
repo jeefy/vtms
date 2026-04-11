@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ track["name"] if track else "Track" }} — Lemons DB{% endblock %}
+{% block content %}
+{% if track %}
+<h1>{{ track["name"] }}</h1>
+<p>
+  {% if track["city"] or track["state"] %}
+  {{ track["city"] or "" }}{% if track["city"] and track["state"] %}, {% endif %}{{ track["state"] or "" }}
+  {% endif %}
+</p>
+
+<h2>Events</h2>
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Event</th>
+        <th>Entries</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in events %}
+      <tr>
+        <td>{{ ev["date"] or "—" }}</td>
+        <td><a href="/events/{{ ev['id'] }}">{{ ev["name"] }}</a></td>
+        <td>{{ ev["entry_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No events found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% else %}
+<p>Track not found.</p>
+{% endif %}
+{% endblock %}

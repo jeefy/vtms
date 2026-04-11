@@ -4,26 +4,27 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
 from typing import Generator
 
 import numpy as np
 
+from .errors import SDRStreamError
 from .utils import format_frequency, validate_frequency
 
 logger = logging.getLogger(__name__)
 
 
 def _patch_librtlsdr_compat() -> None:
-    """Patch pyrtlsdr to work with upstream librtlsdr (missing blog-fork symbols).
+    """Patch pyrtlsdr to work with librtlsdr builds missing blog-fork symbols.
 
     The ``pyrtlsdr`` package eagerly binds ``rtlsdr_set_dithering`` (and several
-    GPIO helpers) at import time.  These symbols only exist in the *rtl-sdr-blog*
-    fork — they are absent from the upstream ``librtlsdr`` shipped by most distros
-    (including Fedora).
+    GPIO helpers) at import time via ``f = librtlsdr.<sym>`` at module scope in
+    ``rtlsdr/librtlsdr.py``.  These symbols may be absent even in rtl-sdr-blog
+    releases (e.g. v1.3.6 lacks them).
 
-    This function removes any partially-loaded ``rtlsdr`` sub-modules, monkey-
-    patches the ctypes library object so the missing symbol resolves to a no-op,
-    and allows a clean re-import.
+    We temporarily replace ``ctypes.CDLL`` with a subclass whose ``__getattr__``
+    returns a no-op stub for the missing symbols, then re-import ``rtlsdr``.
     """
     import ctypes
 
@@ -31,56 +32,60 @@ def _patch_librtlsdr_compat() -> None:
     for mod_name in [k for k in sys.modules if k.startswith("rtlsdr")]:
         del sys.modules[mod_name]
 
-    # Load the raw shared library ourselves so we can patch it.
-    from ctypes.util import find_library
+    # Symbols that pyrtlsdr expects but may be absent from the C library.
+    _optional_symbols = frozenset(
+        [
+            "rtlsdr_set_dithering",
+            "rtlsdr_set_gpio_output",
+            "rtlsdr_set_gpio_input",
+            "rtlsdr_set_gpio_bit",
+            "rtlsdr_get_gpio_bit",
+            "rtlsdr_set_gpio_byte",
+            "rtlsdr_get_gpio_byte",
+            "rtlsdr_set_gpio_status",
+        ]
+    )
 
-    lib_path = find_library("rtlsdr")
-    if lib_path is None:
-        # Let the subsequent import produce the normal "Error loading librtlsdr"
-        return
+    _OrigCDLL = ctypes.CDLL
 
-    lib = ctypes.CDLL(lib_path)
+    class _StubCDLL(_OrigCDLL):
+        """CDLL subclass that returns no-op stubs for missing optional symbols."""
 
-    # Symbols added by rtl-sdr-blog that upstream lacks.  pyrtlsdr binds them
-    # unconditionally at import time; stub out any that are missing.
-    _blog_only_symbols = [
-        "rtlsdr_set_dithering",
-        "rtlsdr_set_gpio_output",
-        "rtlsdr_set_gpio_input",
-        "rtlsdr_set_gpio_bit",
-        "rtlsdr_get_gpio_bit",
-        "rtlsdr_set_gpio_byte",
-        "rtlsdr_get_gpio_byte",
-        "rtlsdr_set_gpio_status",
-    ]
+        def __getattr__(self, name: str):
+            try:
+                return super().__getattr__(name)
+            except AttributeError:
+                if name in _optional_symbols:
+                    stub = ctypes.CFUNCTYPE(ctypes.c_int)(lambda *_a: 0)
+                    setattr(self, name, stub)
+                    return stub
+                raise
 
-    patched_any = False
-    for sym in _blog_only_symbols:
-        if not hasattr(lib, sym):
-            # ctypes resolves names via __getattr__ → dlsym.  Setting an
-            # attribute directly on the CDLL shadows __getattr__, so
-            # pyrtlsdr's `f = librtlsdr.<sym>` will find our stub instead
-            # of calling dlsym (which would fail).
-            stub = ctypes.CFUNCTYPE(ctypes.c_int)(lambda *a: 0)
-            setattr(lib, sym, stub)
-            patched_any = True
-
-    if patched_any:
-        logger.debug(
-            "Patched upstream librtlsdr for pyrtlsdr compatibility "
-            "(missing blog-fork symbols stubbed out)"
-        )
+    # Temporarily install the subclass so pyrtlsdr's re-import uses it.
+    ctypes.CDLL = _StubCDLL  # type: ignore[misc]
+    logger.debug(
+        "Installed CDLL shim for librtlsdr compatibility "
+        "(missing symbols will be stubbed)"
+    )
 
 
 __all__ = [
     "DEFAULT_BLOCK_SIZE",
     "DEFAULT_SAMPLE_RATE",
     "SDRDevice",
+    "SDRStreamError",
 ]
 
 # Default sample rate suitable for wideband FM and general use
 DEFAULT_SAMPLE_RATE = 2_400_000  # 2.4 Msps
-DEFAULT_BLOCK_SIZE = 262_144  # ~109ms of samples at 2.4 Msps
+# Block size aligned to one librtlsdr async USB buffer (262144 bytes =
+# 131072 complex samples).  The previous 262144-sample block spanned two
+# async buffers; the junction between them dropped IQ samples, producing
+# a phase spike that the FM discriminator converted into a periodic
+# audible "flap" at the block rate.  Halving the block keeps each read
+# within a single USB transfer, pushing any gap to the block boundary
+# where the existing glitch repair (demod stage 9) catches it.
+DEFAULT_BLOCK_SIZE = 131_072  # ~54.6ms of samples at 2.4 Msps
 
 
 class SDRDevice:
@@ -120,13 +125,18 @@ class SDRDevice:
         except AttributeError as exc:
             if "rtlsdr_set_dithering" not in str(exc):
                 raise
-            # Upstream librtlsdr lacks blog-fork symbols.  Patch and retry.
             logger.info(
-                "Upstream librtlsdr detected (missing dithering symbol). "
+                "librtlsdr missing optional symbols (dithering/GPIO). "
                 "Applying compatibility shim."
             )
+            import ctypes
+
+            _orig_cdll = ctypes.CDLL
             _patch_librtlsdr_compat()
-            from rtlsdr import RtlSdr
+            try:
+                from rtlsdr import RtlSdr
+            finally:
+                ctypes.CDLL = _orig_cdll
 
         try:
             self._sdr = RtlSdr(self._device_index)
@@ -176,16 +186,24 @@ class SDRDevice:
 
         validate_frequency(center_freq)
 
-        self._sdr.sample_rate = sample_rate
-        self._sdr.center_freq = center_freq
-
+        # Set frequency BEFORE sample rate to improve R820T PLL lock
+        # reliability.  The tuner PLL is sensitive to the order of
+        # configuration; setting sample_rate first can cause "PLL not
+        # locked" errors, especially at high sample rates (≥2.4 Msps).
         if ppm:
             self._sdr.freq_correction = int(ppm)
+
+        self._sdr.center_freq = center_freq
+        self._sdr.sample_rate = sample_rate
 
         if gain == "auto":
             self._sdr.gain = "auto"
         else:
             self._sdr.gain = float(gain)
+
+        # Allow PLL to settle — R820T needs time to lock onto the new
+        # frequency; without this the first reads contain stale IQ data.
+        time.sleep(0.05)
 
     def set_gain(self, gain: str | float) -> None:
         """Set the SDR gain at runtime.
@@ -218,6 +236,22 @@ class SDRDevice:
 
         self._sdr.freq_correction = int(ppm)
 
+    def set_center_freq(self, freq_hz: int) -> None:
+        """Set the center frequency at runtime.
+
+        Args:
+            freq_hz: Center frequency in Hz.
+
+        Raises:
+            RuntimeError: If device is not open.
+            ValueError: If frequency is out of range.
+        """
+        if self._sdr is None:
+            raise RuntimeError("SDR device is not open")
+
+        validate_frequency(freq_hz)
+        self._sdr.center_freq = freq_hz
+
     def stream(
         self,
         block_size: int = DEFAULT_BLOCK_SIZE,
@@ -235,10 +269,12 @@ class SDRDevice:
 
         Raises:
             RuntimeError: If device is not open.
+            SDRStreamError: If an unrecoverable USB read error occurs.
         """
         if self._sdr is None:
             raise RuntimeError("SDR device is not open")
 
+        max_retries = 3
         while True:
             try:
                 samples = self._sdr.read_samples(block_size)
@@ -247,13 +283,29 @@ class SDRDevice:
                 break
             except IOError as e:
                 logger.warning("USB read error: %s. Attempting recovery...", e)
-                try:
-                    # Try to recover by re-reading
-                    samples = self._sdr.read_samples(block_size)
-                    yield np.array(samples, dtype=np.complex64)
-                except Exception:
-                    logger.error("Recovery failed. Stopping.")
-                    break
+                recovered = False
+                for attempt in range(1, max_retries + 1):
+                    delay = 0.1 * (2 ** (attempt - 1))  # 0.1, 0.2, 0.4s
+                    logger.info(
+                        "Recovery attempt %d/%d after %.1fs delay",
+                        attempt,
+                        max_retries,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    try:
+                        samples = self._sdr.read_samples(block_size)
+                        yield np.array(samples, dtype=np.complex64)
+                        recovered = True
+                        break
+                    except IOError:
+                        continue
+                if not recovered:
+                    logger.error(
+                        "Recovery failed after %d attempts. Stopping.",
+                        max_retries,
+                    )
+                    raise SDRStreamError("Recovery failed after USB read error") from e
 
     def read_samples(self, num_samples: int = DEFAULT_BLOCK_SIZE) -> np.ndarray:
         """Read a single block of IQ samples (non-streaming).

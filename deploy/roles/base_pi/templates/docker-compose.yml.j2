@@ -6,11 +6,30 @@ services:
     network_mode: host
     volumes:
       - vtms-web-data:/app/server/data
+      - /home/car/sdr-recordings:/app/recordings
+      - /media:/media
+      - type: bind
+        source: /run/media
+        target: /run/media
+        bind:
+          propagation: rslave
+      - /mnt:/mnt
+      - {{ gopro_dump_dest | default('/mnt/footage') }}:{{ gopro_dump_dest | default('/mnt/footage') }}
     environment:
       - PORT=3001
       - HOST=0.0.0.0
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
+      - VITE_MQTT_URL=ws://{{ mqtt_server }}:{{ mqtt_ws_port | default('9090') }}
+      - MQTT_BROKER_URL=mqtt://{{ mqtt_server }}:{{ mqtt_port | default('1883') }}
+      - CAMERA_WHEP_URL=http://{{ car_pi_tailscale_ip }}:1984/api/webrtc?src=cam
+      - CAMERA_MJPEG_URL=http://{{ car_pi_tailscale_ip }}:1984/api/stream.mjpeg?src=cam
+      - POSTGRES_HOST={{ postgres_host }}
+      - POSTGRES_PORT={{ postgres_port }}
+      - POSTGRES_USER={{ postgres_user }}
+      - POSTGRES_PASSWORD={{ postgres_password }}
+      - POSTGRES_DATABASE={{ postgres_database }}
+      - GOPRO_DUMP_ENABLED={{ gopro_dump_enabled | default('true') }}
+      - GOPRO_DUMP_DEST={{ gopro_dump_dest | default('/mnt/footage') }}
+      - GOPRO_DUMP_POLL_S={{ gopro_dump_poll_s | default('5') }}
 
   vtms-sdr:
     image: {{ registry }}/vtms-sdr:latest
@@ -20,32 +39,18 @@ services:
     network_mode: host
     volumes:
       - /dev/bus/usb:/dev/bus/usb
-      - vtms-sdr-data:/app/data
-    environment:
-      - MQTT_BROKER={{ mqtt_broker | default('127.0.0.1') }}
-      - MQTT_PREFIX={{ mqtt_prefix | default('lemons/') }}
-      - AUDIO_WS_PORT={{ sdr_audio_ws_port | default('9003') }}
+      - /dev/snd:/dev/snd
+      - /home/car/sdr-recordings:/app/recordings
     command: >-
       record
-      --freq 462.5625M
-      --mqtt-broker ${MQTT_BROKER}
-      --mqtt-prefix ${MQTT_PREFIX}
-      --audio-ws-port ${AUDIO_WS_PORT}
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
-
-  watchtower:
-    image: containrrr/watchtower:latest
-    container_name: watchtower
-    restart: always
-    environment:
-      - DOCKER_API_VERSION=1.45
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    command: --interval 120 --cleanup
-    labels:
-      - "com.centurylinklabs.watchtower.enable=false"
+      --freq {{ sdr_freq | default('462.5625M') }}
+      --audio-source k1pro
+      --mqtt-broker {{ mqtt_server }}
+      --mqtt-prefix {{ mqtt_prefix | default('lemons/') }}
+      --audio-ws-port {{ sdr_audio_ws_port | default('9003') }}
+      --transcribe
+      --tx-enabled
+      --tx-cooldown {{ sdr_tx_cooldown | default('60') }}
 
 volumes:
   vtms-web-data:
-  vtms-sdr-data:

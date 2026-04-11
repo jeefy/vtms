@@ -1,7 +1,5 @@
 """Shared test fixtures and safety nets for vtms-sdr tests."""
 
-import os
-from pathlib import Path
 
 import pytest
 

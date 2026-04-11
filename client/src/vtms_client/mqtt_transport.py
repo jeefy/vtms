@@ -200,7 +200,9 @@ class MQTTTransport:
         except Exception as e:
             logger.error(f"Error in MQTT on_connect callback: {e}")
 
-    def _on_disconnect(self, client, userdata, reason_code, properties):
+    def _on_disconnect(
+        self, client, userdata, disconnect_flags, reason_code, properties
+    ):
         self.connected = False
         if reason_code != 0:
             logger.warning(f"MQTT disconnected unexpectedly (rc={reason_code})")

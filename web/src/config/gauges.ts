@@ -1,4 +1,4 @@
-import type { AppConfig, GaugeConfigEntry, MqttConfig, GoProConfig, SDRConfig } from "../types/config";
+import type { AppConfig, GaugeConfigEntry, MqttConfig, CameraConfig, SDRConfig, ServerConfig } from "../types/config";
 
 export const defaultGaugeConfig: GaugeConfigEntry[] = [
   {
@@ -80,18 +80,25 @@ export const defaultMqttConfig: MqttConfig = {
   topicPrefix: "lemons/",
 };
 
-export const defaultGoProConfig: GoProConfig = {
-  apiUrl: import.meta.env.VITE_GOPRO_API_URL ?? "http://localhost:3001",
-  streamWsUrl: import.meta.env.VITE_GOPRO_STREAM_URL ?? "ws://localhost:9002",
+export const defaultCameraConfig: CameraConfig = {
+  whepUrl: import.meta.env.VITE_CAMERA_WHEP_URL ?? "http://localhost:1984/api/webrtc?src=cam",
+  mjpegUrl: import.meta.env.VITE_CAMERA_MJPEG_URL ?? "http://localhost:1984/api/stream.mjpeg?src=cam",
+  mode: (import.meta.env.VITE_CAMERA_MODE as "webrtc" | "mjpeg") ?? "webrtc",
 };
 
 export const defaultSDRConfig: SDRConfig = {
   audioWsUrl: import.meta.env.VITE_SDR_AUDIO_WS_URL ?? "ws://localhost:9003",
 };
 
+export const defaultServerConfig: ServerConfig = {
+  url: import.meta.env.VITE_SERVER_URL ?? "http://localhost:3001",
+};
+
 export const defaultAppConfig: AppConfig = {
   mqtt: defaultMqttConfig,
-  gopro: defaultGoProConfig,
+  camera: defaultCameraConfig,
   sdr: defaultSDRConfig,
+  server: defaultServerConfig,
   gauges: defaultGaugeConfig,
+  finishLine: null,
 };

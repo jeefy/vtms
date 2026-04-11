@@ -12,10 +12,10 @@ def parse_led_value(msg):
     Accepts: true/false, 1/0, on/off (case-insensitive).
     Returns 1, 0, or None for unrecognized values.
     """
-    lower = msg.lower().strip()
-    if lower in (b"true", b"1", b"on"):
+    lower = msg.decode("utf-8", "ignore").lower().strip()
+    if lower in ("true", "1", "on"):
         return 1
-    elif lower in (b"false", b"0", b"off"):
+    elif lower in ("false", "0", "off"):
         return 0
     return None
 

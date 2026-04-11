@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Events — Lemons DB{% endblock %}
+{% block content %}
+<h1>Events</h1>
+
+<form method="get" action="/events">
+  <div class="grid">
+    <label>
+      Year
+      <input type="number" name="year" value="{{ year or '' }}" placeholder="2024" min="2006" max="2030">
+    </label>
+    <label>
+      Track
+      <input type="text" name="track" value="{{ track or '' }}" placeholder="Thunderhill">
+    </label>
+    <div style="display:flex;align-items:flex-end;gap:0.5rem;">
+      <button type="submit">Filter</button>
+      <a href="/events" role="button" class="secondary">Clear</a>
+    </div>
+  </div>
+</form>
+
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Event</th>
+        <th>Track</th>
+        <th>Location</th>
+        <th>Entries</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in events %}
+      <tr>
+        <td>{{ ev["date"] or "—" }}</td>
+        <td><a href="/events/{{ ev['id'] }}">{{ ev["name"] }}</a></td>
+        <td>{{ ev["track_name"] or "—" }}</td>
+        <td>{{ ev["city"] or "" }}{% if ev["city"] and ev["state"] %}, {% endif %}{{ ev["state"] or "" }}</td>
+        <td>{{ ev["entry_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No events found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% endblock %}

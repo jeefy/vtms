@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Tracks — Lemons DB{% endblock %}
+{% block content %}
+<h1>Tracks</h1>
+
+<figure>
+  <table>
+    <thead>
+      <tr>
+        <th>Track</th>
+        <th>City</th>
+        <th>State</th>
+        <th>Events</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for track in tracks %}
+      <tr>
+        <td><a href="/tracks/{{ track['id'] }}">{{ track["name"] }}</a></td>
+        <td>{{ track["city"] or "—" }}</td>
+        <td>{{ track["state"] or "—" }}</td>
+        <td>{{ track["event_count"] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">No tracks found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+{% endblock %}

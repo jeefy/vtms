@@ -2,14 +2,18 @@
 
 Runs an asyncio event loop in a background thread. Broadcasts binary
 audio frames (float32 PCM) to all connected WebSocket clients.
+
+Frame format: 4-byte uint32 sequence number (little-endian) followed
+by float32 PCM samples. The sequence number lets the browser detect
+dropped frames and insert silence to maintain timeline continuity.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import struct
 import threading
-from typing import Any
 
 from websockets.asyncio.server import broadcast, serve, Server
 
@@ -40,6 +44,7 @@ class AudioWSServer:
         self._connections: set = set()
         self._started = False
         self._ready = threading.Event()
+        self._seq: int = 0
 
     @property
     def port(self) -> int | None:
@@ -85,16 +90,24 @@ class AudioWSServer:
     def broadcast(self, data: bytes) -> None:
         """Broadcast binary audio data to all connected clients.
 
+        Prepends a 4-byte little-endian uint32 sequence number so the
+        browser can detect dropped frames and fill with silence.
+
         Safe to call from any thread. No-op if server is not started
         or no clients are connected.
         """
         if not self._started or not self._connections:
+            self._seq += 1
             return
+
+        # Prepend sequence number
+        frame = struct.pack("<I", self._seq & 0xFFFFFFFF) + data
+        self._seq += 1
 
         # broadcast() from websockets is synchronous and thread-safe
         # when called with the connections set
         try:
-            broadcast(self._connections, data)
+            broadcast(self._connections, frame)
         except Exception:
             logger.debug("Broadcast error (client likely disconnected)", exc_info=True)
 

@@ -23,7 +23,7 @@ __all__ = [
 RTL_SDR_MIN_FREQ = 24_000_000  # 24 MHz
 RTL_SDR_MAX_FREQ = 1_766_000_000  # 1.766 GHz
 
-VALID_MODULATIONS = ("fm", "am", "ssb")
+VALID_MODULATIONS = ("fm", "wbfm", "am", "ssb")
 
 
 def parse_frequency(freq_str: str) -> int:

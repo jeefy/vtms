@@ -1,10 +1,8 @@
 """Tests for the MonitorUI curses-based display."""
 
 import threading
-import time
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
 
 

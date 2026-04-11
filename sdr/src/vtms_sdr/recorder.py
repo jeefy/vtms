@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import signal
 import sys
 import threading
@@ -17,6 +18,8 @@ import soundfile as sf
 from .demod import AUDIO_SAMPLE_RATE
 
 logger = logging.getLogger(__name__)
+
+_WRITE_QUEUE_SIZE = 200
 
 __all__ = [
     "AUDIO_SAMPLE_RATE",
@@ -42,6 +45,7 @@ class AudioRecorder:
         audio_format: str = "wav",
         sample_rate: int = AUDIO_SAMPLE_RATE,
         squelch_db: float = -30.0,
+        squelch_hold_s: float = 0.3,
         transcriber: Transcriber | None = None,
         audio_monitor: AudioMonitor | None = None,
         dcs_decoder=None,
@@ -55,6 +59,9 @@ class AudioRecorder:
             sample_rate: Audio sample rate (default: 48000).
             squelch_db: Squelch threshold in dB. Audio below this
                         level is not recorded. Use -100 to disable.
+            squelch_hold_s: Time in seconds to keep squelch open after
+                signal drops below threshold. Prevents clipping word
+                tails on fading signals.
             transcriber: Optional Transcriber for live speech-to-text.
             audio_monitor: Optional AudioMonitor for live audio playback.
             dcs_decoder: Optional DCS decoder. When set, squelch requires
@@ -66,20 +73,48 @@ class AudioRecorder:
         self.audio_format = audio_format.lower()
         self.sample_rate = sample_rate
         self.squelch_db = squelch_db
+        self.squelch_hold_s = squelch_hold_s
         self._transcriber = transcriber
         self._audio_monitor = audio_monitor
         self._dcs_decoder = dcs_decoder
         self._squelch_callback = squelch_callback
 
         self._stopped = threading.Event()
+        self._paused = threading.Event()
         self._samples_written = 0
         self._start_time: float = 0.0
         self._original_sigint = None
         self._squelch_was_open = False
+        self._last_above_time: float = 0.0
         self._progress_callback: Callable[[float, int, int], None] | None = None
+        self._rotate_path: Path | None = None
 
         if self.audio_format not in ("wav",):
             raise ValueError(f"Unsupported format '{self.audio_format}'. Use 'wav'.")
+
+    def pause(self) -> None:
+        """Pause recording. Audio blocks are skipped but the loop continues."""
+        self._paused.set()
+
+    def unpause(self) -> None:
+        """Resume recording after a pause."""
+        self._paused.clear()
+
+    def rotate_file(self, new_path: str | Path) -> None:
+        """Request the writer to close the current file and open a new one.
+
+        Takes effect on the next audio block. Safe to call from any thread.
+        """
+        self._rotate_path = Path(new_path)
+
+    def stop(self) -> None:
+        """Signal the recorder to stop after the current block."""
+        self._stopped.set()
+
+    @property
+    def is_paused(self) -> bool:
+        """Whether recording is currently paused."""
+        return self._paused.is_set()
 
     def _install_signal_handler(self) -> None:
         """Install SIGINT handler for graceful shutdown.
@@ -110,6 +145,11 @@ class AudioRecorder:
     def _is_above_squelch(self, iq_power: float) -> bool:
         """Check if IQ signal power is above squelch threshold.
 
+        Includes hold-time logic: once the signal rises above the
+        threshold, squelch stays open for ``squelch_hold_s`` seconds
+        after the signal drops below. This prevents clipping word
+        endings on fading transmissions.
+
         Args:
             iq_power: Signal power in dB measured from raw IQ samples
                       (before demodulation).
@@ -117,7 +157,13 @@ class AudioRecorder:
         if self.squelch_db <= -100:
             return True  # Squelch disabled
 
-        return iq_power > self.squelch_db
+        now = time.monotonic()
+        if iq_power > self.squelch_db:
+            self._last_above_time = now
+            return True
+
+        # Hold window: stay open briefly after signal drops
+        return (now - self._last_above_time) < self.squelch_hold_s
 
     def _process_squelch_and_transcribe(
         self, audio_block: np.ndarray, is_above: bool
@@ -184,14 +230,42 @@ class AudioRecorder:
         if not wav_path.suffix:
             wav_path = wav_path.with_suffix(".wav")
 
-        with sf.SoundFile(
-            str(wav_path),
-            mode="w",
-            samplerate=self.sample_rate,
-            channels=1,
-            format="WAV",
-            subtype="FLOAT",
-        ) as wav_file:
+        def _open_wav(path: Path) -> sf.SoundFile:
+            return sf.SoundFile(
+                str(path),
+                mode="w",
+                samplerate=self.sample_rate,
+                channels=1,
+                format="WAV",
+                subtype="FLOAT",
+            )
+
+        wav_file = _open_wav(wav_path)
+        write_queue: queue.Queue = queue.Queue(maxsize=_WRITE_QUEUE_SIZE)
+        _ROTATE = object()  # sentinel
+
+        def _writer_thread() -> None:
+            nonlocal wav_file, wav_path
+            while True:
+                block = write_queue.get()
+                if block is None:
+                    break
+                if block is _ROTATE:
+                    # Close current file, open new one
+                    wav_file.close()
+                    new_path = self._rotate_path
+                    if new_path is not None:
+                        wav_path = new_path
+                        self._rotate_path = None
+                    wav_file = _open_wav(wav_path)
+                    self._samples_written = 0
+                    continue
+                wav_file.write(block)
+
+        writer = threading.Thread(target=_writer_thread, daemon=True)
+        writer.start()
+
+        try:
             for item in audio_generator:
                 if self._stopped.is_set():
                     break
@@ -208,6 +282,13 @@ class AudioRecorder:
                     if elapsed >= duration:
                         break
 
+                # Check for file rotation request
+                if self._rotate_path is not None:
+                    try:
+                        write_queue.put_nowait(_ROTATE)
+                    except queue.Full:
+                        pass
+
                 is_above = self._is_above_squelch(iq_power)
 
                 # If DCS decoder is active, require DCS match too
@@ -221,14 +302,24 @@ class AudioRecorder:
                 if self._squelch_callback is not None:
                     self._squelch_callback(is_above, float(iq_power))
 
-                if is_above:
-                    wav_file.write(audio_block)
+                if not self._paused.is_set():
+                    # audio_block arrives pre-gated from audio_stream()
+                    # (crossfaded silence when squelch is closed).
+                    try:
+                        write_queue.put_nowait(audio_block.copy())
+                    except queue.Full:
+                        logger.warning("WAV write queue full; dropping audio block")
                     self._samples_written += len(audio_block)
-                    if self._audio_monitor is not None:
+                    if is_above and self._audio_monitor is not None:
                         self._audio_monitor.feed(audio_block)
 
                 # Print progress
                 self._print_progress()
+
+        finally:
+            write_queue.put(None)
+            writer.join()
+            wav_file.close()
 
         # Flush any remaining transcription buffer on stop
         if self._transcriber and self._squelch_was_open:

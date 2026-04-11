@@ -38,7 +38,7 @@ except ImportError as _nr_err:
     )
     del _nr_err
 
-from .demod import AUDIO_SAMPLE_RATE
+from .demod import AUDIO_SAMPLE_RATE  # noqa: E402
 
 __all__ = [
     "MAX_BUFFER_DURATION",
@@ -233,7 +233,7 @@ def detect_model_size() -> str:
 
         if "cuda" in ctranslate2.get_supported_compute_types("cuda"):
             return "medium"
-    except (ImportError, RuntimeError):
+    except (ImportError, RuntimeError, ValueError):
         pass
 
     return "base"
@@ -264,7 +264,7 @@ def _detect_device() -> str:
         supported = ctranslate2.get_supported_compute_types("cuda")
         if "float16" in supported or "int8" in supported:
             return "cuda"
-    except (ImportError, RuntimeError):
+    except (ImportError, RuntimeError, ValueError):
         pass
 
     return "cpu"
@@ -505,7 +505,7 @@ class Transcriber:
                 self._model, audio, self.language, initial_prompt=initial_prompt
             )
             return " ".join(texts)
-        except Exception as e:
+        except (RuntimeError, ValueError, OSError) as e:
             logger.error("Transcription error: %s: %s", type(e).__name__, e)
             return None
 

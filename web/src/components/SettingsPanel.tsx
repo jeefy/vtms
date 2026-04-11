@@ -1,5 +1,9 @@
 import { useState, useRef, useCallback } from "react";
-import type { AppConfig, GaugeConfigEntry, GoProConfig, MqttConfig, SDRConfig } from "../types/config";
+import type { AppConfig, CalibrationEntry, CameraConfig, GaugeConfigEntry, MqttConfig, SDRConfig } from "../types/config";
+import type { Driver } from "../types/session";
+import type { Event } from "../types/event";
+import { DriverManager } from "./DriverManager";
+import { AlertRuleEditor } from "./AlertRuleEditor";
 
 /**
  * Validate that a parsed JSON value has the shape of an AppConfig.
@@ -15,11 +19,13 @@ function validateImportedConfig(value: unknown): string | null {
   if (typeof mqtt.url !== "string") return "mqtt.url must be a string";
   if (typeof mqtt.topicPrefix !== "string") return "mqtt.topicPrefix must be a string";
 
-  // gopro
-  if (!c.gopro || typeof c.gopro !== "object") return "Missing 'gopro' section";
-  const gopro = c.gopro as Record<string, unknown>;
-  if (typeof gopro.apiUrl !== "string") return "gopro.apiUrl must be a string";
-  if (typeof gopro.streamWsUrl !== "string") return "gopro.streamWsUrl must be a string";
+  // camera
+  if (c.camera) {
+    const cam = c.camera as Record<string, unknown>;
+    if (typeof cam.whepUrl !== "string") return "camera.whepUrl must be a string";
+    if (cam.mjpegUrl !== undefined && typeof cam.mjpegUrl !== "string") return "camera.mjpegUrl must be a string";
+    if (cam.mode !== undefined && cam.mode !== "webrtc" && cam.mode !== "mjpeg") return "camera.mode must be 'webrtc' or 'mjpeg'";
+  }
 
   // sdr (optional for backward compat)
   if (c.sdr !== undefined) {
@@ -64,14 +70,29 @@ interface SettingsPanelProps {
   onSave: (config: AppConfig) => Promise<{ ok: boolean; error?: string }>;
   onReset: () => Promise<{ ok: boolean; error?: string; config?: AppConfig }>;
   onClose: () => void;
+  drivers: Driver[];
+  onCreateDriver: (name: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteDriver: (id: number) => Promise<{ ok: boolean; error?: string }>;
+  events: Event[];
+  onCreateEvent: (data: {
+    name: string;
+    track?: string;
+    startDate: string;
+    endDate: string;
+    notes?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteEvent: (id: number) => Promise<{ ok: boolean; error?: string }>;
+  onViewEvent: (id: number) => void;
 }
 
-export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPanelProps) {
+export function SettingsPanel({ config, onSave, onReset, onClose, drivers, onCreateDriver, onDeleteDriver, events, onCreateEvent, onDeleteEvent, onViewEvent }: SettingsPanelProps) {
   const [draft, setDraft] = useState<AppConfig>(structuredClone(config));
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"connection" | "gauges">("connection");
+  const [activeTab, setActiveTab] = useState<
+    "connection" | "gauges" | "calibration" | "finishLine" | "drivers" | "alerts" | "events"
+  >("connection");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = useCallback(() => {
@@ -104,7 +125,7 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
         const imported = parsed as AppConfig;
         const summary = [
           `MQTT: ${imported.mqtt.url}`,
-          `GoPro API: ${imported.gopro.apiUrl}`,
+          `Camera: ${imported.camera?.whepUrl ?? "not set"}`,
           `Gauges: ${imported.gauges.length} (${imported.gauges.map((g) => g.label).join(", ")})`,
         ].join("\n");
 
@@ -160,12 +181,33 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
     setDraft((d) => ({ ...d, mqtt: { ...d.mqtt, [field]: value } }));
   };
 
-  const updateGoPro = (field: keyof GoProConfig, value: string) => {
-    setDraft((d) => ({ ...d, gopro: { ...d.gopro, [field]: value } }));
+  const updateCamera = (field: keyof CameraConfig, value: string) => {
+    setDraft((d) => ({ ...d, camera: { ...d.camera, [field]: value } }));
   };
 
   const updateSDR = (field: keyof SDRConfig, value: string) => {
     setDraft((d) => ({ ...d, sdr: { ...d.sdr, [field]: value } }));
+  };
+
+  const updateFinishLine = (
+    point: "p1" | "p2",
+    coord: "lat" | "lng",
+    value: number,
+  ) => {
+    setDraft((d) => {
+      const fl = d.finishLine ?? { p1: { lat: 0, lng: 0 }, p2: { lat: 0, lng: 0 } };
+      return {
+        ...d,
+        finishLine: {
+          ...fl,
+          [point]: { ...fl[point], [coord]: value },
+        },
+      };
+    });
+  };
+
+  const clearFinishLine = () => {
+    setDraft((d) => ({ ...d, finishLine: null }));
   };
 
   const updateGauge = (index: number, field: string, value: string | number) => {
@@ -247,6 +289,35 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
     });
   };
 
+  // ── Calibration helpers ──────────────────────────────────────────
+
+  const addCalibration = () => {
+    const entry: CalibrationEntry = { topic: "", scale: 1, offset: 0 };
+    setDraft((d) => ({
+      ...d,
+      calibration: [...(d.calibration ?? []), entry],
+    }));
+  };
+
+  const removeCalibration = (index: number) => {
+    setDraft((d) => ({
+      ...d,
+      calibration: (d.calibration ?? []).filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateCalibration = (
+    index: number,
+    field: keyof CalibrationEntry,
+    value: string | number | undefined,
+  ) => {
+    setDraft((d) => {
+      const cal = [...(d.calibration ?? [])];
+      cal[index] = { ...cal[index], [field]: value };
+      return { ...d, calibration: cal };
+    });
+  };
+
   return (
     <div className="settings-backdrop" onClick={onClose}>
       <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
@@ -269,6 +340,36 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
             onClick={() => setActiveTab("gauges")}
           >
             Gauges
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "calibration" ? "active" : ""}`}
+            onClick={() => setActiveTab("calibration")}
+          >
+            Calibration
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "finishLine" ? "active" : ""}`}
+            onClick={() => setActiveTab("finishLine")}
+          >
+            Finish Line
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "drivers" ? "active" : ""}`}
+            onClick={() => setActiveTab("drivers")}
+          >
+            Drivers
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "alerts" ? "active" : ""}`}
+            onClick={() => setActiveTab("alerts")}
+          >
+            Alerts
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "events" ? "active" : ""}`}
+            onClick={() => setActiveTab("events")}
+          >
+            Events
           </button>
         </div>
 
@@ -295,23 +396,33 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
                 />
               </label>
 
-              <h3>GoPro</h3>
+              <h3>Camera</h3>
               <label className="settings-field">
-                <span>API URL</span>
+                <span>Mode</span>
+                <select
+                  value={draft.camera.mode}
+                  onChange={(e) => updateCamera("mode", e.target.value)}
+                >
+                  <option value="webrtc">WebRTC (WHEP)</option>
+                  <option value="mjpeg">MJPEG Stream</option>
+                </select>
+              </label>
+              <label className="settings-field">
+                <span>WHEP URL</span>
                 <input
                   type="text"
-                  value={draft.gopro.apiUrl}
-                  onChange={(e) => updateGoPro("apiUrl", e.target.value)}
-                  placeholder="http://host:port"
+                  value={draft.camera.whepUrl}
+                  onChange={(e) => updateCamera("whepUrl", e.target.value)}
+                  placeholder="http://host:1984/api/webrtc?src=cam"
                 />
               </label>
               <label className="settings-field">
-                <span>Stream WS URL</span>
+                <span>MJPEG URL</span>
                 <input
                   type="text"
-                  value={draft.gopro.streamWsUrl}
-                  onChange={(e) => updateGoPro("streamWsUrl", e.target.value)}
-                  placeholder="ws://host:port"
+                  value={draft.camera.mjpegUrl}
+                  onChange={(e) => updateCamera("mjpegUrl", e.target.value)}
+                  placeholder="http://host:1984/api/stream.mjpeg?src=cam"
                 />
               </label>
 
@@ -482,6 +593,200 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
               </button>
             </div>
           )}
+
+          {activeTab === "calibration" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Calibration transforms raw sensor values: <code>calibrated = (raw &times; scale) + offset</code>.
+                Optional clamp bounds restrict the output range.
+              </p>
+              {(draft.calibration ?? []).map((entry, i) => (
+                <div key={i} className="settings-gauge-card">
+                  <div className="settings-gauge-header">
+                    <strong>{entry.topic || "New Entry"}</strong>
+                    <div className="settings-gauge-actions">
+                      <button
+                        onClick={() => removeCalibration(i)}
+                        className="settings-remove-btn"
+                        aria-label="Remove calibration entry"
+                        title="Remove"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+                  <div className="settings-gauge-fields">
+                    <label className="settings-field">
+                      <span>MQTT Topic</span>
+                      <input
+                        type="text"
+                        value={entry.topic}
+                        onChange={(e) => updateCalibration(i, "topic", e.target.value)}
+                        placeholder="lemons/analog/fuel_level"
+                      />
+                    </label>
+                    <div className="settings-field-row">
+                      <label className="settings-field">
+                        <span>Scale</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.scale}
+                          onChange={(e) => updateCalibration(i, "scale", Number(e.target.value))}
+                        />
+                      </label>
+                      <label className="settings-field">
+                        <span>Offset</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.offset}
+                          onChange={(e) => updateCalibration(i, "offset", Number(e.target.value))}
+                        />
+                      </label>
+                    </div>
+                    <div className="settings-field-row">
+                      <label className="settings-field">
+                        <span>Clamp Min</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.clampMin ?? ""}
+                          onChange={(e) =>
+                            updateCalibration(
+                              i,
+                              "clampMin",
+                              e.target.value === "" ? undefined : Number(e.target.value),
+                            )
+                          }
+                          placeholder="none"
+                        />
+                      </label>
+                      <label className="settings-field">
+                        <span>Clamp Max</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entry.clampMax ?? ""}
+                          onChange={(e) =>
+                            updateCalibration(
+                              i,
+                              "clampMax",
+                              e.target.value === "" ? undefined : Number(e.target.value),
+                            )
+                          }
+                          placeholder="none"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <button className="settings-add-btn" onClick={addCalibration}>
+                + Add Calibration Entry
+              </button>
+            </div>
+          )}
+
+          {activeTab === "finishLine" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Define a start/finish line using two GPS points. The lap timer will
+                detect crossings between these points.
+              </p>
+              {draft.finishLine ? (
+                <>
+                  <h3>Point 1</h3>
+                  <div className="settings-field-row">
+                    <label className="settings-field">
+                      <span>Latitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p1.lat}
+                        onChange={(e) => updateFinishLine("p1", "lat", Number(e.target.value))}
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Longitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p1.lng}
+                        onChange={(e) => updateFinishLine("p1", "lng", Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                  <h3>Point 2</h3>
+                  <div className="settings-field-row">
+                    <label className="settings-field">
+                      <span>Latitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p2.lat}
+                        onChange={(e) => updateFinishLine("p2", "lat", Number(e.target.value))}
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Longitude</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.finishLine.p2.lng}
+                        onChange={(e) => updateFinishLine("p2", "lng", Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                  <button className="settings-remove-btn" onClick={clearFinishLine}>
+                    Clear Finish Line
+                  </button>
+                </>
+              ) : (
+                <button className="settings-add-btn" onClick={() => updateFinishLine("p1", "lat", 0)}>
+                  + Set Finish Line
+                </button>
+              )}
+            </div>
+          )}
+
+          {activeTab === "drivers" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Manage the drivers for your team. Drivers are used for session
+                tracking and event weekend planning.
+              </p>
+              <DriverManager
+                drivers={drivers}
+                onCreateDriver={onCreateDriver}
+                onDeleteDriver={onDeleteDriver}
+              />
+            </div>
+          )}
+
+          {activeTab === "alerts" && (
+            <div className="settings-section">
+              <AlertRuleEditor
+                rules={draft.alerts ?? []}
+                onChange={(alerts) => setDraft((d) => ({ ...d, alerts }))}
+              />
+            </div>
+          )}
+
+          {activeTab === "events" && (
+            <div className="settings-section">
+              <p className="settings-calibration-hint">
+                Manage race weekend events. Click an event to view its full
+                detail including schedule, sessions, and checklists.
+              </p>
+              <EventManager
+                events={events}
+                onCreateEvent={onCreateEvent}
+                onDeleteEvent={onDeleteEvent}
+                onViewEvent={onViewEvent}
+              />
+            </div>
+          )}
         </div>
 
         {error && <div className="settings-error">{error}</div>}
@@ -516,6 +821,177 @@ export function SettingsPanel({ config, onSave, onReset, onClose }: SettingsPane
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── Event Manager (inline, reuses settings card styling) ──────────
+
+function EventManager({
+  events,
+  onCreateEvent,
+  onDeleteEvent,
+  onViewEvent,
+}: {
+  events: Event[];
+  onCreateEvent: (data: {
+    name: string;
+    track?: string;
+    startDate: string;
+    endDate: string;
+    notes?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteEvent: (id: number) => Promise<{ ok: boolean; error?: string }>;
+  onViewEvent: (id: number) => void;
+}) {
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newTrack, setNewTrack] = useState("");
+  const [newStart, setNewStart] = useState("");
+  const [newEnd, setNewEnd] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCreate = async () => {
+    if (!newName.trim() || !newStart || !newEnd) return;
+    setBusy(true);
+    setError(null);
+    const result = await onCreateEvent({
+      name: newName.trim(),
+      track: newTrack.trim() || undefined,
+      startDate: newStart,
+      endDate: newEnd,
+    });
+    if (!result.ok) {
+      setError(result.error ?? "Failed to create event");
+    } else {
+      setNewName("");
+      setNewTrack("");
+      setNewStart("");
+      setNewEnd("");
+      setCreating(false);
+    }
+    setBusy(false);
+  };
+
+  const handleDelete = async (id: number, name: string) => {
+    if (!window.confirm(`Delete event "${name}"? This cannot be undone.`)) return;
+    setBusy(true);
+    setError(null);
+    const result = await onDeleteEvent(id);
+    if (!result.ok) {
+      setError(result.error ?? "Failed to delete event");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="event-manager">
+      {events.length === 0 && !creating && (
+        <div className="checklists-no-templates">
+          No events yet. Create one to get started.
+        </div>
+      )}
+
+      {events.map((ev) => (
+        <div key={ev.id} className="settings-gauge-card">
+          <div className="settings-gauge-header">
+            <strong>{ev.name}</strong>
+            <div className="settings-gauge-actions">
+              <button
+                onClick={() => onViewEvent(ev.id)}
+                title="View event detail"
+              >
+                Open
+              </button>
+              <button
+                onClick={() => handleDelete(ev.id, ev.name)}
+                className="settings-remove-btn"
+                disabled={busy}
+                title="Delete event"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+          <div className="settings-gauge-fields">
+            {ev.track && (
+              <span className="event-manager-meta">Track: {ev.track}</span>
+            )}
+            <span className="event-manager-meta">
+              {new Date(ev.start_date).toLocaleDateString()} &ndash;{" "}
+              {new Date(ev.end_date).toLocaleDateString()}
+            </span>
+          </div>
+        </div>
+      ))}
+
+      {creating ? (
+        <div className="settings-gauge-card">
+          <div className="settings-gauge-fields">
+            <label className="settings-field">
+              <span>Event Name</span>
+              <input
+                type="text"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Weekend at Thunderhill"
+              />
+            </label>
+            <label className="settings-field">
+              <span>Track (optional)</span>
+              <input
+                type="text"
+                value={newTrack}
+                onChange={(e) => setNewTrack(e.target.value)}
+                placeholder="Thunderhill Raceway"
+              />
+            </label>
+            <div className="settings-field-row">
+              <label className="settings-field">
+                <span>Start Date</span>
+                <input
+                  type="date"
+                  value={newStart}
+                  onChange={(e) => setNewStart(e.target.value)}
+                />
+              </label>
+              <label className="settings-field">
+                <span>End Date</span>
+                <input
+                  type="date"
+                  value={newEnd}
+                  onChange={(e) => setNewEnd(e.target.value)}
+                />
+              </label>
+            </div>
+            {error && <div className="settings-error">{error}</div>}
+            <div className="settings-field-row">
+              <button
+                className="settings-btn settings-btn-primary"
+                onClick={handleCreate}
+                disabled={busy || !newName.trim() || !newStart || !newEnd}
+              >
+                {busy ? "Creating..." : "Create"}
+              </button>
+              <button
+                className="settings-btn settings-btn-secondary"
+                onClick={() => {
+                  setCreating(false);
+                  setError(null);
+                }}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button className="settings-add-btn" onClick={() => setCreating(true)}>
+          + Add Event
+        </button>
+      )}
     </div>
   );
 }

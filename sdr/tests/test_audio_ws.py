@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
-import struct
 import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
 
 
 class TestAudioWSServerLifecycle:
@@ -63,7 +60,9 @@ class TestAudioWSServerBroadcast:
     """Test broadcasting audio data to connected clients."""
 
     def test_client_receives_broadcast(self):
-        """A connected client should receive broadcast data."""
+        """A connected client should receive sequenced broadcast data."""
+        import struct
+
         from websockets.sync.client import connect
 
         from vtms_sdr.audio_ws import AudioWSServer
@@ -72,14 +71,15 @@ class TestAudioWSServerBroadcast:
         server.start()
         try:
             with connect(f"ws://127.0.0.1:{server.port}") as ws:
-                # Send some audio data
                 audio = np.ones(128, dtype=np.float32)
                 server.broadcast(audio.tobytes())
 
-                # Client should receive it
                 data = ws.recv(timeout=2)
                 assert isinstance(data, bytes)
-                received = np.frombuffer(data, dtype=np.float32)
+                # First 4 bytes are uint32 LE sequence number
+                seq = struct.unpack("<I", data[:4])[0]
+                assert isinstance(seq, int)
+                received = np.frombuffer(data[4:], dtype=np.float32)
                 np.testing.assert_array_equal(received, audio)
         finally:
             server.stop()
@@ -103,7 +103,8 @@ class TestAudioWSServerBroadcast:
                 data1 = ws1.recv(timeout=2)
                 data2 = ws2.recv(timeout=2)
                 assert data1 == data2
-                assert data1 == audio.tobytes()
+                # Payload after 4-byte seq header should match audio
+                assert data1[4:] == audio.tobytes()
         finally:
             server.stop()
 
@@ -148,7 +149,7 @@ class TestAudioWSServerBroadcast:
             with connect(f"ws://127.0.0.1:{server.port}") as ws2:
                 server.broadcast(audio.tobytes())
                 data = ws2.recv(timeout=2)
-                assert len(data) == 64 * 4  # float32 = 4 bytes each
+                assert len(data) == 4 + 64 * 4  # 4-byte seq + float32 payload
         finally:
             server.stop()
 
@@ -204,6 +205,7 @@ class TestSessionAudioWS:
 
         mock_demod = MagicMock()
         mock_demod.demodulate.return_value = audio_chunk
+        mock_demod.channel_power_db = -20.0
         mock_demod.pre_hp_audio = None
         MockDemod.create.return_value = mock_demod
 
@@ -295,7 +297,7 @@ class TestCLIAudioWSFlag:
         }
 
         runner = CliRunner()
-        result = runner.invoke(
+        runner.invoke(
             main,
             ["record", "-f", "146.52M", "--audio-ws-port", "9003"],
         )
@@ -323,5 +325,5 @@ class TestCLIAudioWSFlag:
 
         runner = CliRunner()
         with patch("vtms_sdr.audio_ws.AudioWSServer") as MockWSServer:
-            result = runner.invoke(main, ["record", "-f", "146.52M"])
+            runner.invoke(main, ["record", "-f", "146.52M"])
             MockWSServer.assert_not_called()
